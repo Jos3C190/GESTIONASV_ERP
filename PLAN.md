@@ -1255,8 +1255,10 @@ Diseño:
 
 Pasos:
 - [x] **Paso 0: plan y rama.**
-- [ ] **Paso 1: migración 0148 y modelos.** `sales.channel`, `pos_sales`, `pos_sale_payments`. Verificar:
+- [x] **Paso 1: migración 0148 y modelos.** `sales.channel`, `pos_sales`, `pos_sale_payments`. Verificar:
   prueba de migración.
+  Hecho: `0148_pos_sales.py`, `PosSaleModel`, `PosSalePaymentModel`, `SaleModel.channel`;
+  `test_pos_sales_migration.py` pasa.
 - [ ] **Paso 2: dominio de pagos.** Validación de pagos, vuelto y totales por medio. Verificar: unitarias.
 - [ ] **Paso 3: servicio de venta.** Vista previa, venta atómica, liquidación con recibo, gancho del trabajador DTE,
   totales del turno. Verificar: e2e (venta en efectivo con vuelto, mixta, crédito fiscal, sin existencia, bajo
@@ -1268,7 +1270,7 @@ Pasos:
 
 ## Estado actual
 
-- **Paso en curso**: V6c paso 1 (migración 0148). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Paso en curso**: V6c paso 2 (dominio de pagos). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

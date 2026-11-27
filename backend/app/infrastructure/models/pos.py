@@ -404,3 +404,92 @@ class PosShowcaseCountLineModel(Base):
             ondelete="RESTRICT",
         ),
     )
+
+
+class PosSaleModel(Base):
+    """Venta de caja (revisión 0148, V6c)."""
+
+    __tablename__ = "pos_sales"
+
+    id: Mapped[uuid.UUID] = _id()
+    company_id: Mapped[uuid.UUID] = _company()
+    branch_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    shift_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    register_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    sale_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    fiscal_document_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    receipt_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    document_type: Mapped[str] = mapped_column(String(2), nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    cash_received: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, server_default="0"
+    )
+    change_given: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, server_default="0"
+    )
+    authorized_by_id: Mapped[uuid.UUID | None] = _user(nullable=True)
+    created_by_id: Mapped[uuid.UUID] = _user()
+    created_at: Mapped[datetime] = _now()
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("company_id", "id", name="uq_pos_sales_company_id"),
+        UniqueConstraint("company_id", "number", name="uq_pos_sales_number"),
+        UniqueConstraint("company_id", "sale_id", name="uq_pos_sales_sale"),
+        UniqueConstraint("company_id", "fiscal_document_id", name="uq_pos_sales_document"),
+        UniqueConstraint("company_id", "idempotency_key", name="uq_pos_sales_idempotency"),
+        ForeignKeyConstraint(
+            ["company_id", "shift_id", "branch_id"],
+            ["pos_shifts.company_id", "pos_shifts.id", "pos_shifts.branch_id"],
+            name="fk_pos_sales_shift",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "register_id", "branch_id"],
+            ["pos_registers.company_id", "pos_registers.id", "pos_registers.branch_id"],
+            name="fk_pos_sales_register",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "sale_id"],
+            ["sales.company_id", "sales.id"],
+            name="fk_pos_sales_sale",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "fiscal_document_id"],
+            ["sales_fiscal_documents.company_id", "sales_fiscal_documents.id"],
+            name="fk_pos_sales_document",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "receipt_id"],
+            ["sales_receipts.company_id", "sales_receipts.id"],
+            name="fk_pos_sales_receipt",
+            ondelete="RESTRICT",
+        ),
+    )
+
+
+class PosSalePaymentModel(Base):
+    __tablename__ = "pos_sale_payments"
+
+    company_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    pos_sale_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    line_number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(60))
+    card_last4: Mapped[str | None] = mapped_column(String(4))
+
+    __table_args__ = (
+        PrimaryKeyConstraint("company_id", "pos_sale_id", "line_number"),
+        ForeignKeyConstraint(
+            ["company_id", "pos_sale_id"],
+            ["pos_sales.company_id", "pos_sales.id"],
+            name="fk_pos_sale_payments_sale",
+            ondelete="RESTRICT",
+        ),
+    )

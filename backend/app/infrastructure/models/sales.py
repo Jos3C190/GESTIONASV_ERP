@@ -620,6 +620,9 @@ class SaleModel(UUIDPKMixin, TimestampMixin, Base):
     payment_terms: Mapped[str] = mapped_column(String(8), nullable=False)
     credit_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
+    # Canal del pedido (V6c): «standard» (Ventas) o «pos» (venta de caja).
+    channel: Mapped[str] = mapped_column(String(8), nullable=False, server_default="standard")
+
     __table_args__ = (
         UniqueConstraint("company_id", "id", name="uq_sales_company_id"),
         UniqueConstraint("company_id", "code", name="uq_sales_company_code"),
