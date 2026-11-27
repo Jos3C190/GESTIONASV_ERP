@@ -487,11 +487,26 @@ class SqlAlchemyPosRepository:
             {"company": company_id, "shift": shift.id},
         )
         sums: dict[str, Decimal] = {row.kind: Decimal(row.amount) for row in rows}
+        # Ventas de caja (V6c): lo aplicado por medio de pago; el efectivo ya sin el vuelto.
+        sales = {
+            row.method: Decimal(row.amount)
+            for row in await self._session.execute(
+                text(
+                    "SELECT pp.method, sum(pp.amount) AS amount FROM pos_sale_payments pp "
+                    "JOIN pos_sales ps ON ps.company_id = pp.company_id AND ps.id = pp.pos_sale_id "
+                    "WHERE ps.company_id = :company AND ps.shift_id = :shift GROUP BY pp.method"
+                ),
+                {"company": company_id, "shift": shift.id},
+            )
+        }
         return ShiftTotals(
             opening_float=shift.opening_float,
             cash_in=sums.get(CashMovementKind.CASH_IN.value, ZERO),
             cash_out=sums.get(CashMovementKind.CASH_OUT.value, ZERO),
             safe_drops=sums.get(CashMovementKind.SAFE_DROP.value, ZERO),
+            cash_sales=sales.get("cash", ZERO),
+            card_sales=sales.get("card", ZERO),
+            transfer_sales=sales.get("transfer", ZERO),
         )
 
     async def mark_counted(

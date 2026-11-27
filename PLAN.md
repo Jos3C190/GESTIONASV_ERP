@@ -1262,17 +1262,24 @@ Pasos:
 - [x] **Paso 2: dominio de pagos.** Validación de pagos, vuelto y totales por medio. Verificar: unitarias.
   Hecho: `settle_payments` en `domain/entities/pos.py` (tarjeta y transferencia no dan vuelto; efectivo cubre el
   resto); 28 unitarias pasan.
-- [ ] **Paso 3: servicio de venta.** Vista previa, venta atómica, liquidación con recibo, gancho del trabajador DTE,
+- [x] **Paso 3: servicio de venta.** Vista previa, venta atómica, liquidación con recibo, gancho del trabajador DTE,
   totales del turno. Verificar: e2e (venta en efectivo con vuelto, mixta, crédito fiscal, sin existencia, bajo
   costo, descuento con supervisor, idempotencia, recibo y cartera en cero, kardex, arqueo con la venta).
-- [ ] **Paso 4: API.** Catálogo de vitrina con precio, vista previa, vender, ventas del turno, contribuyentes;
+- [x] **Paso 4: API.** Catálogo de vitrina con precio, vista previa, vender, ventas del turno, contribuyentes;
   permisos y bitácora. Verificar: e2e de permisos.
+  Hecho (pasos 3 y 4): `application/pos/sales.py` (`PosSaleService`: vista previa, venta atómica en un punto
+  de guardado, entrega desde vitrina repartida por artículo, `settle_pos_sale`, `counter_catalog`),
+  `SalesOrderUseCases.create_counter_sale` (borrador → confirmado; el trigger exige líneas en borrador),
+  gancho en `dte_worker._save`, totales del turno con ventas, router `pos_sales.py` (catálogo, vista previa,
+  vender, venta con cobro de respaldo, ventas del turno, contribuyentes con alta rápida que pide categoría).
+  e2e `test_pos_sales.py` (3 pasan): efectivo con vuelto, recibo y cartera en cero, kardex y arqueo; mixto con
+  crédito fiscal; sin existencia no deja rastro; sin turno; otro cajero no ve; descuento con supervisor y PIN.
 - [ ] **Paso 5: pantalla de venta.** Verificar: vitest.
 - [ ] **Paso 6: documentación, batería, QA y PR.**
 
 ## Estado actual
 
-- **Paso en curso**: V6c paso 3 (servicio de venta). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Paso en curso**: V6c paso 5 (pantalla de venta). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

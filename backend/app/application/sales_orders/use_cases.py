@@ -396,6 +396,54 @@ class SalesOrderUseCases:
         order = await self._build(company_id, actor, draft, today)
         return await self._store_new(order, today, "create_order", idempotency_key, fingerprint)
 
+    async def price_counter_sale(
+        self, company_id: uuid.UUID, actor: Actor, draft: OrderDraft
+    ) -> Order:
+        """Vista previa de una venta de caja: el mismo cálculo, sin guardar ni exigir el costo."""
+        return await self._build(
+            company_id, actor, draft, today_in_el_salvador(), enforce_cost=False
+        )
+
+    async def create_counter_sale(
+        self,
+        company_id: uuid.UUID,
+        actor: Actor,
+        draft: OrderDraft,
+        *,
+        approver_id: uuid.UUID | None,
+    ) -> Order:
+        """Pedido de una venta de caja (V6c): de contado, confirmado y para retiro hoy.
+
+        Nunca bajo costo. Si el descuento pasa el tope de quien vende, lo autoriza un supervisor
+        (validado antes con su PIN) y se evalúa con el tope de ese supervisor.
+        """
+        today = today_in_el_salvador()
+        order = await self._build(company_id, actor, draft, today)
+        if order.requires_authorization:
+            if approver_id is None:
+                raise BusinessRuleError(
+                    "El descuento pasa tu tope: un supervisor debe autorizar la venta.",
+                    code="pos_sale_requires_supervisor",
+                )
+            order = await self._build(company_id, Actor(user_id=approver_id), draft, today)
+            if order.requires_authorization:
+                raise BusinessRuleError(
+                    "El descuento pasa también el tope del supervisor que autoriza.",
+                    code="pos_sale_beyond_supervisor",
+                )
+            order.authorized_by_id, order.authorized_at = approver_id, datetime.now(UTC)
+            order.authorization_note = "Autorizado en caja con PIN de supervisor."
+        order.created_by_id = actor.user_id
+        order.payment_terms, order.credit_days = PaymentTerms.CASH, 0
+        order.code = f"PED-{today:%Y%m%d}-{order.id.hex[:8].upper()}"
+        # Las líneas solo se insertan en borrador (lo exige un trigger): se guarda y luego se confirma.
+        order.status = OrderStatus.DRAFT
+        await self._repo.add(order)
+        self._confirm(order, actor.user_id)
+        order.version += 1
+        await self._repo.save(order, replace_lines=False)
+        return order
+
     async def create_from_quotation(
         self,
         company_id: uuid.UUID,
