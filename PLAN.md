@@ -1228,9 +1228,47 @@ Pasos:
   navegador: crear vitrina, pasar una caja, conteo con merma (CV-000001, $0.64), 375 px. Casillas con nombre
   accesible. PR a develop.
 
+### V6c — Venta de mostrador (rama `feature/pos-v6c-venta`, desde develop con V6b, PR #74)
+
+Lo que hay (revisado el 27/11/2026): confirmar un pedido normal aparta existencias de bodega (la vitrina quedó
+fuera en V6b), así que la venta de caja no pasa por esa confirmación. La factura se emite asíncrona: queda
+`pending` hasta que el trabajador DTE la sella o la deja en contingencia, y solo entonces es cobrable
+(`sales_receivable_repository._DOCUMENTS`). Las asignaciones de entrega admiten cantidades parciales.
+
+Diseño:
+- **Venta atómica** (`POST /pos/sales`, idempotente): con el turno abierto del cajero, en una transacción:
+  1. precios con el motor común (lista del cliente; nunca bajo costo; descuento por línea dentro del tope, o con
+     supervisor y su PIN si lo pasa; sin cambiar precios en caja);
+  2. pedido de canal `pos` (columna nueva `sales.channel`), de contado, confirmado y para retiro hoy;
+  3. entrega confirmada desde la vitrina (FEFO, salida por pieza al costo promedio, con su valoración);
+  4. factura (consumidor final, cliente genérico de la sucursal) o crédito fiscal (cliente contribuyente), en el
+     punto de venta de la caja;
+  5. la venta de caja (`pos_sales`) con sus pagos (`pos_sale_payments`): efectivo (recibido y vuelto), tarjeta
+     (autorización y 4 últimos dígitos) y transferencia (referencia). Los pagos suman exacto el total a pagar.
+  Después del commit se encola el DTE.
+- **Recibo** cuando el documento queda válido (emitido, simulado o en contingencia): el trabajador DTE lo aplica al
+  terminar y, como respaldo, al consultar la venta. Idempotente por venta.
+- **Turno**: las ventas suman al esperado por medio (efectivo ya sin vuelto, tarjeta, transferencia).
+- **Cliente contribuyente** en caja: búsqueda por NIT, NRC o nombre y alta rápida con los datos del crédito fiscal.
+- **Pantalla**: búsqueda y lector de código de barras, productos de la vitrina, carrito, cliente, cobro mixto con
+  billetes rápidos y vuelto, estado del documento al terminar.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [ ] **Paso 1: migración 0148 y modelos.** `sales.channel`, `pos_sales`, `pos_sale_payments`. Verificar:
+  prueba de migración.
+- [ ] **Paso 2: dominio de pagos.** Validación de pagos, vuelto y totales por medio. Verificar: unitarias.
+- [ ] **Paso 3: servicio de venta.** Vista previa, venta atómica, liquidación con recibo, gancho del trabajador DTE,
+  totales del turno. Verificar: e2e (venta en efectivo con vuelto, mixta, crédito fiscal, sin existencia, bajo
+  costo, descuento con supervisor, idempotencia, recibo y cartera en cero, kardex, arqueo con la venta).
+- [ ] **Paso 4: API.** Catálogo de vitrina con precio, vista previa, vender, ventas del turno, contribuyentes;
+  permisos y bitácora. Verificar: e2e de permisos.
+- [ ] **Paso 5: pantalla de venta.** Verificar: vitest.
+- [ ] **Paso 6: documentación, batería, QA y PR.**
+
 ## Estado actual
 
-- **Paso en curso**: V6b en PR (Auto-fix y auto-merge); sigue V6c (venta de mostrador) cuando entre a develop. V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Paso en curso**: V6c paso 1 (migración 0148). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
