@@ -21,7 +21,8 @@ const { posSalesApi } = vi.hoisted(() => ({
     preview: vi.fn(),
     sell: vi.fn(),
     sale: vi.fn(),
-    shiftSales: vi.fn()
+    shiftSales: vi.fn(),
+    shiftReturns: vi.fn()
   }
 }));
 vi.mock('#lib/api/pos.ts', () => ({ posApi, posSalesApi }));
@@ -125,6 +126,7 @@ beforeEach(() => {
   for (const fn of Object.values(posSalesApi)) fn.mockReset();
   posSalesApi.catalog.mockResolvedValue({ prices_include_vat: true, items: [] });
   posSalesApi.shiftSales.mockResolvedValue([]);
+  posSalesApi.shiftReturns.mockResolvedValue([]);
   permissions.set(CASHIER, false);
 });
 

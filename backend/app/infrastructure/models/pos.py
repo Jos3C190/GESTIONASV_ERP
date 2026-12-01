@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -492,4 +493,86 @@ class PosSalePaymentModel(Base):
             name="fk_pos_sale_payments_sale",
             ondelete="RESTRICT",
         ),
+    )
+
+
+class PosReturnModel(Base):
+    """Devolución en caja (revisión 0149, V6e)."""
+
+    __tablename__ = "pos_returns"
+
+    id: Mapped[uuid.UUID] = _id()
+    company_id: Mapped[uuid.UUID] = _company()
+    branch_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    shift_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    register_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    pos_sale_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    sales_return_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    fiscal_note_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    fiscal_return_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    refund_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("sales_refunds.id", ondelete="RESTRICT")
+    )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(60))
+    reason: Mapped[str] = mapped_column(String(300), nullable=False)
+    authorized_by_id: Mapped[uuid.UUID] = _user()
+    created_by_id: Mapped[uuid.UUID] = _user()
+    created_at: Mapped[datetime] = _now()
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("company_id", "id", name="uq_pos_returns_company_id"),
+        UniqueConstraint("company_id", "number", name="uq_pos_returns_number"),
+        UniqueConstraint("company_id", "sales_return_id", name="uq_pos_returns_sales_return"),
+        UniqueConstraint("company_id", "idempotency_key", name="uq_pos_returns_idempotency"),
+        ForeignKeyConstraint(
+            ["company_id", "shift_id", "branch_id"],
+            ["pos_shifts.company_id", "pos_shifts.id", "pos_shifts.branch_id"],
+            name="fk_pos_returns_shift",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "register_id", "branch_id"],
+            ["pos_registers.company_id", "pos_registers.id", "pos_registers.branch_id"],
+            name="fk_pos_returns_register",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "pos_sale_id"],
+            ["pos_sales.company_id", "pos_sales.id"],
+            name="fk_pos_returns_sale",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "sales_return_id"],
+            ["sales_returns.company_id", "sales_returns.id"],
+            name="fk_pos_returns_sales_return",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "fiscal_note_id"],
+            ["sales_fiscal_documents.company_id", "sales_fiscal_documents.id"],
+            name="fk_pos_returns_note",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "fiscal_return_id"],
+            ["sales_fiscal_returns.company_id", "sales_fiscal_returns.id"],
+            name="fk_pos_returns_fiscal_return",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "(fiscal_note_id IS NULL) <> (fiscal_return_id IS NULL)",
+            name="ck_pos_returns_adjustment",
+        ),
+        CheckConstraint(
+            "(method = 'cash' AND reference IS NULL) OR (method <> 'cash' AND "
+            "char_length(btrim(coalesce(reference, ''))) >= 4)",
+            name="ck_pos_returns_reference",
+        ),
+        CheckConstraint("authorized_by_id <> created_by_id", name="ck_pos_returns_authorizer"),
     )

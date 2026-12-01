@@ -1532,3 +1532,13 @@ Revision `0148` (revises `0147`), block V6c.
 
 **Downgrade** refuses while POS sales or POS orders exist. Covered by
 `backend/tests/integration/test_pos_sales_migration.py`.
+
+## 57. Devolución en caja (revisión 0149, bloque V6e)
+
+`pos_returns`: la devolución hecha en caja. Columnas: empresa, sucursal, turno y caja de quien devuelve; venta de caja
+original (`pos_sale_id`); devolución de Ventas (`sales_return_id`, única); ajuste fiscal (`fiscal_note_id` o
+`fiscal_return_id`, exactamente uno); reintegro formal (`refund_id` → `sales_refunds`, se llena una sola vez cuando el
+ajuste queda válido); número (DC-000001), monto, medio (`cash`, `card`, `transfer`), referencia (obligatoria fuera del
+efectivo, prohibida en efectivo), motivo, quién autorizó (distinto de quien devuelve), quién la hizo, clave de
+idempotencia y huella. Un disparador impide borrarla o cambiar algo que no sea `refund_id`. El downgrade se niega si
+hay devoluciones.
