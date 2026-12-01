@@ -147,7 +147,44 @@ async def _save(
         saved = await SqlAlchemySalesFiscalRepository(session).save(document)
         if action:
             await _audit(session, saved, action)
+    await _settle_pos_sale(scope, saved)
     return saved
+
+
+async def _settle_pos_sale(scope: SessionScope, document: FiscalDocument) -> None:
+    """Una venta de caja se cobra cuando su documento ya es válido (V6c).
+
+    Va en su propia transacción: si falla, el documento queda guardado y la consulta de la venta
+    vuelve a intentarlo.
+    """
+    if document.status.value not in ("issued", "simulated", "contingency"):
+        return
+    from app.application.pos.sales import settle_pos_sale
+    from app.application.sales_receivables.use_cases import SalesReceivableUseCases
+    from app.infrastructure.repositories.fiscal_period_repository import (
+        SqlAlchemyFiscalPeriodRepository,
+    )
+    from app.infrastructure.repositories.sales_receivable_repository import (
+        SqlAlchemySalesReceivableRepository,
+    )
+
+    try:
+        async with scope() as session:
+            await settle_pos_sale(
+                session,
+                SalesReceivableUseCases(
+                    SqlAlchemySalesReceivableRepository(session),
+                    SqlAlchemyFiscalPeriodRepository(session),
+                ),
+                document.company_id,
+                document_id=document.id,
+            )
+    except Exception as exc:
+        log.warning(
+            "pos_sale_settlement_failed",
+            document_id=str(document.id),
+            error_type=type(exc).__name__,
+        )
 
 
 async def _enabled_types(scope: SessionScope, company_id: uuid.UUID) -> list[str]:

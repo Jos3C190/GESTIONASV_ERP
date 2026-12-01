@@ -125,3 +125,20 @@ export const MOVEMENT_KIND: Record<MovementKind, { label: string; sign: 1 | -1; 
     hint: 'Efectivo que sale de la gaveta hacia la caja fuerte; se deposita con el turno.'
   }
 };
+
+/** Estado del documento de una venta de caja, como lo ve el cajero. */
+export const SALE_DOCUMENT_STATUS: Record<
+  string,
+  { label: string; variant: 'success' | 'warning' | 'danger' | 'neutral' }
+> = {
+  pending: { label: 'Emitiendo documento…', variant: 'neutral' },
+  issued: { label: 'Sellado por Hacienda', variant: 'success' },
+  simulated: { label: 'Emitido (simulado)', variant: 'success' },
+  contingency: { label: 'En contingencia: se transmite después', variant: 'warning' },
+  rejected: { label: 'Rechazado: avisa al supervisor', variant: 'danger' },
+  failed: { label: 'No se pudo emitir: avisa al supervisor', variant: 'danger' }
+};
+
+export function saleDocumentStatus(status: string) {
+  return SALE_DOCUMENT_STATUS[status] ?? { label: status, variant: 'neutral' as const };
+}

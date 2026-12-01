@@ -2648,3 +2648,33 @@ Errors: `pos_showcase_not_found`, `pos_showcase_exists`, `pos_showcase_warehouse
 `pos_showcase_count_empty`, `pos_showcase_count_repeated`, `pos_showcase_count_invalid`,
 `pos_showcase_count_over`, `pos_showcase_waste_reason_required`, `location_managed_by_pos` (editing the showcase
 location from the locations module).
+
+## Point of sale: counter sale (revision 0148, block V6c)
+
+Everything below needs `pos:sell` and the caller's open shift (`pos_shift_required`); reading another cashier's
+sale needs `pos:supervise` or `pos:reports`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/pos/catalog?search=` | Products with sellable stock in the branch showcase, their sellable units and the default list price (`prices_include_vat`). `search` matches name, SKU or a product identifier (barcode). |
+| POST | `/pos/sales/preview` | `lines` (`product_id`, `variant_id`, `unit_id`, `quantity`, `discount_percent`) and `customer_id` (`null` = consumer final). Same pricing engine as Sales: lines, subtotal, discount, VAT, withheld, perceived, `total`, `requires_authorization`. |
+| POST | `/pos/sales` | Preview fields plus `payments` (`cash` with the amount handed over; `card` with `reference` = authorization and `card_last4`; `transfer` with `reference`), `approval` (`supervisor_id`, `pin`) and `idempotency_key`. In one savepoint: order (`channel = pos`, cash, confirmed, pickup today), confirmed delivery from the showcase (FEFO, by the piece, average cost), invoice 01 (generic consumer final) or CCF 03 (active taxpayer) at the register's point of sale, the POS sale and its payments. Audited as `POS_SALE`; the fiscal document is queued after commit. A replay returns `200`. |
+| GET | `/pos/sales/{id}` | The sale with its document status; if the document is already valid and the sale unsettled, it registers the receipt first. |
+| GET | `/pos/shifts/{id}/sales` | Sales of a shift. |
+| GET | `/pos/customers?search=` | Active taxpayers by NIT, NRC or name. |
+| POST | `/pos/customers` | Quick taxpayer for a CCF: name, person type, taxpayer category, NIT, NRC, activity, geography, address. `CREATE_CUSTOMER_AT_POS`. |
+| GET | `/pos/activities?search=` | CAT-019 economic activities for that form. |
+
+Payments: card and transfer never exceed the total (they give no change); cash covers the rest and its change is
+what was handed over in excess. Applied amounts add up exactly to the amount to pay. A discount above the cashier's
+cap needs a supervisor (PIN) and is evaluated with that supervisor's cap.
+
+Settlement: when the DTE worker leaves the document `issued`, `simulated` or `contingency`, it registers the
+receipt for the sale in its own transaction (`settle_pos_sale`, idempotent per sale); reading the sale retries it.
+The shift's expected amounts now include the sales by method (cash net of change, card, transfer).
+
+Errors: `pos_shift_required`, `pos_sale_empty`, `pos_sale_taxpayer_required`, `pos_sale_requires_supervisor`,
+`pos_sale_beyond_supervisor`, `pos_sale_not_found`, `pos_sale_forbidden`, `pos_sale_movement_incomplete`,
+`pos_showcase_stock_insufficient`, `pos_payments_required`, `pos_payment_cash_repeated`, `pos_payment_amount_invalid`,
+`pos_payment_reference_required`, `pos_payment_card_last4`, `pos_payment_over_total`, `pos_payment_insufficient`,
+`pos_payment_cash_not_needed`, plus the Sales pricing errors (`sales_price_below_cost`, …).
