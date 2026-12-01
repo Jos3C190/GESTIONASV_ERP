@@ -1321,7 +1321,9 @@ Pasos:
   y el descuento debajo; los totales no restan otra vez los descuentos (gravado ya neto), solo los mencionan. QA
   (01/12/2026, qa.cajero): reimpresión de VC-000003 y venta VC-000004 con «Imprimir tiquete» y correo a una dirección
   de prueba; bitácora `REPRINT_POS_TICKET` y `REQUEST_FISCAL_DOCUMENT_EMAIL`; claro, oscuro y 375 px. vitest del POS: 20.
-- [ ] **Paso 3: documentación, batería, QA y PR.**
+- [x] **Paso 3: documentación, batería, QA y PR.**
+  Hecho: `docs/api.md` (tiquete), `manual-pos.md` §9 y §10. Pruebas del POS en el backend: 46 pasan; la batería completa
+  corre en el CI.
 
 ## Estado actual
 
@@ -1329,7 +1331,7 @@ Pasos:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6d (tiquete de 80 mm), paso 3 (documentación y PR). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6d terminado; PR a develop. Sigue V6e (anulación y devoluciones en caja, versión simple). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
