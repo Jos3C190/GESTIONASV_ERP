@@ -242,7 +242,7 @@
         </section>
       {/if}
 
-      <ShiftSales shiftId={shift.id} />
+      <ShiftSales shiftId={shift.id} canReprint={permissions.hasPermission('pos:supervise')} />
 
       <section>
         <h3 class="text-sm font-semibold text-foreground">Conteos</h3>

@@ -254,7 +254,14 @@
                   {/each}
                 </ul>
               {/if}
-              {#if canSell}<div class="mt-6"><ShiftSales shiftId={shift.id} /></div>{/if}
+              {#if canSell}<div class="mt-6">
+                  <ShiftSales
+                    shiftId={shift.id}
+                    canReprint={(shift.status === 'open' &&
+                      permissions.hasPermission('pos:reprint')) ||
+                      permissions.hasPermission('pos:supervise')}
+                  />
+                </div>{/if}
             </section>
 
             <aside class="space-y-3">

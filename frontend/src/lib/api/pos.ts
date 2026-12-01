@@ -18,6 +18,7 @@ import type {
   PosShiftDetail,
   PosShiftPage,
   PosShowcase,
+  PosTicket,
   ShowcaseCandidate,
   ShowcaseCount,
   SalePaymentInput,
@@ -223,6 +224,17 @@ export const posSalesApi = {
   },
   shiftSales(shiftId: string) {
     return apiFetch<PosSaleOut[]>(`/pos/shifts/${shiftId}/sales`);
+  },
+  ticket(saleId: string) {
+    return apiFetch<PosTicket>(`/pos/sales/${saleId}/ticket`);
+  },
+  reprint(saleId: string) {
+    return post<PosTicket>(`/pos/sales/${saleId}/reprint`, {});
+  },
+  email(saleId: string, recipients: string[] | null) {
+    return post<{ recipients: string[]; status: string }>(`/pos/sales/${saleId}/email`, {
+      recipients
+    });
   },
   taxpayers(search: string) {
     return apiFetch<Taxpayer[]>(`/pos/customers${query({ search })}`);

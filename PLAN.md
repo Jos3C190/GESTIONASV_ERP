@@ -1314,9 +1314,13 @@ Pasos:
   «Reimpresión»), `POST /pos/sales/{id}/email` (`pos:sell`; reutiliza el envío del documento fiscal; bitácora).
   Datos del tiquete en `app/application/pos/ticket.py` (función pura sobre el JSON del DTE). Verificar: pytest unitario
   y e2e.
-- [ ] **Paso 2: frontend.** `SaleTicket.svelte` (emisor, documento, sello o contingencia, QR de consulta, cliente,
+- [x] **Paso 2: frontend.** `SaleTicket.svelte` (emisor, documento, sello o contingencia, QR de consulta, cliente,
   líneas, totales, pagos, vuelto, cajero, total en letras), «Imprimir tiquete» y «Enviar por correo» en `SaleDone`,
   «Reimprimir» en las ventas del turno y en la revisión del supervisor. Verificar: vitest.
+  Hecho: el tiquete lleva el logo de la empresa en escala de grises; la línea muestra el importe antes del descuento
+  y el descuento debajo; los totales no restan otra vez los descuentos (gravado ya neto), solo los mencionan. QA
+  (01/12/2026, qa.cajero): reimpresión de VC-000003 y venta VC-000004 con «Imprimir tiquete» y correo a una dirección
+  de prueba; bitácora `REPRINT_POS_TICKET` y `REQUEST_FISCAL_DOCUMENT_EMAIL`; claro, oscuro y 375 px. vitest del POS: 20.
 - [ ] **Paso 3: documentación, batería, QA y PR.**
 
 ## Estado actual
@@ -1325,7 +1329,7 @@ Pasos:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6d (tiquete de 80 mm), paso 2 (frontend). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6d (tiquete de 80 mm), paso 3 (documentación y PR). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
