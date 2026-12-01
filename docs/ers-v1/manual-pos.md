@@ -1,4 +1,4 @@
-# Manual del punto de venta: caja, turnos, depósitos y vitrina
+# Manual del punto de venta: caja, turnos, depósitos, vitrina y venta
 
 El punto de venta trabaja por **turnos**: cada cajero abre el suyo en una caja, mueve efectivo durante el día,
 lo cuenta al terminar y un supervisor aprueba el cierre. Después, el efectivo se deposita en el banco.
@@ -83,10 +83,39 @@ La **vitrina** es la existencia suelta del mostrador. Cada sucursal tiene una, d
   `VITRINA`, que no se edita ni se retira desde el módulo de ubicaciones.
 - **Pasar a vitrina** (supervisor de tienda): elige unidades completas de la bodega, primero las que vencen antes.
   Al pasar, la unidad se **abre**: desde entonces se vende por pieza y ya no se usa en pedidos, entregas ni
-  traslados. Si solo va una parte de la caja, fracciónala antes en la bodega.
+  traslados. Si solo va una parte de la caja, fracciónala antes en la bodega. Solo aparecen productos
+  activos marcados como **vendibles**: los insumos (harina, levadura…) no entran a la vitrina ni a la caja.
 - **Existencias**: por producto, lo que se puede vender y lo vencido, con el próximo vencimiento. La caja vende
   primero lo que vence antes y nunca lo vencido.
 - **Conteo de cierre**: al terminar el día cuenta lo que queda. Lo que falta contra el sistema es **merma**: sale
   del inventario al costo promedio, con su motivo, y queda en el historial con su costo. Lo vencido sale primero
   como merma. Si cuentas **más** de lo que registra el sistema, el conteo se rechaza: primero pasa a vitrina lo que
   falta registrar.
+
+## 9. Vender en caja
+
+Con el turno abierto, la caja muestra **Vender** y **Mi turno** (movimientos de efectivo y cierre).
+
+1. **Productos**: toca un producto de la vitrina o escribe su nombre; con el lector de código de barras, escanea
+   y la caja lo agrega sola. Solo aparece lo que hay en la vitrina.
+2. **Carrito**: cambia la cantidad con + y − o escríbela; si el producto se vende en varias unidades, elige la
+   unidad. En **Desc.** escribe el descuento de la línea (de 0 a 100 %); vacío, aplica el del cliente o de la
+   lista, que se ve en gris. Los totales los calcula el sistema con las mismas reglas de Ventas: nunca bajo costo.
+3. **Cliente**: por omisión es **Consumidor final** y la caja emite factura. Para **crédito fiscal**, busca al
+   contribuyente por NIT, NRC o nombre, o regístralo en el momento con sus datos fiscales.
+4. **Cobrar**: escribe el efectivo recibido o usa los billetes rápidos; la caja calcula el **vuelto**. Con
+   **tarjeta**, anota el número de autorización del voucher y los 4 últimos dígitos; con **transferencia**, su
+   referencia. Puedes combinar medios: la tarjeta y la transferencia no dan vuelto.
+5. Si el descuento pasa tu tope, la caja lo avisa y, al cobrar, el supervisor elige su nombre y escribe su PIN.
+   Su propio tope también cuenta: si el descuento lo pasa, no puede autorizarlo.
+6. Al confirmar, la venta sale de la vitrina y se emite el documento. La pantalla muestra el vuelto y sigue el
+   documento hasta que queda sellado (o en contingencia, si Hacienda no responde) y cobrado.
+
+En **Mi turno** ves cada venta con su documento y estado (sin la suma: el cierre sigue siendo ciego); el
+supervisor ve la misma lista al revisar el cierre. Cada venta suma al turno por medio de pago: el efectivo ya sin
+el vuelto. Si el documento queda rechazado, avisa al supervisor: se corrige desde Ventas → Documentos fiscales.
+
+**Topes de descuento en caja.** Un rol sin topes no puede dar descuento, y eso incluye el descuento fijo del
+cliente. Antes de vender, el administrador fija en Ventas → Topes de descuento los de **CAJERO** (por ejemplo 3 %
+por línea, para que los descuentos pactados con clientes pasen sin supervisor) y **SUPERVISOR_TIENDA** (por ejemplo
+10 % por línea y 5 % global).

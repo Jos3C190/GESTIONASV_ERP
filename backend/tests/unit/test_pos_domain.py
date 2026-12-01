@@ -228,3 +228,62 @@ def test_pin_rejects_weak(pin: str, code: str) -> None:
     with pytest.raises(AppError) as error:
         validate_pin(pin)
     assert _code(error) == code
+
+
+# --- pagos de la venta de caja (V6c) --------------------------------------------------------------
+
+from app.domain.entities.pos import PaymentMethod, SalePayment, settle_payments  # noqa: E402
+
+CASH, CARD, TRANSFER = PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.TRANSFER
+
+
+def test_cash_payment_gives_change() -> None:
+    settled = settle_payments(D("7.35"), [SalePayment(CASH, D("20.00"))])
+    assert settled.cash_received == D("20.00")
+    assert settled.change == D("12.65")
+    assert settled.total(CASH) == D("7.35")
+
+
+def test_mixed_payment_applies_exactly_the_total() -> None:
+    settled = settle_payments(
+        D("50.00"),
+        [
+            SalePayment(CARD, D("30.00"), "AUT-998877", "4242"),
+            SalePayment(TRANSFER, D("5.00"), "TRF-1001"),
+            SalePayment(CASH, D("20.00")),
+        ],
+    )
+    assert settled.total(CARD) == D("30.00")
+    assert settled.total(TRANSFER) == D("5.00")
+    assert settled.total(CASH) == D("15.00")
+    assert settled.change == D("5.00")
+    assert sum(line.amount for line in settled.lines) == D("50.00")
+
+
+def test_card_only_has_no_change() -> None:
+    settled = settle_payments(D("12.00"), [SalePayment(CARD, D("12.00"), "AUT-1234", "0001")])
+    assert (settled.cash_received, settled.change) == (D("0.00"), D("0.00"))
+
+
+@pytest.mark.parametrize(
+    ("payments", "code"),
+    [
+        ([], "pos_payments_required"),
+        ([SalePayment(CASH, D("5")), SalePayment(CASH, D("5"))], "pos_payment_cash_repeated"),
+        ([SalePayment(CASH, D("0"))], "pos_payment_amount_invalid"),
+        ([SalePayment(CASH, D("9.999"))], "pos_payment_amount_invalid"),
+        ([SalePayment(CARD, D("10"), "12", "4242")], "pos_payment_reference_required"),
+        ([SalePayment(CARD, D("10"), "AUT-1234", "42")], "pos_payment_card_last4"),
+        ([SalePayment(TRANSFER, D("10"), None)], "pos_payment_reference_required"),
+        ([SalePayment(CARD, D("11"), "AUT-1234", "4242")], "pos_payment_over_total"),
+        ([SalePayment(CASH, D("9.99"))], "pos_payment_insufficient"),
+        (
+            [SalePayment(CARD, D("10"), "AUT-1234", "4242"), SalePayment(CASH, D("1"))],
+            "pos_payment_cash_not_needed",
+        ),
+    ],
+)
+def test_invalid_payments(payments: list[SalePayment], code: str) -> None:
+    with pytest.raises(AppError) as error:
+        settle_payments(D("10.00"), payments)
+    assert _code(error) == code

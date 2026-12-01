@@ -14,6 +14,8 @@
   import MovementDialog from './MovementDialog.svelte';
   import OpenShiftPanel from './OpenShiftPanel.svelte';
   import PinDialog from './PinDialog.svelte';
+  import SellPanel from './SellPanel.svelte';
+  import ShiftSales from './ShiftSales.svelte';
   import { MOVEMENT_KIND, SHIFT_STATUS, formatDateTime, formatMoney } from './format.ts';
 
   let me = $state<PosMe | null>(null);
@@ -29,6 +31,8 @@
   const canOpen = $derived(permissions.hasPermission('pos:shift_open'));
   const canMove = $derived(permissions.hasPermission('pos:cash_movements'));
   const canClose = $derived(permissions.hasPermission('pos:shift_close'));
+  const canSell = $derived(permissions.hasPermission('pos:sell'));
+  let view = $state<'sell' | 'shift'>('sell');
   const canManageRegisters = $derived(permissions.hasPermission('pos:registers_manage'));
 
   async function load() {
@@ -167,85 +171,115 @@
           </div>
         {/if}
 
-        <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <section
-            class="rounded-xl border border-border bg-surface p-5"
-            aria-labelledby="shift-title"
+        {#if shift.status === 'open' && canSell}
+          <div
+            class="mb-4 flex gap-1 rounded-lg border border-border bg-surface-muted p-1"
+            role="tablist"
+            aria-label="Caja"
           >
-            <h2 id="shift-title" class="text-base font-semibold text-foreground">Tu turno</h2>
-            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-              <div>
-                <dt class="text-foreground-muted">Apertura</dt>
-                <dd class="font-medium text-foreground">{formatDateTime(shift.opened_at)}</dd>
-              </div>
-              <div>
-                <dt class="text-foreground-muted">Fondo inicial</dt>
-                <dd class="font-medium tabular-nums text-foreground">
-                  {formatMoney(shift.opening_float)}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-foreground-muted">Movimientos</dt>
-                <dd class="font-medium text-foreground">{detail.movements.length}</dd>
-              </div>
-            </dl>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'sell'}
+              class={`flex-1 rounded-md px-3 py-2 text-sm font-semibold sm:flex-none ${view === 'sell' ? 'bg-surface text-foreground shadow-sm' : 'text-foreground-muted'}`}
+              onclick={() => (view = 'sell')}>Vender</button
+            >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'shift'}
+              class={`flex-1 rounded-md px-3 py-2 text-sm font-semibold sm:flex-none ${view === 'shift' ? 'bg-surface text-foreground shadow-sm' : 'text-foreground-muted'}`}
+              onclick={() => {
+                view = 'shift';
+                void refresh();
+              }}>Mi turno</button
+            >
+          </div>
+        {/if}
+        {#if shift.status === 'open' && canSell && view === 'sell'}
+          <SellPanel {shift} />
+        {:else}
+          <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
+            <section
+              class="rounded-xl border border-border bg-surface p-5"
+              aria-labelledby="shift-title"
+            >
+              <h2 id="shift-title" class="text-base font-semibold text-foreground">Tu turno</h2>
+              <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt class="text-foreground-muted">Apertura</dt>
+                  <dd class="font-medium text-foreground">{formatDateTime(shift.opened_at)}</dd>
+                </div>
+                <div>
+                  <dt class="text-foreground-muted">Fondo inicial</dt>
+                  <dd class="font-medium tabular-nums text-foreground">
+                    {formatMoney(shift.opening_float)}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-foreground-muted">Movimientos</dt>
+                  <dd class="font-medium text-foreground">{detail.movements.length}</dd>
+                </div>
+              </dl>
 
-            <h3 class="mt-6 text-sm font-semibold text-foreground">Movimientos de efectivo</h3>
-            {#if detail.movements.length === 0}
-              <p class="mt-2 text-sm text-foreground-muted">
-                Todavía no hay entradas, salidas ni retiros.
-              </p>
-            {:else}
-              <ul class="mt-2 divide-y divide-border">
-                {#each detail.movements as movement (movement.id)}
-                  <li class="flex items-start justify-between gap-3 py-2 text-sm">
-                    <div class="min-w-0">
-                      <p class="font-medium text-foreground">
-                        {MOVEMENT_KIND[movement.kind].label}
-                      </p>
-                      <p class="truncate text-foreground-muted">
-                        {movement.reason}{movement.authorized_by
-                          ? ` · autorizó ${movement.authorized_by.name}`
-                          : ''}
-                      </p>
-                      <p class="text-xs text-foreground-subtle">
-                        {formatDateTime(movement.created_at)}
-                      </p>
-                    </div>
-                    <span
-                      class={`flex-none font-semibold tabular-nums ${MOVEMENT_KIND[movement.kind].sign < 0 ? 'text-danger' : 'text-success'}`}
-                      >{MOVEMENT_KIND[movement.kind].sign < 0 ? '−' : '+'}{formatMoney(
-                        movement.amount
-                      )}</span
+              <h3 class="mt-6 text-sm font-semibold text-foreground">Movimientos de efectivo</h3>
+              {#if detail.movements.length === 0}
+                <p class="mt-2 text-sm text-foreground-muted">
+                  Todavía no hay entradas, salidas ni retiros.
+                </p>
+              {:else}
+                <ul class="mt-2 divide-y divide-border">
+                  {#each detail.movements as movement (movement.id)}
+                    <li class="flex items-start justify-between gap-3 py-2 text-sm">
+                      <div class="min-w-0">
+                        <p class="font-medium text-foreground">
+                          {MOVEMENT_KIND[movement.kind].label}
+                        </p>
+                        <p class="truncate text-foreground-muted">
+                          {movement.reason}{movement.authorized_by
+                            ? ` · autorizó ${movement.authorized_by.name}`
+                            : ''}
+                        </p>
+                        <p class="text-xs text-foreground-subtle">
+                          {formatDateTime(movement.created_at)}
+                        </p>
+                      </div>
+                      <span
+                        class={`flex-none font-semibold tabular-nums ${MOVEMENT_KIND[movement.kind].sign < 0 ? 'text-danger' : 'text-success'}`}
+                        >{MOVEMENT_KIND[movement.kind].sign < 0 ? '−' : '+'}{formatMoney(
+                          movement.amount
+                        )}</span
+                      >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if canSell}<div class="mt-6"><ShiftSales shiftId={shift.id} /></div>{/if}
+            </section>
+
+            <aside class="space-y-3">
+              {#if shift.status === 'open'}
+                {#if canMove}
+                  {#each ['cash_in', 'cash_out', 'safe_drop'] as const as kind (kind)}
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-surface-hover"
+                      onclick={() => (movementKind = kind)}
                     >
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-
-          <aside class="space-y-3">
-            {#if shift.status === 'open'}
-              {#if canMove}
-                {#each ['cash_in', 'cash_out', 'safe_drop'] as const as kind (kind)}
-                  <button
-                    type="button"
-                    class="flex w-full items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-surface-hover"
-                    onclick={() => (movementKind = kind)}
-                  >
-                    {MOVEMENT_KIND[kind].label}
-                    <span aria-hidden="true" class="text-foreground-subtle">›</span>
-                  </button>
-                {/each}
+                      {MOVEMENT_KIND[kind].label}
+                      <span aria-hidden="true" class="text-foreground-subtle">›</span>
+                    </button>
+                  {/each}
+                {/if}
+                {#if canClose}
+                  <Button size="lg" class="w-full" onclick={() => (counting = true)}>
+                    Contar y entregar turno
+                  </Button>
+                {/if}
               {/if}
-              {#if canClose}
-                <Button size="lg" class="w-full" onclick={() => (counting = true)}>
-                  Contar y entregar turno
-                </Button>
-              {/if}
-            {/if}
-          </aside>
-        </div>
+            </aside>
+          </div>
+        {/if}
       {/if}
 
       {#if movementKind}

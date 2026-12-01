@@ -1121,6 +1121,11 @@ es: caja, turno, efectivo, vitrina, pantalla y tiquete.
   nota o retorno, reintegro en efectivo que entra al arqueo.
 - **V6f — Cierre del bloque**: datos de demostración (cajas y turnos de Grupo Lorena), manual del POS, prueba integral
   turno → ventas → devolución → arqueo → libro de IVA, QA en el navegador (claro, oscuro, 375 px y ancho de caja).
+  Los datos de demostración deben sembrar cajero y supervisor con su PIN y los topes de descuento de CAJERO y
+  SUPERVISOR_TIENDA (sin topes no hay descuento en caja; visto en la QA de V6c).
+  Además (usuario, 01/12/2026): reclasificar los insumos de Grupo Lorena como no vendibles (harina, levadura,
+  margarina, mantequilla, etc.) y agregar productos elaborados de panadería (pan, pasteles) que entran por un ajuste de
+  entrada, para venderlos en caja.
 
 Cada bloque se detalla en pasos al empezarlo, con sus pruebas (pytest, vitest, servicio DTE) y documentación
 (`docs/api.md`, `docs/database-schema.md`, manuales).
@@ -1172,8 +1177,7 @@ Pasos:
   enlaces en manual-ventas y README). QA en el navegador como superadmin: crear caja, abrir turno con conteo,
   entrada de efectivo, conteo ciego, revisión (su propio turno: «otro supervisor debe revisarlo»), modo claro y
   oscuro, 375 px. Corregidos: encabezado de la caja en móvil y puntos de venta de otra sucursal en «Nueva caja».
-  Pendiente para V6f (con usuarios de demostración sembrados): QA en el navegador del cajero sin menú y de la
-  aprobación por otro supervisor (cubiertos por vitest y e2e). Batería del backend: 2140 pasan. PR #73.
+  QA en el navegador del cajero sin menú y de la aprobación por otro supervisor: hecha en la QA de V6c. Batería del backend: 2140 pasan. PR #73.
 
 ### V6b — Vitrina (rama `feature/pos-v6b-vitrina`, desde develop con V6a, PR #73)
 
@@ -1228,9 +1232,82 @@ Pasos:
   navegador: crear vitrina, pasar una caja, conteo con merma (CV-000001, $0.64), 375 px. Casillas con nombre
   accesible. PR a develop.
 
+### V6c — Venta de mostrador (rama `feature/pos-v6c-venta`, desde develop con V6b, PR #74)
+
+Lo que hay (revisado el 27/11/2026): confirmar un pedido normal aparta existencias de bodega (la vitrina quedó
+fuera en V6b), así que la venta de caja no pasa por esa confirmación. La factura se emite asíncrona: queda
+`pending` hasta que el trabajador DTE la sella o la deja en contingencia, y solo entonces es cobrable
+(`sales_receivable_repository._DOCUMENTS`). Las asignaciones de entrega admiten cantidades parciales.
+
+Diseño:
+- **Venta atómica** (`POST /pos/sales`, idempotente): con el turno abierto del cajero, en una transacción:
+  1. precios con el motor común (lista del cliente; nunca bajo costo; descuento por línea dentro del tope, o con
+     supervisor y su PIN si lo pasa; sin cambiar precios en caja);
+  2. pedido de canal `pos` (columna nueva `sales.channel`), de contado, confirmado y para retiro hoy;
+  3. entrega confirmada desde la vitrina (FEFO, salida por pieza al costo promedio, con su valoración);
+  4. factura (consumidor final, cliente genérico de la sucursal) o crédito fiscal (cliente contribuyente), en el
+     punto de venta de la caja;
+  5. la venta de caja (`pos_sales`) con sus pagos (`pos_sale_payments`): efectivo (recibido y vuelto), tarjeta
+     (autorización y 4 últimos dígitos) y transferencia (referencia). Los pagos suman exacto el total a pagar.
+  Después del commit se encola el DTE.
+- **Recibo** cuando el documento queda válido (emitido, simulado o en contingencia): el trabajador DTE lo aplica al
+  terminar y, como respaldo, al consultar la venta. Idempotente por venta.
+- **Turno**: las ventas suman al esperado por medio (efectivo ya sin vuelto, tarjeta, transferencia).
+- **Cliente contribuyente** en caja: búsqueda por NIT, NRC o nombre y alta rápida con los datos del crédito fiscal.
+- **Pantalla**: búsqueda y lector de código de barras, productos de la vitrina, carrito, cliente, cobro mixto con
+  billetes rápidos y vuelto, estado del documento al terminar.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [x] **Paso 1: migración 0148 y modelos.** `sales.channel`, `pos_sales`, `pos_sale_payments`. Verificar:
+  prueba de migración.
+  Hecho: `0148_pos_sales.py`, `PosSaleModel`, `PosSalePaymentModel`, `SaleModel.channel`;
+  `test_pos_sales_migration.py` pasa.
+- [x] **Paso 2: dominio de pagos.** Validación de pagos, vuelto y totales por medio. Verificar: unitarias.
+  Hecho: `settle_payments` en `domain/entities/pos.py` (tarjeta y transferencia no dan vuelto; efectivo cubre el
+  resto); 28 unitarias pasan.
+- [x] **Paso 3: servicio de venta.** Vista previa, venta atómica, liquidación con recibo, gancho del trabajador DTE,
+  totales del turno. Verificar: e2e (venta en efectivo con vuelto, mixta, crédito fiscal, sin existencia, bajo
+  costo, descuento con supervisor, idempotencia, recibo y cartera en cero, kardex, arqueo con la venta).
+- [x] **Paso 4: API.** Catálogo de vitrina con precio, vista previa, vender, ventas del turno, contribuyentes;
+  permisos y bitácora. Verificar: e2e de permisos.
+  Hecho (pasos 3 y 4): `application/pos/sales.py` (`PosSaleService`: vista previa, venta atómica en un punto
+  de guardado, entrega desde vitrina repartida por artículo, `settle_pos_sale`, `counter_catalog`),
+  `SalesOrderUseCases.create_counter_sale` (borrador → confirmado; el trigger exige líneas en borrador),
+  gancho en `dte_worker._save`, totales del turno con ventas, router `pos_sales.py` (catálogo, vista previa,
+  vender, venta con cobro de respaldo, ventas del turno, contribuyentes con alta rápida que pide categoría).
+  e2e `test_pos_sales.py` (3 pasan): efectivo con vuelto, recibo y cartera en cero, kardex y arqueo; mixto con
+  crédito fiscal; sin existencia no deja rastro; sin turno; otro cajero no ve; descuento con supervisor y PIN.
+- [x] **Paso 5: pantalla de venta.** Verificar: vitest.
+  Hecho: en la caja, pestañas «Vender» y «Mi turno». `SellPanel` (búsqueda y escáner con Enter, cuadrícula de la
+  vitrina, carrito, factura o crédito fiscal, totales del servidor), `PaymentDialog` (efectivo con billetes rápidos
+  y vuelto, tarjeta, transferencia, PIN si hace falta), `TaxpayerPicker` (búsqueda y alta rápida con geografía y
+  actividad; `/pos/activities` para el cajero sin permisos de catálogos), `SaleDone` (vuelto y estado del documento
+  hasta quedar sellado y cobrado). vitest: 13 pasan.
+- [x] **Paso 6: documentación, batería, QA y PR.**
+  Hecho: `docs/api.md`, `docs/database-schema.md` §56, `manual-pos.md` §9 y `manual-ventas.md`. QA en el navegador
+  (01/12/2026) con dos personas de prueba creadas solo en la base de desarrollo, fuera del repositorio:
+  «Marta Supervisora QA» (`qa.supervisor`, SUPERVISOR_TIENDA) y «Ana Cajera QA» (`qa.cajero`, CAJERO). Sus claves
+  quedaron en el scratchpad de la sesión, no en el repositorio; los usuarios definitivos de demostración son de V6f.
+  Recorrido: Marta aprobó el turno contado del administrador; venta en efectivo con 10 % (VC-000001, $4.05, vuelto
+  $0.95); crédito fiscal a Cafetería El Trigal con tarjeta + efectivo (VC-000002, $5.89, vuelto $4.11); cierre ciego
+  del administrador con esperado $54.94 y tarjeta $5.00 cuadrando, aprobado por Marta; la cajera entra solo a la caja
+  a pantalla completa; 8 % sobre su tope de 3 % con PIN de Marta (un PIN incorrecto no deja rastro) (VC-000003).
+  Corregido en la QA: faltaba el descuento por línea en el carrito (el PIN nunca se pedía); la línea del carrito se
+  desbordaba y los nombres se cortaban; el subtotal se mostraba neto junto al descuento; el vuelto se veía verde sin
+  cubrir el total; el buscador de contribuyentes no avisaba de los 2 caracteres ni de «sin resultados»; el carrito
+  se salía a 375 px; las ventas del turno no se veían (ahora en «Mi turno» y en la revisión del supervisor, sin
+  suma). Topes en desarrollo: CAJERO 3 % por línea y SUPERVISOR_TIENDA 10 %/5 % (Ventas → Topes de descuento); sin
+  topes, un rol no puede dar descuento, ni el fijo del cliente. vitest del POS: 16 pasan.
+
 ## Estado actual
 
-- **Paso en curso**: V6b en PR (Auto-fix y auto-merge); sigue V6c (venta de mostrador) cuando entre a develop. V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
+  (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
+  funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
+  aparecen en caja (corregido en la PR #75).
+- **Paso en curso**: V6c terminado; batería del backend en verde (2160 pasan); PR a develop. Sigue V6d (ticket de
+  80 mm). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

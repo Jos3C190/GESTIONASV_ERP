@@ -372,6 +372,9 @@ class PosShowcaseService:
                   AND h.stock_status = 'available' AND h.inventory_posted_at IS NOT NULL
                   AND h.quantity_base > 0
                   AND (h.expiry_date IS NULL OR h.expiry_date >= :today)
+                  -- Solo lo que se vende: un insumo (no vendible) no entra a la vitrina.
+                  AND p.can_sell AND p.is_active AND p.deleted_at IS NULL
+                  AND p.lifecycle_status = 'active'
                   AND l.is_active AND l.deleted_at IS NULL AND l.lifecycle_status = 'active'
                   AND l.location_type NOT IN ('virtual', 'showcase')
                   AND NOT EXISTS (
@@ -438,58 +441,59 @@ class PosShowcaseService:
         )
         if existing is not None:
             return existing, False
-        allowed = {
-            item.handling_unit_id: item for item in await self.candidates(company_id, branch_id)
-        }
-        missing = [unit_id for unit_id in handling_unit_ids if unit_id not in allowed]
-        if missing:
-            raise ConflictError(
-                "Una de las unidades ya no está disponible en la bodega de la vitrina.",
-                code="pos_showcase_unit_unavailable",
+        async with self.session.begin_nested():
+            allowed = {
+                item.handling_unit_id: item for item in await self.candidates(company_id, branch_id)
+            }
+            missing = [unit_id for unit_id in handling_unit_ids if unit_id not in allowed]
+            if missing:
+                raise ConflictError(
+                    "Una de las unidades ya no está disponible en la bodega de la vitrina.",
+                    code="pos_showcase_unit_unavailable",
+                )
+            units = (
+                await self.session.execute(
+                    text(
+                        "SELECT id, inventory_item_id, location_id, quantity_base FROM "
+                        "inventory_handling_units WHERE company_id = :company AND id = ANY(:ids) "
+                        "ORDER BY id FOR UPDATE"
+                    ),
+                    {"company": company_id, "ids": list(handling_unit_ids)},
+                )
+            ).all()
+            movement = await _post_movement(
+                self.session,
+                company_id=company_id,
+                actor_id=actor_id,
+                movement_type="transfer",
+                idempotency_key=key,
+                source_reference=f"pos_showcase:{showcase.id}",
+                lines=[
+                    {
+                        "inventory_item_id": row.inventory_item_id,
+                        "handling_unit_id": row.id,
+                        "from_location_id": row.location_id,
+                        "from_stock_status": "available",
+                        "to_location_id": showcase.location_id,
+                        "to_stock_status": "available",
+                        "quantity_base": Decimal(row.quantity_base),
+                    }
+                    for row in units
+                ],
             )
-        units = (
             await self.session.execute(
                 text(
-                    "SELECT id, inventory_item_id, location_id, quantity_base FROM "
-                    "inventory_handling_units WHERE company_id = :company AND id = ANY(:ids) "
-                    "ORDER BY id FOR UPDATE"
+                    "UPDATE inventory_handling_units SET opened_at = :now, opened_by_id = :actor "
+                    "WHERE company_id = :company AND id = ANY(:ids)"
                 ),
-                {"company": company_id, "ids": list(handling_unit_ids)},
-            )
-        ).all()
-        movement = await _post_movement(
-            self.session,
-            company_id=company_id,
-            actor_id=actor_id,
-            movement_type="transfer",
-            idempotency_key=key,
-            source_reference=f"pos_showcase:{showcase.id}",
-            lines=[
                 {
-                    "inventory_item_id": row.inventory_item_id,
-                    "handling_unit_id": row.id,
-                    "from_location_id": row.location_id,
-                    "from_stock_status": "available",
-                    "to_location_id": showcase.location_id,
-                    "to_stock_status": "available",
-                    "quantity_base": Decimal(row.quantity_base),
-                }
-                for row in units
-            ],
-        )
-        await self.session.execute(
-            text(
-                "UPDATE inventory_handling_units SET opened_at = :now, opened_by_id = :actor "
-                "WHERE company_id = :company AND id = ANY(:ids)"
-            ),
-            {
-                "now": datetime.now(UTC),
-                "actor": actor_id,
-                "company": company_id,
-                "ids": list(handling_unit_ids),
-            },
-        )
-        return uuid.UUID(str(movement["id"])), True
+                    "now": datetime.now(UTC),
+                    "actor": actor_id,
+                    "company": company_id,
+                    "ids": list(handling_unit_ids),
+                },
+            )
+            return uuid.UUID(str(movement["id"])), True
 
     # --- consumo FEFO ----------------------------------------------------------------------------
 
@@ -657,95 +661,96 @@ class PosShowcaseService:
                 "Un producto aparece dos veces en el conteo.", code="pos_showcase_count_repeated"
             )
         showcase = await self.showcase(company_id, branch_id, lock=True)
-        prepared = await self._prepare_count(company_id, branch_id, lines)
-        issues: list[Issue] = []
-        for line, on_hand, counted, _reason in prepared:
-            issues.extend(
-                await self.allocate(
-                    company_id,
-                    showcase,
-                    line.inventory_item_id,
-                    on_hand - counted,
-                    include_expired=True,
+        async with self.session.begin_nested():
+            prepared = await self._prepare_count(company_id, branch_id, lines)
+            issues: list[Issue] = []
+            for line, on_hand, counted, _reason in prepared:
+                issues.extend(
+                    await self.allocate(
+                        company_id,
+                        showcase,
+                        line.inventory_item_id,
+                        on_hand - counted,
+                        include_expired=True,
+                    )
                 )
+            await self.session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                {"key": f"pos_showcase_counts:{company_id}"},
             )
-        await self.session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-            {"key": f"pos_showcase_counts:{company_id}"},
-        )
-        number = int(
-            await self.session.scalar(
-                text(
-                    "SELECT COALESCE(max(number), 0) + 1 FROM pos_showcase_counts WHERE company_id = :c"
-                ),
-                {"c": company_id},
-            )
-            or 1
-        )
-        count_id = uuid.uuid4()
-        movement_id: uuid.UUID | None = None
-        waste_cost = ZERO
-        if issues:
-            movement = await _post_movement(
-                self.session,
-                company_id=company_id,
-                actor_id=actor_id,
-                movement_type="adjustment_out",
-                idempotency_key=f"pos-showcase-count:{key}",
-                source_reference=f"pos_showcase_count:{count_id}",
-                lines=self.movement_lines(issues),
-            )
-            movement_id = uuid.UUID(str(movement["id"]))
-            waste_cost = Decimal(
+            number = int(
                 await self.session.scalar(
                     text(
-                        "SELECT COALESCE(-sum(e.inventory_delta), 0) FROM inventory_valuation_entries e "
-                        "JOIN inventory_movement_lines ml ON ml.id = e.movement_line_id "
-                        "WHERE e.company_id = :company AND ml.movement_id = :movement"
+                        "SELECT COALESCE(max(number), 0) + 1 FROM pos_showcase_counts WHERE company_id = :c"
                     ),
-                    {"company": company_id, "movement": movement_id},
+                    {"c": company_id},
                 )
-                or ZERO
+                or 1
             )
-        clean_notes = " ".join((notes or "").split()) or None
-        await self.session.execute(
-            text(
-                "INSERT INTO pos_showcase_counts (id, company_id, showcase_id, branch_id, number, "
-                "notes, movement_id, waste_cost, counted_by_id, idempotency_key) VALUES (:id, "
-                ":company, :showcase, :branch, :number, :notes, :movement, :cost, :actor, :key)"
-            ),
-            {
-                "id": count_id,
-                "company": company_id,
-                "showcase": showcase.id,
-                "branch": branch_id,
-                "number": number,
-                "notes": clean_notes[:300] if clean_notes else None,
-                "movement": movement_id,
-                "cost": max(waste_cost, ZERO),
-                "actor": actor_id,
-                "key": key,
-            },
-        )
-        await self.session.execute(
-            text(
-                "INSERT INTO pos_showcase_count_lines (company_id, count_id, inventory_item_id, "
-                "system_quantity, counted_quantity, waste_quantity, reason) VALUES (:company, :count, "
-                ":item, :system, :counted, :waste, :reason)"
-            ),
-            [
+            count_id = uuid.uuid4()
+            movement_id: uuid.UUID | None = None
+            waste_cost = ZERO
+            if issues:
+                movement = await _post_movement(
+                    self.session,
+                    company_id=company_id,
+                    actor_id=actor_id,
+                    movement_type="adjustment_out",
+                    idempotency_key=f"pos-showcase-count:{key}",
+                    source_reference=f"pos_showcase_count:{count_id}",
+                    lines=self.movement_lines(issues),
+                )
+                movement_id = uuid.UUID(str(movement["id"]))
+                waste_cost = Decimal(
+                    await self.session.scalar(
+                        text(
+                            "SELECT COALESCE(-sum(e.inventory_delta), 0) FROM inventory_valuation_entries e "
+                            "JOIN inventory_movement_lines ml ON ml.id = e.movement_line_id "
+                            "WHERE e.company_id = :company AND ml.movement_id = :movement"
+                        ),
+                        {"company": company_id, "movement": movement_id},
+                    )
+                    or ZERO
+                )
+            clean_notes = " ".join((notes or "").split()) or None
+            await self.session.execute(
+                text(
+                    "INSERT INTO pos_showcase_counts (id, company_id, showcase_id, branch_id, number, "
+                    "notes, movement_id, waste_cost, counted_by_id, idempotency_key) VALUES (:id, "
+                    ":company, :showcase, :branch, :number, :notes, :movement, :cost, :actor, :key)"
+                ),
                 {
+                    "id": count_id,
                     "company": company_id,
-                    "count": count_id,
-                    "item": line.inventory_item_id,
-                    "system": on_hand,
-                    "counted": counted,
-                    "waste": on_hand - counted,
-                    "reason": reason,
-                }
-                for line, on_hand, counted, reason in prepared
-            ],
-        )
+                    "showcase": showcase.id,
+                    "branch": branch_id,
+                    "number": number,
+                    "notes": clean_notes[:300] if clean_notes else None,
+                    "movement": movement_id,
+                    "cost": max(waste_cost, ZERO),
+                    "actor": actor_id,
+                    "key": key,
+                },
+            )
+            await self.session.execute(
+                text(
+                    "INSERT INTO pos_showcase_count_lines (company_id, count_id, inventory_item_id, "
+                    "system_quantity, counted_quantity, waste_quantity, reason) VALUES (:company, :count, "
+                    ":item, :system, :counted, :waste, :reason)"
+                ),
+                [
+                    {
+                        "company": company_id,
+                        "count": count_id,
+                        "item": line.inventory_item_id,
+                        "system": on_hand,
+                        "counted": counted,
+                        "waste": on_hand - counted,
+                        "reason": reason,
+                    }
+                    for line, on_hand, counted, reason in prepared
+                ],
+            )
         [created] = await self._counts(company_id, "c.id = :id", {"id": count_id}, 1)
         return created, True
 

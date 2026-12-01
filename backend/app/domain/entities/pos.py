@@ -341,3 +341,105 @@ def shift_code(number: int) -> str:
 
 def deposit_code(number: int) -> str:
     return f"DEP-{number:06d}"
+
+
+# --- pagos de la venta de caja (V6c) ---------------------------------------------------------------
+
+MAX_PAYMENTS = 10
+CARD_LAST4 = re.compile(r"^\d{4}$")
+MIN_REFERENCE = 4
+
+
+class PaymentMethod(StrEnum):
+    CASH = "cash"
+    CARD = "card"
+    TRANSFER = "transfer"
+
+
+@dataclass(frozen=True)
+class SalePayment:
+    """Un pago tal como llega de la caja: en efectivo, ``amount`` es lo que entregó el cliente."""
+
+    method: PaymentMethod
+    amount: Decimal
+    reference: str | None = None
+    card_last4: str | None = None
+
+
+@dataclass(frozen=True)
+class SettledPayments:
+    """Los pagos aplicados a la venta: el efectivo ya sin el vuelto."""
+
+    lines: tuple[SalePayment, ...]
+    cash_received: Decimal
+    change: Decimal
+
+    def total(self, method: PaymentMethod) -> Decimal:
+        return money(sum((line.amount for line in self.lines if line.method is method), ZERO))
+
+
+def _non_cash_payment(item: SalePayment) -> SalePayment:
+    """Tarjeta con autorización y 4 últimos dígitos; transferencia con referencia."""
+    reference = " ".join((item.reference or "").split()) or None
+    if reference is None or not MIN_REFERENCE <= len(reference) <= 60:  # noqa: PLR2004
+        raise _rule(
+            "pos_payment_reference_required",
+            "Escribe el número de autorización del voucher."
+            if item.method is PaymentMethod.CARD
+            else "Escribe la referencia de la transferencia.",
+        )
+    last4 = None
+    if item.method is PaymentMethod.CARD:
+        last4 = (item.card_last4 or "").strip()
+        if not CARD_LAST4.match(last4):
+            raise _rule("pos_payment_card_last4", "Escribe los 4 últimos dígitos de la tarjeta.")
+    return SalePayment(item.method, item.amount, reference, last4)
+
+
+def settle_payments(total_due: Decimal, payments: Iterable[SalePayment]) -> SettledPayments:
+    """Valida los pagos y calcula el vuelto.
+
+    La tarjeta y la transferencia cubren a lo sumo el total (no dan vuelto); el efectivo cubre el resto
+    y su vuelto es lo entregado de más. Los pagos aplicados suman exactamente el total a pagar.
+    """
+    items = list(payments)
+    if not items or len(items) > MAX_PAYMENTS:
+        raise _rule("pos_payments_required", "Registra cómo pagó el cliente.")
+    if sum(1 for item in items if item.method is PaymentMethod.CASH) > 1:
+        raise _rule("pos_payment_cash_repeated", "Registra el efectivo en una sola línea.")
+    non_cash: list[SalePayment] = []
+    tendered = ZERO
+    for item in items:
+        amount = item.amount
+        if amount <= ZERO or money(amount) != amount:
+            raise _rule(
+                "pos_payment_amount_invalid", "Cada pago debe ser mayor que $0.00, con centavos."
+            )
+        if item.method is PaymentMethod.CASH:
+            tendered = amount
+            continue
+        non_cash.append(_non_cash_payment(item))
+    due = money(total_due)
+    covered = money(sum((item.amount for item in non_cash), ZERO))
+    if covered > due:
+        raise _rule(
+            "pos_payment_over_total",
+            "La tarjeta y la transferencia no pueden pasar del total: no dan vuelto.",
+        )
+    cash_due = due - covered
+    if cash_due > ZERO and tendered < cash_due:
+        raise _rule(
+            "pos_payment_insufficient",
+            f"Falta cobrar ${cash_due - tendered:,.2f}.",
+        )
+    if cash_due == ZERO and tendered > ZERO:
+        raise _rule(
+            "pos_payment_cash_not_needed",
+            "La tarjeta y la transferencia ya cubren el total: quita el efectivo.",
+        )
+    lines = list(non_cash)
+    if cash_due > ZERO:
+        lines.insert(0, SalePayment(PaymentMethod.CASH, cash_due))
+    return SettledPayments(
+        lines=tuple(lines), cash_received=money(tendered), change=money(tendered - cash_due)
+    )

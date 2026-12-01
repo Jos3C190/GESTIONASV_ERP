@@ -1516,3 +1516,19 @@ Revision `0147` (revises `0146`), block V6b.
 
 **Downgrade** refuses while showcases or opened units exist. Covered by
 `backend/tests/integration/test_pos_showcase_migration.py`.
+
+## 56. Point of sale: counter sale (0148)
+
+Revision `0148` (revises `0147`), block V6c.
+
+- `sales.channel`: `standard` or `pos`.
+- `pos_sales`: `shift_id` and `register_id` (composite FKs with the branch), `sale_id`, `fiscal_document_id` (each
+  unique), `receipt_id` (set once, when the document is valid), `number`, `document_type` (`01`, `03`), `total`,
+  `cash_received`, `change_given` (≤ received), `authorized_by_id` (never the cashier), `created_by_id`,
+  `idempotency_key`, `fingerprint`. Trigger `guard_pos_sale_settlement`: a sale is never deleted and only gains its
+  receipt, once.
+- `pos_sale_payments`: `method` (`cash` without reference; `card` with a reference of at least 4 characters and the
+  4 last digits; `transfer` with a reference), `amount` > 0. Append-only.
+
+**Downgrade** refuses while POS sales or POS orders exist. Covered by
+`backend/tests/integration/test_pos_sales_migration.py`.
