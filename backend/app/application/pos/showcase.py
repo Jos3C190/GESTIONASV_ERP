@@ -372,6 +372,9 @@ class PosShowcaseService:
                   AND h.stock_status = 'available' AND h.inventory_posted_at IS NOT NULL
                   AND h.quantity_base > 0
                   AND (h.expiry_date IS NULL OR h.expiry_date >= :today)
+                  -- Solo lo que se vende: un insumo (no vendible) no entra a la vitrina.
+                  AND p.can_sell AND p.is_active AND p.deleted_at IS NULL
+                  AND p.lifecycle_status = 'active'
                   AND l.is_active AND l.deleted_at IS NULL AND l.lifecycle_status = 'active'
                   AND l.location_type NOT IN ('virtual', 'showcase')
                   AND NOT EXISTS (

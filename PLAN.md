@@ -1123,6 +1123,9 @@ es: caja, turno, efectivo, vitrina, pantalla y tiquete.
   turno → ventas → devolución → arqueo → libro de IVA, QA en el navegador (claro, oscuro, 375 px y ancho de caja).
   Los datos de demostración deben sembrar cajero y supervisor con su PIN y los topes de descuento de CAJERO y
   SUPERVISOR_TIENDA (sin topes no hay descuento en caja; visto en la QA de V6c).
+  Además (usuario, 01/12/2026): reclasificar los insumos de Grupo Lorena como no vendibles (harina, levadura,
+  margarina, mantequilla, etc.) y agregar productos elaborados de panadería (pan, pasteles) que entran por un ajuste de
+  entrada, para venderlos en caja.
 
 Cada bloque se detalla en pasos al empezarlo, con sus pruebas (pytest, vitest, servicio DTE) y documentación
 (`docs/api.md`, `docs/database-schema.md`, manuales).
@@ -1299,6 +1302,10 @@ Pasos:
 
 ## Estado actual
 
+- **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
+  (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
+  funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
+  aparecen en caja (corregido en la PR #75).
 - **Paso en curso**: V6c terminado; batería del backend en verde (2160 pasan); PR a develop. Sigue V6d (ticket de
   80 mm). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.

@@ -7,7 +7,10 @@ from decimal import Decimal
 
 import pytest
 from app.application.rbac.catalogue import POS_CASHIER_PERMISSIONS, POS_SUPERVISOR_PERMISSIONS
+from app.infrastructure.db.session import async_session_factory
+from app.infrastructure.models.catalog import ProductModel
 from httpx import AsyncClient
+from sqlalchemy import update
 
 from tests.e2e.test_sales_discounts import _login
 from tests.e2e.test_sales_orders import _stock
@@ -187,3 +190,39 @@ async def test_showcase_open_units_and_waste_count(e2e_client: AsyncClient) -> N
     assert exact.status_code == 201
     assert exact.json()["movement_id"] is None
     assert D(exact.json()["waste_cost"]) == D("0.00")
+
+
+async def test_showcase_rejects_products_not_for_sale(e2e_client: AsyncClient) -> None:
+    """Un insumo (no vendible) no aparece para pasar a vitrina ni se puede abrir en ella."""
+    admin, body, unit_key = await _setup(e2e_client)
+    item_id = str(await _stock(admin, body, "5"))
+    branch_id = str(body["branch_id"])
+    [warehouse] = (
+        await e2e_client.get(
+            f"{SHOWCASES}/warehouse-options", params={"branch_id": branch_id}, headers=admin
+        )
+    ).json()[:1]
+    created = await e2e_client.post(
+        SHOWCASES, json={"branch_id": branch_id, "warehouse_id": warehouse["id"]}, headers=admin
+    )
+    assert created.status_code == 201, created.text
+    candidates = (await e2e_client.get(f"{SHOWCASES}/{branch_id}/candidates", headers=admin)).json()
+    unit = next(item for item in candidates if item["inventory_item_id"] == item_id)
+
+    async with async_session_factory() as session:
+        await session.execute(
+            update(ProductModel)
+            .where(ProductModel.id_product == int(unit_key["product_id"]))
+            .values(can_sell=False)
+        )
+        await session.commit()
+
+    after = (await e2e_client.get(f"{SHOWCASES}/{branch_id}/candidates", headers=admin)).json()
+    assert item_id not in {item["inventory_item_id"] for item in after}
+    refused = await e2e_client.post(
+        f"{SHOWCASES}/{branch_id}/open",
+        json={"handling_unit_ids": [unit["handling_unit_id"]], "idempotency_key": _key()},
+        headers=admin,
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "pos_showcase_unit_unavailable"

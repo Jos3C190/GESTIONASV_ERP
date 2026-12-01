@@ -83,7 +83,8 @@ La **vitrina** es la existencia suelta del mostrador. Cada sucursal tiene una, d
   `VITRINA`, que no se edita ni se retira desde el módulo de ubicaciones.
 - **Pasar a vitrina** (supervisor de tienda): elige unidades completas de la bodega, primero las que vencen antes.
   Al pasar, la unidad se **abre**: desde entonces se vende por pieza y ya no se usa en pedidos, entregas ni
-  traslados. Si solo va una parte de la caja, fracciónala antes en la bodega.
+  traslados. Si solo va una parte de la caja, fracciónala antes en la bodega. Solo aparecen productos
+  activos marcados como **vendibles**: los insumos (harina, levadura…) no entran a la vitrina ni a la caja.
 - **Existencias**: por producto, lo que se puede vender y lo vencido, con el próximo vencimiento. La caja vende
   primero lo que vence antes y nunca lo vencido.
 - **Conteo de cierre**: al terminar el día cuenta lo que queda. Lo que falta contra el sistema es **merma**: sale
