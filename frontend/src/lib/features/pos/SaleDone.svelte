@@ -7,7 +7,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { posSalesApi } from '#lib/api/pos.ts';
   import type { PosSaleOut } from '#lib/types/pos.ts';
-  import { formatMoney } from './format.ts';
+  import { formatMoney, saleDocumentStatus } from './format.ts';
 
   interface Props {
     sale: PosSaleOut;
@@ -19,18 +19,6 @@
   const shown = $derived(current ?? sale);
   const POLL_MS = 1500;
   const MAX_POLLS = 20;
-
-  const STATUS: Record<
-    string,
-    { label: string; variant: 'success' | 'warning' | 'danger' | 'neutral' }
-  > = {
-    pending: { label: 'Emitiendo documento…', variant: 'neutral' },
-    issued: { label: 'Sellado por Hacienda', variant: 'success' },
-    simulated: { label: 'Emitido (simulado)', variant: 'success' },
-    contingency: { label: 'En contingencia: se transmite después', variant: 'warning' },
-    rejected: { label: 'Rechazado: avisa al supervisor', variant: 'danger' },
-    failed: { label: 'No se pudo emitir: avisa al supervisor', variant: 'danger' }
-  };
 
   $effect(() => {
     const id = sale.id;
@@ -58,9 +46,7 @@
     };
   });
 
-  const status = $derived(
-    STATUS[shown.document_status] ?? { label: shown.document_status, variant: 'neutral' as const }
-  );
+  const status = $derived(saleDocumentStatus(shown.document_status));
 </script>
 
 <section

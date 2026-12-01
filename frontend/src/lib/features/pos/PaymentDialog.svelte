@@ -211,7 +211,10 @@
     {/if}
 
     <div
-      class="flex items-baseline justify-between rounded-xl border border-success/30 bg-success/10 p-4"
+      class={[
+        'flex items-baseline justify-between rounded-xl border p-4',
+        change >= 0 ? 'border-success/30 bg-success/10' : 'border-border bg-surface-muted'
+      ]}
       aria-live="polite"
     >
       <span class="text-sm font-medium text-foreground">Vuelto</span>

@@ -119,6 +119,31 @@ it('arma el carrito, calcula en el servidor, cobra en efectivo y muestra el vuel
   expect(screen.getByTestId('done-change')).toHaveTextContent('$0.70');
 });
 
+it('el descuento por línea va al servidor, se valida y avisa si necesita supervisor', async () => {
+  posSalesApi.preview.mockResolvedValue(preview('0.15'));
+  render(SellPanel, { shift: SHIFT });
+  await fireEvent.click(await screen.findByRole('button', { name: /Pan francés/ }));
+  const discount = await screen.findByLabelText('Descuento de Pan francés en porcentaje');
+
+  await fireEvent.input(discount, { target: { value: '150' } });
+  expect(await screen.findByText(/va de 0 a 100 %/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cobrar' })).toBeDisabled();
+
+  posSalesApi.preview.mockResolvedValue(
+    preview('0.12', { requires_authorization: true, total_discount: '0.03' })
+  );
+  await fireEvent.input(discount, { target: { value: '20' } });
+  await waitFor(() =>
+    expect(posSalesApi.preview.mock.calls.at(-1)![0]).toEqual([
+      { product_id: 7, variant_id: null, unit_id: 3, quantity: '1', discount_percent: '20' }
+    ])
+  );
+  expect(await screen.findByTestId('needs-supervisor')).toBeInTheDocument();
+  // El subtotal del servidor ya es neto: la caja muestra el bruto antes del descuento.
+  expect(screen.getByTestId('sale-gross')).toHaveTextContent('$0.15');
+  expect(screen.getByRole('button', { name: 'Cobrar $0.12' })).toBeEnabled();
+});
+
 it('el escáner agrega el producto con Enter', async () => {
   posSalesApi.preview.mockResolvedValue(preview('0.15'));
   render(SellPanel, { shift: SHIFT });
@@ -157,4 +182,64 @@ it('la tarjeta pide autorización y últimos dígitos y no da vuelto', async () 
     [{ method: 'card', amount: '10.00', reference: 'AUT-1234', card_last4: '4242' }],
     null
   );
+});
+
+it('el buscador de contribuyentes pide dos caracteres y distingue «sin resultados»', async () => {
+  const { default: TaxpayerPicker } = await import('./TaxpayerPicker.svelte');
+  const onselect = vi.fn();
+  render(TaxpayerPicker, { open: true, onclose: vi.fn(), onselect });
+  const button = screen.getByRole('button', { name: 'Buscar' });
+  const input = screen.getByPlaceholderText('NIT, NRC o nombre');
+  expect(button).toBeDisabled();
+  await fireEvent.input(input, { target: { value: 'X' } });
+  expect(button).toBeDisabled();
+
+  posSalesApi.taxpayers.mockResolvedValue([]);
+  await fireEvent.input(input, { target: { value: 'Zeta' } });
+  await fireEvent.click(button);
+  expect(
+    await screen.findByText(/No hay contribuyentes activos que coincidan con «Zeta»/)
+  ).toBeInTheDocument();
+
+  const acme = {
+    id: 't1',
+    code: 'CLI-1',
+    name: 'Acme, S.A. de C.V.',
+    document_number: '06140101001010',
+    nrc: '1234-5'
+  };
+  posSalesApi.taxpayers.mockResolvedValue([acme]);
+  await fireEvent.input(input, { target: { value: 'Acme' } });
+  await fireEvent.click(button);
+  await fireEvent.click(await screen.findByRole('button', { name: /Acme, S\.A\. de C\.V\./ }));
+  expect(onselect).toHaveBeenCalledWith(acme);
+});
+
+it('un descuento sobre el tope exige al supervisor y su PIN antes de cobrar', async () => {
+  posApi.supervisors.mockResolvedValue([{ id: 'u-sup', name: 'Marta Ruiz' }]);
+  const onpay = vi.fn();
+  render(PaymentDialog, {
+    open: true,
+    total: '4.05',
+    branchId: 'b1',
+    requiresAuthorization: true,
+    saving: false,
+    error: null,
+    onclose: vi.fn(),
+    onpay
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Exacto' }));
+  const confirm = screen.getByRole('button', { name: 'Confirmar venta' });
+  expect(await screen.findByText(/pasa tu tope de descuento/)).toBeInTheDocument();
+  expect(confirm).toBeDisabled();
+  await waitFor(() => expect(posApi.supervisors).toHaveBeenCalledWith('b1'));
+  await fireEvent.input(await screen.findByLabelText('PIN del supervisor'), {
+    target: { value: '482915' }
+  });
+  expect(confirm).toBeEnabled();
+  await fireEvent.click(confirm);
+  expect(onpay).toHaveBeenCalledWith([{ method: 'cash', amount: '4.05' }], {
+    supervisor_id: 'u-sup',
+    pin: '482915'
+  });
 });

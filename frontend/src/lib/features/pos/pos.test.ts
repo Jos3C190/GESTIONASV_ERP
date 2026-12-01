@@ -16,7 +16,13 @@ const { posApi } = vi.hoisted(() => ({
   }
 }));
 const { posSalesApi } = vi.hoisted(() => ({
-  posSalesApi: { catalog: vi.fn(), preview: vi.fn(), sell: vi.fn(), sale: vi.fn() }
+  posSalesApi: {
+    catalog: vi.fn(),
+    preview: vi.fn(),
+    sell: vi.fn(),
+    sale: vi.fn(),
+    shiftSales: vi.fn()
+  }
 }));
 vi.mock('#lib/api/pos.ts', () => ({ posApi, posSalesApi }));
 vi.mock('#lib/stores/branch.svelte.ts', () => ({
@@ -118,6 +124,7 @@ beforeEach(() => {
   for (const fn of Object.values(posApi)) fn.mockReset();
   for (const fn of Object.values(posSalesApi)) fn.mockReset();
   posSalesApi.catalog.mockResolvedValue({ prices_include_vat: true, items: [] });
+  posSalesApi.shiftSales.mockResolvedValue([]);
   permissions.set(CASHIER, false);
 });
 
@@ -216,9 +223,24 @@ describe('caja del cajero', () => {
       created_at: '2026-11-26T15:00:00Z'
     });
     posApi.count.mockResolvedValue(shift({ status: 'counted', counted_cash: '50.00', version: 2 }));
+    posSalesApi.shiftSales.mockResolvedValue([
+      {
+        id: 'p1',
+        code: 'VC-000001',
+        document_type: '01',
+        document_status: 'simulated',
+        customer_name: 'Consumidor final',
+        total: '4.05',
+        created_at: '2026-11-26T14:00:00Z'
+      }
+    ]);
     render(PosWorkspace);
 
     await fireEvent.click(await screen.findByRole('tab', { name: 'Mi turno' }));
+    // Las ventas se listan una por una, sin la suma: el cierre sigue siendo ciego.
+    expect(await screen.findByText('VC-000001 · Factura')).toBeInTheDocument();
+    expect(screen.getByText('Emitido (simulado)')).toBeInTheDocument();
+    expect(posSalesApi.shiftSales).toHaveBeenCalledWith(current.id);
     await fireEvent.click(await screen.findByRole('button', { name: /salida de efectivo/i }));
     const dialog = screen.getByRole('dialog');
     await fireEvent.input(within(dialog).getByPlaceholderText('0.00'), { target: { value: '25' } });

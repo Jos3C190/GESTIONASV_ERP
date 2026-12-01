@@ -17,6 +17,8 @@
   let search = $state('');
   let results = $state<Taxpayer[]>([]);
   let searching = $state(false);
+  /** Último término buscado; distingue «sin resultados» de «todavía no buscas». */
+  let searched = $state<string | null>(null);
   let mode = $state<'search' | 'create'>('search');
   let error = $state<string | null>(null);
   let saving = $state(false);
@@ -49,16 +51,19 @@
       mode = 'search';
       search = '';
       results = [];
+      searched = null;
       error = null;
     }
   });
 
   async function find() {
-    if (search.trim().length < 2) return;
+    const term = search.trim();
+    if (term.length < 2) return;
     searching = true;
     error = null;
     try {
-      results = await posSalesApi.taxpayers(search.trim());
+      results = await posSalesApi.taxpayers(term);
+      searched = term;
     } catch (err) {
       error = err instanceof Error ? err.message : 'No se pudo buscar.';
     } finally {
@@ -124,7 +129,9 @@
         placeholder="NIT, NRC o nombre"
         bind:value={search}
       />
-      <Button type="submit" variant="secondary" disabled={searching}>Buscar</Button>
+      <Button type="submit" variant="secondary" disabled={searching || search.trim().length < 2}
+        >Buscar</Button
+      >
     </form>
     {#if results.length}
       <ul class="mt-3 divide-y divide-border rounded-lg border border-border">
@@ -143,9 +150,13 @@
           </li>
         {/each}
       </ul>
-    {:else if search && !searching}
+    {:else if searched !== null && searched === search.trim() && !searching}
       <p class="mt-3 text-sm text-foreground-muted">
-        Escribe al menos dos letras o números y busca.
+        No hay contribuyentes activos que coincidan con «{searched}». Puedes registrarlo abajo.
+      </p>
+    {:else}
+      <p class="mt-3 text-sm text-foreground-muted">
+        Escribe al menos dos letras o números del NIT, NRC o nombre.
       </p>
     {/if}
     <div class="mt-4 border-t border-border pt-3">

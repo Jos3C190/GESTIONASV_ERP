@@ -32,6 +32,16 @@
     item: CatalogItem;
     unitId: number;
     quantity: string;
+    /** Descuento en %, vacío si no hay; sobre el tope del cajero lo autoriza un supervisor. */
+    discount: string;
+  }
+
+  /** Un descuento válido va de 0 a 100 con hasta dos decimales; vacío es sin descuento. */
+  function discountValid(value: string): boolean {
+    const text = value.trim();
+    if (!text) return true;
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return false;
+    return Number(text) <= 100;
   }
 
   let catalog = $state<CounterCatalog | null>(null);
@@ -97,7 +107,10 @@
         line === existing ? { ...line, quantity: String(Number(line.quantity) + 1) } : line
       );
     } else {
-      cart = [...cart, { key: crypto.randomUUID(), item, unitId: unit, quantity: '1' }];
+      cart = [
+        ...cart,
+        { key: crypto.randomUUID(), item, unitId: unit, quantity: '1', discount: '' }
+      ];
     }
     search = '';
     searchInput?.focus();
@@ -121,24 +134,39 @@
     cart = cart.map((item) => (item === line ? { ...item, quantity: value } : item));
   }
 
+  function setDiscount(line: CartItem, value: string) {
+    cart = cart.map((item) => (item === line ? { ...item, discount: value } : item));
+  }
+
   function remove(line: CartItem) {
     cart = cart.filter((item) => item !== line);
   }
 
+  const discountsValid = $derived(cart.every((line) => discountValid(line.discount)));
+
   const cartLines = $derived(
     cart
       .filter((line) => Number(line.quantity) > 0)
-      .map((line) => ({
-        product_id: line.item.product_id,
-        variant_id: line.item.variant_id,
-        unit_id: line.unitId,
-        quantity: line.quantity
-      }))
+      .map((line) => {
+        const discount = line.discount.trim();
+        return {
+          product_id: line.item.product_id,
+          variant_id: line.item.variant_id,
+          unit_id: line.unitId,
+          quantity: line.quantity,
+          ...(discount ? { discount_percent: discount } : {})
+        };
+      })
   );
 
   $effect(() => {
     const lines = cartLines;
     const customer = taxpayer?.id ?? null;
+    if (!discountsValid) {
+      preview = null;
+      previewError = 'El descuento va de 0 a 100 %, con hasta dos decimales.';
+      return;
+    }
     if (!lines.length) {
       preview = null;
       previewError = null;
@@ -201,7 +229,7 @@
 {#if done}
   <SaleDone sale={done} onnext={next} />
 {:else}
-  <div class="grid gap-4 lg:grid-cols-[1fr_380px]">
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
     <section class="space-y-3" aria-label="Productos">
       <input
         bind:this={searchInput}
@@ -213,7 +241,7 @@
         onkeydown={onSearchKey}
       />
       {#if loading}
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
           {#each [1, 2, 3, 4, 5, 6] as item (item)}<div
               class="h-24 rounded-xl skeleton"
             ></div>{/each}
@@ -244,7 +272,7 @@
           Nada coincide con «{search}». Pulsa Enter para buscar el código.
         </p>
       {:else}
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
           {#each visible as item (item.inventory_item_id)}
             {@const unit = item.units[0]}
             <button
@@ -274,7 +302,7 @@
     </section>
 
     <aside
-      class="flex flex-col rounded-xl border border-border bg-surface"
+      class="flex min-w-0 flex-col rounded-xl border border-border bg-surface"
       aria-label="Venta en curso"
     >
       <div class="flex items-center justify-between gap-2 border-b border-border p-3">
@@ -306,16 +334,16 @@
                 onclick={() => remove(line)}>Quitar</button
               >
             </div>
-            <div class="mt-2 flex items-center gap-2">
+            <div class="mt-2 flex min-w-0 items-center gap-2">
               <button
                 type="button"
-                class="h-9 w-9 rounded-lg border border-border text-lg"
+                class="h-9 w-9 shrink-0 rounded-lg border border-border text-lg"
                 aria-label={`Una menos de ${line.item.name}`}
                 onclick={() => setQuantity(line, String(Math.max(0, Number(line.quantity) - 1)))}
                 >−</button
               >
               <input
-                class="h-9 w-16 rounded-lg border border-border bg-surface text-center text-sm tabular-nums"
+                class="h-9 w-14 shrink-0 rounded-lg border border-border bg-surface text-center text-sm tabular-nums"
                 inputmode="decimal"
                 aria-label={`Cantidad de ${line.item.name}`}
                 value={line.quantity}
@@ -324,13 +352,13 @@
               />
               <button
                 type="button"
-                class="h-9 w-9 rounded-lg border border-border text-lg"
+                class="h-9 w-9 shrink-0 rounded-lg border border-border text-lg"
                 aria-label={`Una más de ${line.item.name}`}
                 onclick={() => setQuantity(line, String(Number(line.quantity) + 1))}>+</button
               >
               {#if line.item.units.length > 1}
                 <select
-                  class="h-9 rounded-lg border border-border bg-surface px-2 text-sm"
+                  class="h-9 min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2 text-sm"
                   aria-label={`Unidad de ${line.item.name}`}
                   value={String(line.unitId)}
                   onchange={(event) =>
@@ -348,9 +376,32 @@
                     >{/each}
                 </select>
               {/if}
-              <span class="ml-auto text-sm font-semibold tabular-nums"
+              <span class="ml-auto shrink-0 text-sm font-semibold tabular-nums"
                 >{priced ? formatMoney(priced.line_total) : '—'}</span
               >
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-2 text-xs text-foreground-muted">
+              <span class="tabular-nums"
+                >{priced ? `${formatMoney(priced.unit_price)} c/u` : ''}</span
+              >
+              <label class="flex items-center gap-1.5">
+                Desc.
+                <input
+                  class={[
+                    'h-8 w-16 rounded-lg border bg-surface px-2 text-right text-sm tabular-nums text-foreground',
+                    discountValid(line.discount) ? 'border-border' : 'border-danger'
+                  ]}
+                  inputmode="decimal"
+                  placeholder={priced ? String(Number(priced.discount_percent)) : '0'}
+                  title="Vacío: el descuento del cliente o de la lista; escribe otro para cambiarlo."
+                  aria-label={`Descuento de ${line.item.name} en porcentaje`}
+                  aria-invalid={!discountValid(line.discount)}
+                  value={line.discount}
+                  oninput={(event) =>
+                    setDiscount(line, (event.currentTarget as HTMLInputElement).value)}
+                />
+                %
+              </label>
             </div>
           </li>
         {:else}
@@ -362,7 +413,16 @@
       <div class="space-y-1 border-t border-border p-3 text-sm">
         {#if preview}
           <div class="flex justify-between text-foreground-muted">
-            <span>Subtotal</span><span class="tabular-nums">{formatMoney(preview.subtotal)}</span>
+            <!-- El subtotal del servidor ya trae restado el descuento: se muestra el bruto. -->
+            <span>Subtotal</span><span class="tabular-nums" data-testid="sale-gross"
+              >{formatMoney(
+                (
+                  (Math.round(Number(preview.subtotal) * 100) +
+                    Math.round(Number(preview.total_discount) * 100)) /
+                  100
+                ).toFixed(2)
+              )}</span
+            >
           </div>
           {#if Number(preview.total_discount) > 0}<div
               class="flex justify-between text-foreground-muted"
@@ -398,10 +458,18 @@
           >
         </div>
         {#if previewError}<p class="text-sm text-danger" role="alert">{previewError}</p>{/if}
+        {#if preview?.requires_authorization}
+          <p
+            class="rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-foreground"
+            data-testid="needs-supervisor"
+          >
+            El descuento pasa de tu tope: al cobrar, un supervisor lo autoriza con su PIN.
+          </p>
+        {/if}
         <Button
           size="lg"
           class="mt-2 w-full"
-          disabled={!preview || previewing || cartLines.length === 0}
+          disabled={!preview || previewing || !discountsValid || cartLines.length === 0}
           onclick={() => {
             saleError = null;
             paying = true;

@@ -1121,6 +1121,8 @@ es: caja, turno, efectivo, vitrina, pantalla y tiquete.
   nota o retorno, reintegro en efectivo que entra al arqueo.
 - **V6f — Cierre del bloque**: datos de demostración (cajas y turnos de Grupo Lorena), manual del POS, prueba integral
   turno → ventas → devolución → arqueo → libro de IVA, QA en el navegador (claro, oscuro, 375 px y ancho de caja).
+  Los datos de demostración deben sembrar cajero y supervisor con su PIN y los topes de descuento de CAJERO y
+  SUPERVISOR_TIENDA (sin topes no hay descuento en caja; visto en la QA de V6c).
 
 Cada bloque se detalla en pasos al empezarlo, con sus pruebas (pytest, vitest, servicio DTE) y documentación
 (`docs/api.md`, `docs/database-schema.md`, manuales).
@@ -1172,8 +1174,7 @@ Pasos:
   enlaces en manual-ventas y README). QA en el navegador como superadmin: crear caja, abrir turno con conteo,
   entrada de efectivo, conteo ciego, revisión (su propio turno: «otro supervisor debe revisarlo»), modo claro y
   oscuro, 375 px. Corregidos: encabezado de la caja en móvil y puntos de venta de otra sucursal en «Nueva caja».
-  Pendiente para V6f (con usuarios de demostración sembrados): QA en el navegador del cajero sin menú y de la
-  aprobación por otro supervisor (cubiertos por vitest y e2e). Batería del backend: 2140 pasan. PR #73.
+  QA en el navegador del cajero sin menú y de la aprobación por otro supervisor: hecha en la QA de V6c. Batería del backend: 2140 pasan. PR #73.
 
 ### V6b — Vitrina (rama `feature/pos-v6b-vitrina`, desde develop con V6a, PR #73)
 
@@ -1280,11 +1281,26 @@ Pasos:
   y vuelto, tarjeta, transferencia, PIN si hace falta), `TaxpayerPicker` (búsqueda y alta rápida con geografía y
   actividad; `/pos/activities` para el cajero sin permisos de catálogos), `SaleDone` (vuelto y estado del documento
   hasta quedar sellado y cobrado). vitest: 13 pasan.
-- [ ] **Paso 6: documentación, batería, QA y PR.**
+- [x] **Paso 6: documentación, batería, QA y PR.**
+  Hecho: `docs/api.md`, `docs/database-schema.md` §56, `manual-pos.md` §9 y `manual-ventas.md`. QA en el navegador
+  (01/12/2026) con dos personas de prueba creadas solo en la base de desarrollo, fuera del repositorio:
+  «Marta Supervisora QA» (`qa.supervisor`, SUPERVISOR_TIENDA) y «Ana Cajera QA» (`qa.cajero`, CAJERO). Sus claves
+  quedaron en el scratchpad de la sesión, no en el repositorio; los usuarios definitivos de demostración son de V6f.
+  Recorrido: Marta aprobó el turno contado del administrador; venta en efectivo con 10 % (VC-000001, $4.05, vuelto
+  $0.95); crédito fiscal a Cafetería El Trigal con tarjeta + efectivo (VC-000002, $5.89, vuelto $4.11); cierre ciego
+  del administrador con esperado $54.94 y tarjeta $5.00 cuadrando, aprobado por Marta; la cajera entra solo a la caja
+  a pantalla completa; 8 % sobre su tope de 3 % con PIN de Marta (un PIN incorrecto no deja rastro) (VC-000003).
+  Corregido en la QA: faltaba el descuento por línea en el carrito (el PIN nunca se pedía); la línea del carrito se
+  desbordaba y los nombres se cortaban; el subtotal se mostraba neto junto al descuento; el vuelto se veía verde sin
+  cubrir el total; el buscador de contribuyentes no avisaba de los 2 caracteres ni de «sin resultados»; el carrito
+  se salía a 375 px; las ventas del turno no se veían (ahora en «Mi turno» y en la revisión del supervisor, sin
+  suma). Topes en desarrollo: CAJERO 3 % por línea y SUPERVISOR_TIENDA 10 %/5 % (Ventas → Topes de descuento); sin
+  topes, un rol no puede dar descuento, ni el fijo del cliente. vitest del POS: 16 pasan.
 
 ## Estado actual
 
-- **Paso en curso**: V6c paso 6 (documentación, batería, QA y PR). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Paso en curso**: V6c terminado; batería del backend en verde (2160 pasan); PR a develop. Sigue V6d (ticket de
+  80 mm). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

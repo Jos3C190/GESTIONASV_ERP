@@ -15,6 +15,7 @@
   import OpenShiftPanel from './OpenShiftPanel.svelte';
   import PinDialog from './PinDialog.svelte';
   import SellPanel from './SellPanel.svelte';
+  import ShiftSales from './ShiftSales.svelte';
   import { MOVEMENT_KIND, SHIFT_STATUS, formatDateTime, formatMoney } from './format.ts';
 
   let me = $state<PosMe | null>(null);
@@ -253,6 +254,7 @@
                   {/each}
                 </ul>
               {/if}
+              {#if canSell}<div class="mt-6"><ShiftSales shiftId={shift.id} /></div>{/if}
             </section>
 
             <aside class="space-y-3">
