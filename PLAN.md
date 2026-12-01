@@ -1300,14 +1300,32 @@ Pasos:
   suma). Topes en desarrollo: CAJERO 3 % por línea y SUPERVISOR_TIENDA 10 %/5 % (Ventas → Topes de descuento); sin
   topes, un rol no puede dar descuento, ni el fijo del cliente. vitest del POS: 16 pasan.
 
+### V6d — Tiquete de 80 mm (rama `feature/pos-v6d-ticket`)
+
+Versión simple (usuario, 01/12/2026: entrega el 02/12 o 03/12, sin agregar complejidad). El tiquete se arma en el
+navegador con los datos del DTE ya emitido (el JSON guardado en el documento fiscal) y se imprime con el diálogo del
+navegador en rollo de 80 mm; «Guardar como PDF» en ese diálogo da el PDF de 80 mm. **No** se agrega un PDF de 80 mm al
+servicio DTE: el correo envía la representación oficial (PDF carta y JSON) con el flujo que ya existe.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [x] **Paso 1: backend.** `GET /pos/sales/{id}/ticket` (quien ve la venta; 409 si el documento aún no tiene JSON),
+  `POST /pos/sales/{id}/reprint` (`pos:reprint` en su turno o `pos:supervise`; bitácora `REPRINT_POS_TICKET`; marca
+  «Reimpresión»), `POST /pos/sales/{id}/email` (`pos:sell`; reutiliza el envío del documento fiscal; bitácora).
+  Datos del tiquete en `app/application/pos/ticket.py` (función pura sobre el JSON del DTE). Verificar: pytest unitario
+  y e2e.
+- [ ] **Paso 2: frontend.** `SaleTicket.svelte` (emisor, documento, sello o contingencia, QR de consulta, cliente,
+  líneas, totales, pagos, vuelto, cajero, total en letras), «Imprimir tiquete» y «Enviar por correo» en `SaleDone`,
+  «Reimprimir» en las ventas del turno y en la revisión del supervisor. Verificar: vitest.
+- [ ] **Paso 3: documentación, batería, QA y PR.**
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6c terminado; batería del backend en verde (2160 pasan); PR a develop. Sigue V6d (ticket de
-  80 mm). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6d (tiquete de 80 mm), paso 2 (frontend). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
