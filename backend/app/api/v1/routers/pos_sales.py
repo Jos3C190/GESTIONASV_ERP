@@ -22,6 +22,7 @@ from app.api.v1.deps import (
     get_audit_service,
     get_check_permission_use_case,
     get_customer_use_cases,
+    get_fiscal_settings_use_cases,
     get_pos_use_cases,
     get_sales_invoice_use_cases,
     get_sales_order_use_cases,
@@ -31,6 +32,7 @@ from app.api.v1.deps import (
 )
 from app.application.audit.audit_service import AuditService
 from app.application.customers import CustomerUseCases
+from app.application.fiscal import FiscalSettingsUseCases
 from app.application.pos.sales import (
     CartLine,
     PosSale,
@@ -542,3 +544,22 @@ async def create_taxpayer(
         user_agent=request.headers.get("user-agent"),
     )
     return out
+
+
+class ActivityOut(BaseModel):
+    code: str
+    name: str
+
+
+@router.get(
+    "/activities",
+    response_model=list[ActivityOut],
+    summary="Actividades económicas de Hacienda (CAT-019) para el alta rápida en caja",
+    dependencies=_SELL,
+)
+async def activities(
+    fiscal: Annotated[FiscalSettingsUseCases, Depends(get_fiscal_settings_use_cases)],
+    search: Annotated[str, Query(min_length=2, max_length=120)],
+) -> list[ActivityOut]:
+    items = await fiscal.list_catalog("CAT-019", group_code=None, search=search, limit=30)
+    return [ActivityOut(code=item.code, name=item.name) for item in items]

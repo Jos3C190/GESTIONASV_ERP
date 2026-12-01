@@ -271,3 +271,125 @@ export interface ShowcaseCount {
   movement_id: string | null;
   lines: ShowcaseCountLine[];
 }
+
+// --- venta de mostrador (V6c) ----------------------------------------------------------------
+
+export interface CatalogUnit {
+  unit_id: number;
+  unit_name: string;
+  factor: string;
+  is_base: boolean;
+  list_price: string | null;
+}
+
+export interface CatalogItem {
+  inventory_item_id: string;
+  product_id: number;
+  variant_id: string | null;
+  sku: string;
+  name: string;
+  sellable: string;
+  base_unit: string;
+  next_expiry: string | null;
+  units: CatalogUnit[];
+}
+
+export interface CounterCatalog {
+  prices_include_vat: boolean;
+  items: CatalogItem[];
+}
+
+export interface CartLineInput {
+  product_id: number;
+  variant_id: string | null;
+  unit_id: number;
+  quantity: string;
+  discount_percent?: string | null;
+}
+
+export interface SalePreviewLine {
+  product_name: string;
+  unit_name: string;
+  quantity: string;
+  unit_price: string;
+  discount_percent: string;
+  line_total: string;
+}
+
+export interface SalePreview {
+  document_type: '01' | '03';
+  prices_include_vat: boolean;
+  lines: SalePreviewLine[];
+  subtotal: string;
+  total_discount: string;
+  vat: string;
+  vat_withheld: string;
+  vat_perceived: string;
+  total: string;
+  requires_authorization: boolean;
+  authorization_reasons: string[];
+}
+
+export type PaymentMethodName = 'cash' | 'card' | 'transfer';
+
+export interface SalePaymentInput {
+  method: PaymentMethodName;
+  amount: string;
+  reference?: string | null;
+  card_last4?: string | null;
+}
+
+export interface PosSaleOut {
+  id: string;
+  number: number;
+  code: string;
+  shift_id: string;
+  register_id: string;
+  branch_id: string;
+  sale_id: string;
+  order_code: string;
+  customer_id: string;
+  customer_name: string;
+  document_id: string;
+  document_type: '01' | '03';
+  document_status: string;
+  control_number: string | null;
+  generation_code: string | null;
+  total: string;
+  cash_received: string;
+  change_given: string;
+  settled: boolean;
+  cashier_name: string;
+  authorized_by_name: string | null;
+  created_at: string;
+  payments: {
+    method: PaymentMethodName;
+    amount: string;
+    reference: string | null;
+    card_last4: string | null;
+  }[];
+}
+
+export interface Taxpayer {
+  id: string;
+  code: string;
+  name: string;
+  document_number: string | null;
+  nrc: string | null;
+}
+
+export interface TaxpayerInput {
+  name: string;
+  commercial_name: string | null;
+  person_type: '1' | '2';
+  taxpayer_category: 'large' | 'medium' | 'other';
+  nit: string;
+  nrc: string;
+  activity_code: string;
+  department_id: string;
+  municipality_id: string;
+  district_id: string;
+  address_line: string;
+  email: string | null;
+  phone: string | null;
+}

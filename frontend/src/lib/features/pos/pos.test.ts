@@ -15,7 +15,10 @@ const { posApi } = vi.hoisted(() => ({
     setPin: vi.fn()
   }
 }));
-vi.mock('#lib/api/pos.ts', () => ({ posApi }));
+const { posSalesApi } = vi.hoisted(() => ({
+  posSalesApi: { catalog: vi.fn(), preview: vi.fn(), sell: vi.fn(), sale: vi.fn() }
+}));
+vi.mock('#lib/api/pos.ts', () => ({ posApi, posSalesApi }));
 vi.mock('#lib/stores/branch.svelte.ts', () => ({
   branch: { id: 'b1', label: 'Centro', branches: [] }
 }));
@@ -113,6 +116,8 @@ function detail(current: PosShift, totals: PosShiftDetail['totals'] = null): Pos
 
 beforeEach(() => {
   for (const fn of Object.values(posApi)) fn.mockReset();
+  for (const fn of Object.values(posSalesApi)) fn.mockReset();
+  posSalesApi.catalog.mockResolvedValue({ prices_include_vat: true, items: [] });
   permissions.set(CASHIER, false);
 });
 
@@ -213,6 +218,7 @@ describe('caja del cajero', () => {
     posApi.count.mockResolvedValue(shift({ status: 'counted', counted_cash: '50.00', version: 2 }));
     render(PosWorkspace);
 
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Mi turno' }));
     await fireEvent.click(await screen.findByRole('button', { name: /salida de efectivo/i }));
     const dialog = screen.getByRole('dialog');
     await fireEvent.input(within(dialog).getByPlaceholderText('0.00'), { target: { value: '25' } });

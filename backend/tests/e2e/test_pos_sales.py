@@ -216,6 +216,12 @@ async def test_mixed_payment_tax_credit_and_guards(e2e_client: AsyncClient) -> N
         await e2e_client.get(f"{POS}/customers", params={"search": "Espiga"}, headers=cashier)
     ).json()
     assert customer_id in {item["id"] for item in found}
+    # El cajero busca la actividad económica sin permisos de catálogos.
+    activities = await e2e_client.get(
+        f"{POS}/activities", params={"search": "56101"}, headers=cashier
+    )
+    assert activities.status_code == 200, activities.text
+    assert "56101" in {item["code"] for item in activities.json()}
 
     cart = [{**line, "quantity": "2"}]
     preview = (

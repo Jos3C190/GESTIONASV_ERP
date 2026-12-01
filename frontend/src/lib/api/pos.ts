@@ -1,5 +1,7 @@
 import { apiFetch } from '#lib/api/client.ts';
 import type {
+  CartLineInput,
+  CounterCatalog,
   DenominationLine,
   DepositShift,
   MovementKind,
@@ -11,15 +13,20 @@ import type {
   PosPerson,
   PosRegister,
   PosRegisterInput,
+  PosSaleOut,
   PosShift,
   PosShiftDetail,
   PosShiftPage,
   PosShowcase,
   ShowcaseCandidate,
   ShowcaseCount,
+  SalePaymentInput,
+  SalePreview,
   ShowcaseStock,
   ShiftStatus,
-  SupervisorApproval
+  SupervisorApproval,
+  Taxpayer,
+  TaxpayerInput
 } from '#lib/types/pos.ts';
 
 function query(params: Record<string, string | string[] | number | null | undefined>): string {
@@ -190,5 +197,40 @@ export const posShowcaseApi = {
       notes,
       idempotency_key: idempotencyKey
     });
+  }
+};
+
+/** Venta de mostrador (V6c, `pos:sell` con el turno abierto). */
+export const posSalesApi = {
+  catalog(search: string) {
+    return apiFetch<CounterCatalog>(`/pos/catalog${query({ search })}`);
+  },
+  preview(lines: CartLineInput[], customerId: string | null) {
+    return post<SalePreview>('/pos/sales/preview', { lines, customer_id: customerId });
+  },
+  sell(input: {
+    lines: CartLineInput[];
+    customer_id: string | null;
+    payments: SalePaymentInput[];
+    approval: SupervisorApproval | null;
+    notes: string | null;
+    idempotency_key: string;
+  }) {
+    return post<PosSaleOut>('/pos/sales', input);
+  },
+  sale(id: string) {
+    return apiFetch<PosSaleOut>(`/pos/sales/${id}`);
+  },
+  shiftSales(shiftId: string) {
+    return apiFetch<PosSaleOut[]>(`/pos/shifts/${shiftId}/sales`);
+  },
+  taxpayers(search: string) {
+    return apiFetch<Taxpayer[]>(`/pos/customers${query({ search })}`);
+  },
+  createTaxpayer(input: TaxpayerInput) {
+    return post<Taxpayer>('/pos/customers', input);
+  },
+  activities(search: string) {
+    return apiFetch<{ code: string; name: string }[]>(`/pos/activities${query({ search })}`);
   }
 };

@@ -1274,12 +1274,17 @@ Pasos:
   vender, venta con cobro de respaldo, ventas del turno, contribuyentes con alta rápida que pide categoría).
   e2e `test_pos_sales.py` (3 pasan): efectivo con vuelto, recibo y cartera en cero, kardex y arqueo; mixto con
   crédito fiscal; sin existencia no deja rastro; sin turno; otro cajero no ve; descuento con supervisor y PIN.
-- [ ] **Paso 5: pantalla de venta.** Verificar: vitest.
+- [x] **Paso 5: pantalla de venta.** Verificar: vitest.
+  Hecho: en la caja, pestañas «Vender» y «Mi turno». `SellPanel` (búsqueda y escáner con Enter, cuadrícula de la
+  vitrina, carrito, factura o crédito fiscal, totales del servidor), `PaymentDialog` (efectivo con billetes rápidos
+  y vuelto, tarjeta, transferencia, PIN si hace falta), `TaxpayerPicker` (búsqueda y alta rápida con geografía y
+  actividad; `/pos/activities` para el cajero sin permisos de catálogos), `SaleDone` (vuelto y estado del documento
+  hasta quedar sellado y cobrado). vitest: 13 pasan.
 - [ ] **Paso 6: documentación, batería, QA y PR.**
 
 ## Estado actual
 
-- **Paso en curso**: V6c paso 5 (pantalla de venta). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
+- **Paso en curso**: V6c paso 6 (documentación, batería, QA y PR). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026)., rama `feature/pos-v6a-cajas`. V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
