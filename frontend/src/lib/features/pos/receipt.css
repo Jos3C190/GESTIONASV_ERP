@@ -96,3 +96,20 @@
   font-style: italic;
   overflow-wrap: anywhere;
 }
+.rc-wrap {
+  overflow-wrap: anywhere;
+}
+.rc-gap {
+  margin-top: 8px;
+}
+.rc img {
+  display: block;
+  margin: 0 auto;
+}
+.rc-logo {
+  max-width: 34mm;
+  max-height: 16mm;
+  margin-bottom: 4px;
+  object-fit: contain;
+  filter: grayscale(1) contrast(1.2);
+}

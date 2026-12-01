@@ -393,3 +393,61 @@ export interface TaxpayerInput {
   email: string | null;
   phone: string | null;
 }
+
+/** Tiquete de 80 mm (V6d): lo fiscal sale del DTE emitido; lo de caja, de la venta. */
+export interface PosTicket {
+  sale_id: string;
+  sale_code: string;
+  order_code: string;
+  branch_name: string;
+  register_code: string;
+  register_name: string;
+  shift_code: string;
+  cashier_name: string;
+  created_at: string;
+  reprint: boolean;
+  document_type: string;
+  document_name: string;
+  status: string;
+  control_number: string;
+  generation_code: string;
+  seal: string | null;
+  issued_date: string;
+  issued_time: string;
+  environment: string;
+  qr_url: string | null;
+  contingency: boolean;
+  issuer_name: string;
+  issuer_trade_name: string | null;
+  issuer_nit: string;
+  issuer_nrc: string;
+  issuer_activity: string;
+  issuer_address: string;
+  issuer_phone: string | null;
+  issuer_email: string | null;
+  receiver_name: string;
+  receiver_document: string | null;
+  receiver_nrc: string | null;
+  lines: {
+    description: string;
+    quantity: string;
+    unit_price: string;
+    discount: string;
+    total: string;
+  }[];
+  totals: {
+    not_subject: string;
+    exempt: string;
+    taxed: string;
+    discount: string;
+    subtotal: string;
+    vat: string;
+    vat_withheld: string;
+    vat_perceived: string;
+    total: string;
+    total_in_words: string;
+  };
+  payments: PosSaleOut['payments'];
+  cash_received: string;
+  change_given: string;
+}

@@ -2678,3 +2678,19 @@ Errors: `pos_shift_required`, `pos_sale_empty`, `pos_sale_taxpayer_required`, `p
 `pos_showcase_stock_insufficient`, `pos_payments_required`, `pos_payment_cash_repeated`, `pos_payment_amount_invalid`,
 `pos_payment_reference_required`, `pos_payment_card_last4`, `pos_payment_over_total`, `pos_payment_insufficient`,
 `pos_payment_cash_not_needed`, plus the Sales pricing errors (`sales_price_below_cost`, …).
+
+## Point of sale: 80 mm ticket (block V6d)
+
+The ticket is the invoice (or CCF) on a roll, built from the issued DTE JSON stored on the fiscal document, never
+from current issuer or customer data. The browser prints it (`@page { size: 80mm auto }`); "Save as PDF" in that
+dialog gives the 80 mm PDF. Email sends the official letter PDF and JSON with the existing fiscal email flow.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/pos/sales/{id}/ticket` | Who can see the sale (own shift, `pos:supervise` or `pos:reports`). Issuer (name, trade name, NIT, NRC, activity, address, phone, email), document (type, control number, generation code, seal, issue date and time, `qr_url` to Hacienda's public query; `null` when simulated), `contingency`, receiver, lines (quantity, unit price, discount, net total), totals (taxed, exempt, not subject, discount, VAT, withheld, perceived, total, total in words), register, shift, cashier, payments, cash received and change. `reprint = false`. |
+| POST | `/pos/sales/{id}/reprint` | `pos:reprint` for a sale of the caller's open shift, or `pos:supervise` for any sale in scope. Same body with `reprint = true`; audited as `REPRINT_POS_TICKET`. |
+| POST | `/pos/sales/{id}/email` | `pos:sell` and who can see the sale. `recipients` (up to 5; empty = the customer's email on file). Queues the fiscal document email; audited as `REQUEST_FISCAL_DOCUMENT_EMAIL` with `pos_sale_id`. `202` with `recipients` and `status`. |
+
+Errors: `pos_ticket_not_ready` (409, the document is still being issued), `pos_ticket_unavailable` (409, rejected or
+failed), `pos_reprint_forbidden`, `pos_sale_forbidden`, plus the fiscal email errors
+(`sales_invoice_email_unavailable`, `sales_invoice_email_required`, …).
