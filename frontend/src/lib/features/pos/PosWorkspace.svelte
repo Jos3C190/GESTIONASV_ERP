@@ -14,7 +14,9 @@
   import MovementDialog from './MovementDialog.svelte';
   import OpenShiftPanel from './OpenShiftPanel.svelte';
   import PinDialog from './PinDialog.svelte';
+  import ReturnPanel from './ReturnPanel.svelte';
   import SellPanel from './SellPanel.svelte';
+  import ShiftReturns from './ShiftReturns.svelte';
   import ShiftSales from './ShiftSales.svelte';
   import { MOVEMENT_KIND, SHIFT_STATUS, formatDateTime, formatMoney } from './format.ts';
 
@@ -32,7 +34,7 @@
   const canMove = $derived(permissions.hasPermission('pos:cash_movements'));
   const canClose = $derived(permissions.hasPermission('pos:shift_close'));
   const canSell = $derived(permissions.hasPermission('pos:sell'));
-  let view = $state<'sell' | 'shift'>('sell');
+  let view = $state<'sell' | 'return' | 'shift'>('sell');
   const canManageRegisters = $derived(permissions.hasPermission('pos:registers_manage'));
 
   async function load() {
@@ -187,6 +189,13 @@
             <button
               type="button"
               role="tab"
+              aria-selected={view === 'return'}
+              class={`flex-1 rounded-md px-3 py-2 text-sm font-semibold sm:flex-none ${view === 'return' ? 'bg-surface text-foreground shadow-sm' : 'text-foreground-muted'}`}
+              onclick={() => (view = 'return')}>Devolver</button
+            >
+            <button
+              type="button"
+              role="tab"
               aria-selected={view === 'shift'}
               class={`flex-1 rounded-md px-3 py-2 text-sm font-semibold sm:flex-none ${view === 'shift' ? 'bg-surface text-foreground shadow-sm' : 'text-foreground-muted'}`}
               onclick={() => {
@@ -198,6 +207,8 @@
         {/if}
         {#if shift.status === 'open' && canSell && view === 'sell'}
           <SellPanel {shift} />
+        {:else if shift.status === 'open' && canSell && view === 'return'}
+          <ReturnPanel {shift} />
         {:else}
           <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
             <section
@@ -262,6 +273,7 @@
                       permissions.hasPermission('pos:supervise')}
                   />
                 </div>{/if}
+              {#if canSell}<div class="mt-6"><ShiftReturns shiftId={shift.id} /></div>{/if}
             </section>
 
             <aside class="space-y-3">

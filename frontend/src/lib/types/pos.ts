@@ -451,3 +451,45 @@ export interface PosTicket {
   cash_received: string;
   change_given: string;
 }
+
+/** Lo que aún puede volver de una línea entregada de la venta (V6e). */
+export interface PosReturnableLine {
+  delivery_line_id: string;
+  product_name: string;
+  base_unit_name: string;
+  sold_base: string;
+  returnable_base: string;
+}
+
+export interface PosReturnInput {
+  lines: { delivery_line_id: string; quantity_base: string }[];
+  method: PaymentMethodName;
+  reference: string | null;
+  reason: string;
+  approval: SupervisorApproval;
+  idempotency_key: string;
+}
+
+/** Devolución en caja: ajuste fiscal y reintegro que resta en el arqueo del turno. */
+export interface PosReturnOut {
+  id: string;
+  number: number;
+  code: string;
+  shift_id: string;
+  branch_id: string;
+  pos_sale_id: string;
+  sale_code: string;
+  sales_return_id: string;
+  sales_return_code: string;
+  adjustment_kind: 'credit_note' | 'return_event';
+  adjustment_status: string;
+  adjustment_control_number: string | null;
+  amount: string;
+  method: PaymentMethodName;
+  reference: string | null;
+  reason: string;
+  refund_code: string | null;
+  cashier_name: string;
+  authorized_by_name: string;
+  created_at: string;
+}

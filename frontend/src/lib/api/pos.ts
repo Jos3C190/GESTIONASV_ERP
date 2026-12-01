@@ -17,6 +17,9 @@ import type {
   PosShift,
   PosShiftDetail,
   PosShiftPage,
+  PosReturnableLine,
+  PosReturnInput,
+  PosReturnOut,
   PosShowcase,
   PosTicket,
   ShowcaseCandidate,
@@ -224,6 +227,18 @@ export const posSalesApi = {
   },
   shiftSales(shiftId: string) {
     return apiFetch<PosSaleOut[]>(`/pos/shifts/${shiftId}/sales`);
+  },
+  lookup(code: string) {
+    return apiFetch<PosSaleOut>(`/pos/sales/lookup${query({ code })}`);
+  },
+  returnable(saleId: string) {
+    return apiFetch<PosReturnableLine[]>(`/pos/sales/${saleId}/returnable`);
+  },
+  createReturn(saleId: string, input: PosReturnInput) {
+    return post<PosReturnOut>(`/pos/sales/${saleId}/returns`, input);
+  },
+  shiftReturns(shiftId: string) {
+    return apiFetch<PosReturnOut[]>(`/pos/shifts/${shiftId}/returns`);
   },
   ticket(saleId: string) {
     return apiFetch<PosTicket>(`/pos/sales/${saleId}/ticket`);
