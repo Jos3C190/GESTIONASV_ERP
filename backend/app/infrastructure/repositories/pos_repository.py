@@ -499,6 +499,17 @@ class SqlAlchemyPosRepository:
                 {"company": company_id, "shift": shift.id},
             )
         }
+        # Reintegros de las devoluciones en caja (V6e), por medio.
+        refunds = {
+            row.method: Decimal(row.amount)
+            for row in await self._session.execute(
+                text(
+                    "SELECT method, sum(amount) AS amount FROM pos_returns "
+                    "WHERE company_id = :company AND shift_id = :shift GROUP BY method"
+                ),
+                {"company": company_id, "shift": shift.id},
+            )
+        }
         return ShiftTotals(
             opening_float=shift.opening_float,
             cash_in=sums.get(CashMovementKind.CASH_IN.value, ZERO),
@@ -507,6 +518,9 @@ class SqlAlchemyPosRepository:
             cash_sales=sales.get("cash", ZERO),
             card_sales=sales.get("card", ZERO),
             transfer_sales=sales.get("transfer", ZERO),
+            cash_refunds=refunds.get("cash", ZERO),
+            card_refunds=refunds.get("card", ZERO),
+            transfer_refunds=refunds.get("transfer", ZERO),
         )
 
     async def mark_counted(

@@ -2694,3 +2694,29 @@ dialog gives the 80 mm PDF. Email sends the official letter PDF and JSON with th
 Errors: `pos_ticket_not_ready` (409, the document is still being issued), `pos_ticket_unavailable` (409, rejected or
 failed), `pos_reprint_forbidden`, `pos_sale_forbidden`, plus the fiscal email errors
 (`sales_invoice_email_unavailable`, `sales_invoice_email_required`, …).
+
+## Point of sale: returns at the till (revision 0149, block V6e)
+
+One operation covers voids and partial returns. It needs `pos:sell`, the caller's open shift and another person
+with `pos:supervise` in the branch and their PIN. The sale may come from any shift of the branch. In one savepoint it
+creates the Sales return (B08) for the chosen delivered lines, receives it and accepts it as resalable into a
+location of the showcase warehouse in quarantine (returns, then quality, then receiving; never the showcase), issues
+the V8a fiscal adjustment (return event for an invoice 01, credit note 05 for a CCF 03) and records the POS return
+with its refund. The DTE is never invalidated. If the adjustment cannot be issued, nothing is kept.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/pos/sales/lookup?code=` | A POS sale of the branch by its number (`VC-000123` or `123`). `pos:sell`. |
+| GET | `/pos/sales/{id}/returnable` | Per delivered line: product, base unit, sold and still returnable quantity. |
+| POST | `/pos/sales/{id}/returns` | `lines` (`delivery_line_id`, `quantity_base`), `method` (`cash`, `card`, `transfer`), `reference` (4+ characters unless cash), `reason` (5+), `approval` (`supervisor_id`, `pin`), `idempotency_key`. The amount is the adjustment total. Audited as `POS_RETURN`; the adjustment is queued after commit. A replay returns `200`. |
+| GET | `/pos/returns/{id}` | The return; once its adjustment is valid it registers the formal refund (RI) against the sale's receipt. |
+| GET | `/pos/shifts/{id}/returns` | Returns made in a shift (same settlement). Another cashier's shift needs `pos:supervise` or `pos:reports`. |
+
+The shift's expected amounts subtract the refunds by method (`cash_refunds`, `card_refunds`, `transfer_refunds`). A
+cash refund cannot exceed the expected cash in the drawer.
+
+Errors: `pos_shift_required`, `pos_return_other_branch`, `pos_return_sale_unsettled`, `pos_return_empty`,
+`pos_return_line_repeated`, `pos_return_quantity_invalid`, `pos_return_exceeds_sold`, `pos_return_reason_required`,
+`pos_return_reference_required`, `pos_return_cash_insufficient`, `pos_return_fiscal_unavailable`,
+`pos_return_location_missing`, `pos_return_not_found`, `pos_shift_forbidden`, plus the supervisor errors
+(`pos_supervisor_invalid`, `pos_pin_not_set`, `pos_pin_locked`, PIN incorrect).

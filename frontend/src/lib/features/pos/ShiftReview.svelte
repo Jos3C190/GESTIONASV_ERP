@@ -13,6 +13,7 @@
   import type { PosShift, PosShiftDetail } from '#lib/types/pos.ts';
   import ShiftReport from './ShiftReport.svelte';
   import { printReceipt } from './print.ts';
+  import ShiftReturns from './ShiftReturns.svelte';
   import ShiftSales from './ShiftSales.svelte';
   import {
     MOVEMENT_KIND,
@@ -243,6 +244,7 @@
       {/if}
 
       <ShiftSales shiftId={shift.id} canReprint={permissions.hasPermission('pos:supervise')} />
+      <ShiftReturns shiftId={shift.id} />
 
       <section>
         <h3 class="text-sm font-semibold text-foreground">Conteos</h3>

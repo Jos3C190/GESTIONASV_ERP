@@ -1,4 +1,4 @@
-# Manual del punto de venta: caja, turnos, depósitos, vitrina, venta y tiquete
+# Manual del punto de venta: caja, turnos, depósitos, vitrina, venta, tiquete y devoluciones
 
 El punto de venta trabaja por **turnos**: cada cajero abre el suyo en una caja, mueve efectivo durante el día,
 lo cuenta al terminar y un supervisor aprueba el cierre. Después, el efectivo se deposita en el banco.
@@ -136,3 +136,20 @@ vuelto y el QR de consulta en Hacienda. Todo lo fiscal sale del documento ya emi
   supervisor, cualquiera desde la revisión del turno. La reimpresión dice **REIMPRESIÓN** y queda en la bitácora.
 - **Correo**: necesita el correo saliente de la empresa (Ventas → Configuración fiscal → Correo).
 - Un documento simulado dice **SIMULADO · SIN VALIDEZ FISCAL** y no lleva QR.
+
+## 11. Devolver en caja
+
+Con el turno abierto, pestaña **Devolver**. Sirve para anular una venta (devolver todo) o devolver una parte.
+
+1. Escribe el número de la venta (el del tiquete, VC-…) y **Buscar**. Puede ser de cualquier turno de la sucursal.
+2. Escribe cuánto vuelve de cada producto, o **Devolver todo**.
+3. Escribe el **motivo** y elige el **reintegro**: efectivo, o tarjeta o transferencia con su referencia.
+4. El **supervisor** elige su nombre y escribe su PIN: toda devolución la autoriza otra persona.
+5. **Registrar devolución**. La pantalla muestra cuánto entregar al cliente.
+
+El sistema calcula el monto con los precios de la venta y emite el ajuste ante Hacienda: el **evento de retorno** si
+fue factura o la **nota de crédito** si fue crédito fiscal (el documento original no se anula). El reintegro resta en
+el cierre del turno por su medio; en efectivo no puede pasar lo que hay en gaveta. Lo devuelto **no vuelve a la
+vitrina**: entra en cuarentena a la ubicación de devoluciones (o de calidad) de la bodega, para que Inventario decida.
+Cuando el ajuste queda emitido, la devolución muestra su reintegro (RI-…) en **Mi turno** y en la revisión del
+supervisor.

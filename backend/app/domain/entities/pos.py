@@ -443,3 +443,99 @@ def settle_payments(total_due: Decimal, payments: Iterable[SalePayment]) -> Sett
     return SettledPayments(
         lines=tuple(lines), cash_received=money(tendered), change=money(tendered - cash_due)
     )
+
+
+# --- devolución en caja (V6e) ----------------------------------------------------------------------
+
+MIN_RETURN_REASON = 5
+MIN_REFUND_REFERENCE = 4
+
+
+def return_code(number: int) -> str:
+    return f"DC-{number:06d}"
+
+
+@dataclass(frozen=True)
+class ReturnRequestLine:
+    """Lo que vuelve de una línea entregada de la venta, en unidad base."""
+
+    delivery_line_id: object
+    quantity_base: Decimal
+
+
+@dataclass(frozen=True)
+class ReturnSource:
+    """Una porción entregada (asignación) y lo que aún puede volver de ella."""
+
+    delivery_line_id: object
+    allocation_id: object
+    returnable_base: Decimal
+
+
+def plan_return(
+    requested: Iterable[ReturnRequestLine], sources: Iterable[ReturnSource]
+) -> list[tuple[object, Decimal]]:
+    """Reparte lo pedido de cada línea entre sus asignaciones, en orden. Devuelve (asignación, cantidad)."""
+
+    by_line: dict[object, list[ReturnSource]] = {}
+    for source in sources:
+        by_line.setdefault(source.delivery_line_id, []).append(source)
+    seen: set[object] = set()
+    plan: list[tuple[object, Decimal]] = []
+    for line in requested:
+        if line.delivery_line_id in seen:
+            raise _rule(
+                "pos_return_line_repeated", "Cada producto va una sola vez en la devolución."
+            )
+        seen.add(line.delivery_line_id)
+        if line.quantity_base <= ZERO:
+            raise _rule(
+                "pos_return_quantity_invalid", "La cantidad a devolver debe ser mayor que cero."
+            )
+        pending = line.quantity_base
+        for source in by_line.get(line.delivery_line_id, []):
+            take = min(pending, source.returnable_base)
+            if take > ZERO:
+                plan.append((source.allocation_id, take))
+                pending -= take
+            if pending == ZERO:
+                break
+        if pending > ZERO:
+            raise _rule(
+                "pos_return_exceeds_sold",
+                "No se puede devolver más de lo vendido que aún no se ha devuelto.",
+            )
+    if not plan:
+        raise _rule("pos_return_empty", "Marca al menos un producto que vuelve.")
+    return plan
+
+
+def validate_refund(
+    *,
+    amount: Decimal,
+    method: PaymentMethod,
+    reference: str | None,
+    reason: str,
+    drawer_cash: Decimal,
+) -> tuple[str | None, str]:
+    """Reintegro de la devolución: referencia fuera del efectivo y efectivo que alcance en gaveta."""
+
+    clean_reason = " ".join(reason.split())
+    if len(clean_reason) < MIN_RETURN_REASON:
+        raise _rule(
+            "pos_return_reason_required", "Indica el motivo de la devolución (mínimo 5 caracteres)."
+        )
+    clean_reference = " ".join((reference or "").split()) or None
+    if method is PaymentMethod.CASH:
+        clean_reference = None
+        if money(amount) > money(drawer_cash):
+            raise _rule(
+                "pos_return_cash_insufficient",
+                f"En la gaveta no alcanza para reintegrar ${money(amount):,.2f} en efectivo.",
+            )
+    elif clean_reference is None or len(clean_reference) < MIN_REFUND_REFERENCE:
+        raise _rule(
+            "pos_return_reference_required",
+            "Indica la referencia del reintegro con tarjeta o transferencia (mínimo 4 caracteres).",
+        )
+    return clean_reference, clean_reason
