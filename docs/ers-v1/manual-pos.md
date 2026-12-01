@@ -1,4 +1,4 @@
-# Manual del punto de venta: caja, turnos, depósitos, vitrina y venta
+# Manual del punto de venta: caja, turnos, depósitos, vitrina, venta y tiquete
 
 El punto de venta trabaja por **turnos**: cada cajero abre el suyo en una caja, mueve efectivo durante el día,
 lo cuenta al terminar y un supervisor aprueba el cierre. Después, el efectivo se deposita en el banco.
@@ -110,6 +110,8 @@ Con el turno abierto, la caja muestra **Vender** y **Mi turno** (movimientos de 
    Su propio tope también cuenta: si el descuento lo pasa, no puede autorizarlo.
 6. Al confirmar, la venta sale de la vitrina y se emite el documento. La pantalla muestra el vuelto y sigue el
    documento hasta que queda sellado (o en contingencia, si Hacienda no responde) y cobrado.
+7. Con el documento emitido, **Imprimir tiquete** lo imprime en rollo de 80 mm y **Enviar por correo** manda el
+   PDF y el JSON oficiales a la dirección que escribas (en crédito fiscal, vacío usa el correo de la ficha).
 
 En **Mi turno** ves cada venta con su documento y estado (sin la suma: el cierre sigue siendo ciego); el
 supervisor ve la misma lista al revisar el cierre. Cada venta suma al turno por medio de pago: el efectivo ya sin
@@ -119,3 +121,18 @@ el vuelto. Si el documento queda rechazado, avisa al supervisor: se corrige desd
 cliente. Antes de vender, el administrador fija en Ventas → Topes de descuento los de **CAJERO** (por ejemplo 3 %
 por línea, para que los descuentos pactados con clientes pasen sin supervisor) y **SUPERVISOR_TIENDA** (por ejemplo
 10 % por línea y 5 % global).
+
+## 10. Tiquete
+
+El tiquete **es la factura** (o el crédito fiscal) en formato de rollo: desde 2025 Hacienda no admite tiquetes aparte
+para quien emite DTE. Lleva el logo y los datos del emisor y la sucursal, el tipo de documento, el código de
+generación, el número de control, el sello de recepción (o el aviso de contingencia), la fecha y hora, la caja, el
+turno, el **cajero**, el cliente, las líneas con su descuento, el IVA, el total en números y en letras, los pagos, el
+vuelto y el QR de consulta en Hacienda. Todo lo fiscal sale del documento ya emitido.
+
+- **Imprimir**: se abre el diálogo de impresión del navegador; elige la impresora térmica de 80 mm sin márgenes ni
+  encabezados. Para tener el PDF, elige **Guardar como PDF** en el mismo diálogo.
+- **Reimprimir**: en **Mi turno**, junto a cada venta. El cajero reimprime solo las ventas de su turno abierto; el
+  supervisor, cualquiera desde la revisión del turno. La reimpresión dice **REIMPRESIÓN** y queda en la bitácora.
+- **Correo**: necesita el correo saliente de la empresa (Ventas → Configuración fiscal → Correo).
+- Un documento simulado dice **SIMULADO · SIN VALIDEZ FISCAL** y no lleva QR.

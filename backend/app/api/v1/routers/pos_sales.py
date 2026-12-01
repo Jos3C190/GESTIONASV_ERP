@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ from app.api.v1.deps import (
     get_customer_use_cases,
     get_fiscal_settings_use_cases,
     get_pos_use_cases,
+    get_sales_invoice_email_use_cases,
     get_sales_invoice_use_cases,
     get_sales_order_use_cases,
     get_sales_receivable_use_cases,
@@ -41,8 +42,10 @@ from app.application.pos.sales import (
     counter_catalog,
     settle_pos_sale,
 )
+from app.application.pos.ticket import ticket_fiscal
 from app.application.pos.use_cases import PosUseCases, SupervisorApproval
 from app.application.rbac.check_permission import CheckPermissionUseCase
+from app.application.sales_invoices.emails import SalesInvoiceEmailUseCases
 from app.application.sales_invoices.use_cases import SalesInvoiceUseCases
 from app.application.sales_orders.use_cases import SalesOrderUseCases
 from app.application.sales_receivables.use_cases import SalesReceivableUseCases
@@ -54,9 +57,9 @@ from app.domain.entities.customer import (
     IdentityDocument,
 )
 from app.domain.entities.fiscal import PersonType, TaxpayerCategory
-from app.domain.entities.pos import PaymentMethod, SalePayment
+from app.domain.entities.pos import PaymentMethod, SalePayment, ShiftStatus, shift_code
 from app.domain.ports.customer_repository import CustomerFilters
-from app.infrastructure.dte_worker import enqueue_fiscal_document
+from app.infrastructure.dte_worker import enqueue_fiscal_document, enqueue_fiscal_email
 
 router = APIRouter(prefix="/pos", tags=["pos"])
 Audit = Annotated[AuditService, Depends(get_audit_service)]
@@ -64,6 +67,8 @@ CompanyId = Annotated[uuid.UUID, Depends(request_company_id)]
 Checker = Annotated[CheckPermissionUseCase, Depends(get_check_permission_use_case)]
 Receivables = Annotated[SalesReceivableUseCases, Depends(get_sales_receivable_use_cases)]
 Customers = Annotated[CustomerUseCases, Depends(get_customer_use_cases)]
+Invoices = Annotated[SalesInvoiceUseCases, Depends(get_sales_invoice_use_cases)]
+Emails = Annotated[SalesInvoiceEmailUseCases, Depends(get_sales_invoice_email_use_cases)]
 _SELL = [Depends(require_permission("pos:sell"))]
 _READ = [Depends(require_any_permission("pos:sell", "pos:supervise", "pos:reports"))]
 
@@ -196,6 +201,78 @@ class SaleOut(BaseModel):
     authorized_by_name: str | None
     created_at: datetime
     payments: list[SalePaymentOut]
+
+
+class TicketLineOut(BaseModel):
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    discount: Decimal
+    total: Decimal
+
+
+class TicketTotalsOut(BaseModel):
+    not_subject: Decimal
+    exempt: Decimal
+    taxed: Decimal
+    discount: Decimal
+    subtotal: Decimal
+    vat: Decimal
+    vat_withheld: Decimal
+    vat_perceived: Decimal
+    total: Decimal
+    total_in_words: str
+
+
+class TicketOut(BaseModel):
+    """El tiquete de 80 mm: lo fiscal sale del DTE emitido; lo de caja, de la venta."""
+
+    sale_id: uuid.UUID
+    sale_code: str
+    order_code: str
+    branch_name: str
+    register_code: str
+    register_name: str
+    shift_code: str
+    cashier_name: str
+    created_at: datetime
+    reprint: bool
+    document_type: str
+    document_name: str
+    status: str
+    control_number: str
+    generation_code: str
+    seal: str | None
+    issued_date: str
+    issued_time: str
+    environment: str
+    qr_url: str | None
+    contingency: bool
+    issuer_name: str
+    issuer_trade_name: str | None
+    issuer_nit: str
+    issuer_nrc: str
+    issuer_activity: str
+    issuer_address: str
+    issuer_phone: str | None
+    issuer_email: str | None
+    receiver_name: str
+    receiver_document: str | None
+    receiver_nrc: str | None
+    lines: list[TicketLineOut]
+    totals: TicketTotalsOut
+    payments: list[SalePaymentOut]
+    cash_received: Decimal
+    change_given: Decimal
+
+
+class TicketEmailIn(BaseModel):
+    recipients: list[str] | None = Field(default=None, max_length=5)
+
+
+class TicketEmailOut(BaseModel):
+    recipients: list[str]
+    status: str
 
 
 class TaxpayerOut(BaseModel):
@@ -457,6 +534,159 @@ async def shift_sales(
     ):
         raise AuthorizationError("No puedes ver ese turno.", code="pos_shift_forbidden")
     return [_sale(item) for item in await service.shift_sales(company_id, shift_id)]
+
+
+# --- tiquete -------------------------------------------------------------------------------------
+
+
+def _slots(item: object, skip: tuple[str, ...] = ()) -> dict[str, Any]:
+    return {
+        name: getattr(item, name)
+        for name in item.__slots__  # type: ignore[attr-defined]
+        if name not in skip
+    }
+
+
+async def _ticket(
+    service: PosSaleService,
+    invoices: SalesInvoiceUseCases,
+    company_id: uuid.UUID,
+    sale: PosSale,
+    *,
+    reprint: bool,
+) -> TicketOut:
+    document = await invoices.get(company_id, sale.document_id)
+    fiscal = ticket_fiscal(document.dte_json, status=document.status.value, seal=document.seal)
+    shift = await service.pos.shift(company_id, sale.shift_id)
+    return TicketOut(
+        sale_id=sale.id,
+        sale_code=sale.code,
+        order_code=sale.order_code,
+        branch_name=shift.branch_name,
+        register_code=shift.register_code,
+        register_name=shift.register_name,
+        shift_code=shift_code(shift.number),
+        cashier_name=sale.cashier_name,
+        created_at=sale.created_at,
+        reprint=reprint,
+        **_slots(fiscal, ("lines", "totals")),
+        lines=[TicketLineOut(**_slots(line)) for line in fiscal.lines],
+        totals=TicketTotalsOut(**_slots(fiscal.totals)),
+        payments=_sale(sale).payments,
+        cash_received=sale.cash_received,
+        change_given=sale.change_given,
+    )
+
+
+@router.get(
+    "/sales/{pos_sale_id:uuid}/ticket",
+    response_model=TicketOut,
+    summary="Tiquete de 80 mm de la venta (la factura o el crédito fiscal en rollo)",
+    dependencies=_READ,
+)
+async def sale_ticket(
+    pos_sale_id: uuid.UUID,
+    session: SessionDep,
+    current: CurrentUser,
+    company_id: CompanyId,
+    service: Service,
+    invoices: Invoices,
+    checker: Checker,
+) -> TicketOut:
+    sale = await service.sale(company_id, pos_sale_id)
+    await _visible(service, session, current, company_id, checker, sale)
+    return await _ticket(service, invoices, company_id, sale, reprint=False)
+
+
+@router.post(
+    "/sales/{pos_sale_id:uuid}/reprint",
+    response_model=TicketOut,
+    summary="Reimprimir el tiquete: el cajero, en su turno abierto; el supervisor, cualquiera",
+    dependencies=[Depends(require_any_permission("pos:reprint", "pos:supervise"))],
+)
+async def reprint_ticket(
+    pos_sale_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    current: CurrentUser,
+    company_id: CompanyId,
+    service: Service,
+    invoices: Invoices,
+    checker: Checker,
+    audit: Audit,
+) -> TicketOut:
+    sale = await service.sale(company_id, pos_sale_id)
+    await resolve_branch_scope(session, current, company_id, sale.branch_id)
+    shift = await service.pos.shift(company_id, sale.shift_id)
+    own_open_shift = shift.cashier_id == current.id and shift.status == ShiftStatus.OPEN
+    allowed = (await checker.execute(current.id, company_id, "pos:supervise")).allowed or (
+        own_open_shift and (await checker.execute(current.id, company_id, "pos:reprint")).allowed
+    )
+    if not allowed:
+        raise AuthorizationError(
+            "Solo reimprimes los tiquetes de tu turno abierto. Pide al supervisor los demás.",
+            code="pos_reprint_forbidden",
+        )
+    ticket = await _ticket(service, invoices, company_id, sale, reprint=True)
+    await audit.record(
+        action="REPRINT_POS_TICKET",
+        user_id=current.id,
+        company_id=company_id,
+        branch_id=sale.branch_id,
+        resource_type="pos_sale",
+        resource_id=str(sale.id),
+        after_state={"sale_code": sale.code, "control_number": ticket.control_number},
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        required=True,
+    )
+    await session.commit()
+    return ticket
+
+
+@router.post(
+    "/sales/{pos_sale_id:uuid}/email",
+    response_model=TicketEmailOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Enviar por correo el documento de la venta (PDF y JSON oficiales)",
+    dependencies=_SELL,
+)
+async def email_ticket(
+    pos_sale_id: uuid.UUID,
+    body: TicketEmailIn,
+    request: Request,
+    session: SessionDep,
+    current: CurrentUser,
+    company_id: CompanyId,
+    service: Service,
+    emails: Emails,
+    checker: Checker,
+    audit: Audit,
+) -> TicketEmailOut:
+    sale = await service.sale(company_id, pos_sale_id)
+    await _visible(service, session, current, company_id, checker, sale)
+    document, email = await emails.request(
+        company_id, sale.document_id, current.id, body.recipients
+    )
+    await audit.record(
+        action="REQUEST_FISCAL_DOCUMENT_EMAIL",
+        user_id=current.id,
+        company_id=company_id,
+        branch_id=document.branch_id,
+        resource_type="sales_fiscal_document",
+        resource_id=str(document.id),
+        after_state={
+            "email_id": str(email.id),
+            "recipients": list(email.recipients),
+            "pos_sale_id": str(sale.id),
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        required=True,
+    )
+    await session.commit()
+    await enqueue_fiscal_email(email.id)
+    return TicketEmailOut(recipients=list(email.recipients), status=email.status)
 
 
 # --- contribuyentes en caja ----------------------------------------------------------------------
