@@ -287,3 +287,79 @@ def test_invalid_payments(payments: list[SalePayment], code: str) -> None:
     with pytest.raises(AppError) as error:
         settle_payments(D("10.00"), payments)
     assert _code(error) == code
+
+
+# --- V6e: devolución en caja ------------------------------------------------------------------------
+
+
+def test_plan_return_spreads_over_allocations_in_order() -> None:
+    from app.domain.entities.pos import ReturnRequestLine, ReturnSource, plan_return
+
+    sources = [
+        ReturnSource("L1", "A1", Decimal("2")),
+        ReturnSource("L1", "A2", Decimal("3")),
+        ReturnSource("L2", "A3", Decimal("1")),
+    ]
+    plan = plan_return(
+        [ReturnRequestLine("L1", Decimal("4")), ReturnRequestLine("L2", Decimal("1"))], sources
+    )
+    assert plan == [("A1", Decimal("2")), ("A2", Decimal("2")), ("A3", Decimal("1"))]
+
+
+@pytest.mark.parametrize(
+    ("lines", "code"),
+    [
+        ([("L1", "6")], "pos_return_exceeds_sold"),
+        ([("L9", "1")], "pos_return_exceeds_sold"),
+        ([("L1", "0")], "pos_return_quantity_invalid"),
+        ([("L1", "1"), ("L1", "1")], "pos_return_line_repeated"),
+        ([], "pos_return_empty"),
+    ],
+)
+def test_plan_return_rejects(lines: list[tuple[str, str]], code: str) -> None:
+    from app.domain.entities.pos import ReturnRequestLine, ReturnSource, plan_return
+
+    with pytest.raises(AppError) as error:
+        plan_return(
+            [ReturnRequestLine(line, Decimal(qty)) for line, qty in lines],
+            [ReturnSource("L1", "A1", Decimal("5"))],
+        )
+    assert error.value.code == code
+
+
+def test_refund_rules() -> None:
+    from app.domain.entities.pos import PaymentMethod, validate_refund
+
+    assert validate_refund(
+        amount=Decimal("5.00"),
+        method=PaymentMethod.CASH,
+        reference="ignorada",
+        reason="  Producto   dañado ",
+        drawer_cash=Decimal("5.00"),
+    ) == (None, "Producto dañado")
+    assert validate_refund(
+        amount=Decimal("90"),
+        method=PaymentMethod.CARD,
+        reference=" REV-1234 ",
+        reason="Cobro duplicado",
+        drawer_cash=Decimal("0"),
+    ) == ("REV-1234", "Cobro duplicado")
+    for kwargs, code in (
+        (
+            {"method": PaymentMethod.CASH, "drawer_cash": Decimal("4.99")},
+            "pos_return_cash_insufficient",
+        ),
+        ({"method": PaymentMethod.TRANSFER, "reference": "12"}, "pos_return_reference_required"),
+        ({"reason": "mal"}, "pos_return_reason_required"),
+    ):
+        arguments = {
+            "amount": Decimal("5.00"),
+            "method": PaymentMethod.CASH,
+            "reference": None,
+            "reason": "Producto dañado",
+            "drawer_cash": Decimal("100"),
+            **kwargs,
+        }
+        with pytest.raises(AppError) as error:
+            validate_refund(**arguments)  # type: ignore[arg-type]
+        assert error.value.code == code

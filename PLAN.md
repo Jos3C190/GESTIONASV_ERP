@@ -1325,13 +1325,44 @@ Pasos:
   Hecho: `docs/api.md` (tiquete), `manual-pos.md` §9 y §10. Pruebas del POS en el backend: 46 pasan; la batería completa
   corre en el CI.
 
+### V6e — Devoluciones en caja (rama `feature/pos-v6e-devoluciones`)
+
+Versión simple (entrega el 02/12 o 03/12). Decisiones tomadas por defecto (el usuario pidió no agregar complejidad):
+- **Una sola operación, «Devolver»**, para la anulación y la devolución: se marca lo que vuelve (todo o una parte). No
+  se invalida el DTE: la devolución emite el evento de retorno (factura) o la nota de crédito (crédito fiscal) de V8a,
+  que reducen la venta sin anularla (Normativa 13.3.2). Si el ajuste fiscal no se puede emitir (documento sin sello,
+  plazo vencido…), la devolución se rechaza completa.
+- **Siempre con supervisor** (otra persona con `pos:supervise` y su PIN), desde el turno abierto de quien devuelve. La
+  venta puede ser de cualquier turno de la sucursal (se busca por su código VC-…).
+- **Se reutiliza V8**: borrador de devolución → recibida → aceptada como apta para reventa en la ubicación de la
+  vitrina, **en cuarentena** (no vuelve sola a la venta; Inventario decide). Sin permisos nuevos.
+- **Reintegro** en efectivo, tarjeta o transferencia (referencia obligatoria fuera del efectivo) por el total del
+  ajuste fiscal; resta en el arqueo del turno por su medio. El efectivo no puede pasar lo que hay en gaveta. El
+  reintegro formal (RI) contra el recibo de la venta se registra cuando el ajuste queda válido (igual que el cobro de
+  V6c), al consultar la devolución o las devoluciones del turno.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [x] **Paso 1: migración 0149 y servicio.** Tabla `pos_returns`; `PosReturnService` (devolver, consultar, liquidar
+  el reintegro); totales del turno con los reintegros. Verificar: prueba de migración, unitarias y e2e.
+- [x] **Paso 2: API.** `GET /pos/sales/lookup?code=`, `GET /pos/sales/{id}/returnable`, `POST /pos/sales/{id}/returns`,
+  `GET /pos/returns/{id}`, `GET /pos/shifts/{id}/returns`. Bitácora `POS_RETURN`. Verificar: e2e.
+  Hecho (pasos 1 y 2 en un commit): `app/application/pos/returns.py` y `routers/pos_returns.py`. La vitrina no
+  recibe devoluciones (V8 excluye la ubicación `showcase`): lo devuelto entra en cuarentena a la ubicación de
+  devoluciones de la bodega de la vitrina (si no hay, calidad, recepción u otra activa). En pruebas, el crédito
+  fiscal necesita la nota 05 habilitada. e2e: factura en efectivo (retorno, arqueo, RI al emitirse) y crédito
+  fiscal por transferencia (nota 05); unitarias de reparto y reintegro; prueba de la migración.
+- [ ] **Paso 3: pantalla.** «Devolver» en la caja (buscar la venta, marcar cantidades, medio de reintegro, PIN);
+  devoluciones en «Mi turno» y en la revisión del supervisor. Verificar: vitest.
+- [ ] **Paso 4: documentación, QA y PR.**
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6d terminado; PR a develop. Sigue V6e (anulación y devoluciones en caja, versión simple). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6e (devoluciones en caja), paso 3 (pantalla). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
