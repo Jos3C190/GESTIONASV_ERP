@@ -27,7 +27,7 @@ jobs:
 
       - name: Liberar caché e imágenes Docker no utilizadas antes del deploy QA
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.1
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
@@ -55,6 +55,9 @@ jobs:
             echo '=== Docker space ==='
             sudo docker system df
             echo '=== Top disk consumers on the root filesystem ==='
+            sudo du -xhd1 / 2>/dev/null | sort -h | tail -n 20
+            echo '=== Detailed usage outside the home directory ==='
+            sudo du -xhd1 /usr /opt /tmp /var /root 2>/dev/null | sort -h | tail -n 25
             sudo du -xhd1 /home/ec2-user /var/lib/docker /var/log 2>/dev/null | sort -h | tail -n 15
 
       - name: Resumir uso de disco EC2
