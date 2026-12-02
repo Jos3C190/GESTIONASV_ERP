@@ -31,8 +31,10 @@ def test_follow_ups_run_fleet_automatically_and_operations_only_on_request() -> 
         "seed.grupo_lorena.privacy_notice",
         "seed.grupo_lorena.price_lists",
         "seed.grupo_lorena.sales_discounts",
+        "seed.grupo_lorena.pos_catalog",
         "seed.grupo_lorena.operations",
         "seed.grupo_lorena.sales_month",
+        "seed.grupo_lorena.demo_pos",
     ]
     enabled = {step.key: step.enabled for step in seed_data.FOLLOW_UPS}
     assert enabled["seed.grupo_lorena.fleet"]() is True
@@ -59,6 +61,16 @@ def test_demo_operations_need_the_flag_and_never_run_in_production(monkeypatch) 
     assert seed_data.demo_operations_enabled() is True
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert seed_data.demo_operations_enabled() is False
+
+
+def test_demo_pos_needs_the_flag_and_never_runs_in_production(monkeypatch) -> None:
+    monkeypatch.delenv("SEED_DEMO_POS", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    assert seed_data.demo_pos_enabled() is False
+    monkeypatch.setenv("SEED_DEMO_POS", "true")
+    assert seed_data.demo_pos_enabled() is True
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    assert seed_data.demo_pos_enabled() is False
 
 
 async def _run_follow_ups(monkeypatch, steps, markers, *, force=False):

@@ -29,7 +29,10 @@ its next start:
   discount limits of the till roles (``seed_grupo_lorena_pos_catalog``);
 * the demonstration operation (``seed_grupo_lorena_operations``), which creates
   purchase and inventory documents, only with ``SEED_DEMO_OPERATIONS=true`` and
-  never when ``ENVIRONMENT=production``.
+  never when ``ENVIRONMENT=production``;
+* the demo till of the Matriz (``seed_grupo_lorena_pos``): cashier and supervisor with
+  their passwords and PIN from ``SEED_POS_*``, register, showcase and the day's bakery
+  production, only with ``SEED_DEMO_POS=true`` and never in production.
 
 A failing follow-up step is reported and retried on the next start; it never
 undoes the base bootstrap nor stops the stack.
@@ -76,6 +79,12 @@ def demo_operations_enabled() -> bool:
     """The demonstration operation creates business documents: opt-in, never in production."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
     return _flag("SEED_DEMO_OPERATIONS") and not production
+
+
+def demo_pos_enabled() -> bool:
+    """La caja de demostración de la Matriz (V6f): opcional y nunca en producción."""
+    production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
+    return _flag("SEED_DEMO_POS") and not production
 
 
 def demo_sales_enabled() -> bool:
@@ -149,6 +158,17 @@ async def _sales_month() -> bool:
     return not report.errors
 
 
+async def _demo_pos() -> bool:
+    from seed.grupo_lorena_bakery import ProductionUnavailableError
+    from seed.seed_grupo_lorena_pos import seed as seed_pos
+
+    try:
+        return await seed_pos()
+    except ProductionUnavailableError as error:
+        print(f"[seed] caja de demostración: {error}")
+        return False
+
+
 @dataclass(frozen=True, slots=True)
 class FollowUp:
     """A step after the base seed; ``run`` returns False to be retried next time."""
@@ -170,6 +190,7 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.grupo_lorena.pos_catalog", "2026-12-02-v1", _pos_catalog),
     FollowUp("seed.grupo_lorena.operations", "2026-11-14-v1", _operations, demo_operations_enabled),
     FollowUp("seed.grupo_lorena.sales_month", "2026-11-26-v1", _sales_month, demo_sales_enabled),
+    FollowUp("seed.grupo_lorena.demo_pos", "2026-12-02-v1", _demo_pos, demo_pos_enabled),
 )
 
 
