@@ -65,6 +65,7 @@ jobs:
             . /etc/os-release && echo "OS: ${ID} ${VERSION_ID}"
             if sudo -n true 2>/dev/null; then echo 'sudo_without_prompt: yes'; else echo 'sudo_without_prompt: no'; fi
             for bin in redis-server rustfs minio; do if command -v "$bin" >/dev/null 2>&1; then echo "$bin: installed"; else echo "$bin: unavailable"; fi; done
+            for svc in caddy docker redis; do state="$(sudo systemctl is-active "$svc" 2>/dev/null || true)"; echo "${svc}_service: ${state:-not-installed}"; done
             echo '=== Required environment keys (values hidden) ==='
             for key in REDIS_PASSWORD REDIS_ENABLED REDIS_URL OBJECT_STORAGE_ACCESS_KEY OBJECT_STORAGE_SECRET_KEY OBJECT_STORAGE_ENABLED OBJECT_STORAGE_INTERNAL_ENDPOINT DTE_SERVICE_API_KEY DTE_SERVICE_URL; do
               if grep -Eq "^${key}=.+$" .env 2>/dev/null; then echo "${key}: configured"; else echo "${key}: missing"; fi
@@ -72,7 +73,7 @@ jobs:
             for key in REDIS_ENABLED OBJECT_STORAGE_ENABLED; do value="$(sed -n "s/^${key}=//p" .env | tail -n 1 | tr '[:upper:]' '[:lower:]')"; echo "${key}_value: ${value:-unset}"; done
             echo '=== DTE endpoint health (host hidden) ==='
             dte_url="$(sed -n 's/^DTE_SERVICE_URL=//p' .env | tail -n 1 | tr -d '\"' | tr -d "'")"
-            if [ -n "$dte_url" ]; then curl -sS --max-time 5 -o /dev/null -w 'DTE health HTTP %{http_code}\n' "${dte_url%/}/api/health" || true; else echo 'DTE endpoint: unset'; fi
+            if [ -n "$dte_url" ]; then node -e 'const u=new URL(process.argv[1]); console.log(`DTE target: ${u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`)' "$dte_url"; curl -sS --max-time 5 -o /dev/null -w 'DTE health HTTP %{http_code}\n' "${dte_url%/}/api/health" || true; else echo 'DTE endpoint: unset'; fi
             echo '=== Listening service ports ==='
             if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3002|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
             echo '=== Backend health ==='
