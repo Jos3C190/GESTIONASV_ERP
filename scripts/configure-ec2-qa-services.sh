@@ -61,7 +61,7 @@ updates = {
     "OBJECT_STORAGE_BUCKET": "erp-documents",
     "OBJECT_STORAGE_CORS_ORIGINS": origin,
     "DTE_SERVICE_API_KEY": dte_key,
-    "DTE_SERVICE_URL": "http://127.0.0.1:3001",
+    "DTE_SERVICE_URL": "http://127.0.0.1:3101",
     "DTE_MODE": "simulated",
     "DTE_SIMULATION_ACKNOWLEDGED": "true",
     "DTE_ALLOWED_DOCUMENT_TYPES": "01,03,04,05,06",
@@ -113,7 +113,7 @@ export OBJECT_STORAGE_INTERNAL_ENDPOINT=http://127.0.0.1:9000
 export OBJECT_STORAGE_PUBLIC_ENDPOINT="$PUBLIC_ORIGIN"
 export OBJECT_STORAGE_ACCESS_KEY="$RUSTFS_ACCESS_KEY" OBJECT_STORAGE_SECRET_KEY="$RUSTFS_SECRET_KEY"
 export OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=erp-documents
-export DTE_SERVICE_URL=http://127.0.0.1:3001 DTE_SERVICE_API_KEY="$DTE_API_KEY"
+export DTE_SERVICE_URL=http://127.0.0.1:3101 DTE_SERVICE_API_KEY="$DTE_API_KEY"
 
 mkdir -p "$HOME/erp-redis-data" "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs" "$DTE_DIR/data"
 sudo chown -R 10001:10001 "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs"
@@ -154,7 +154,7 @@ done
 cd "$DTE_DIR"
 npm ci --omit=dev --no-audit --no-fund
 mkdir -p "$DTE_DIR/data"
-export PORT=3001 DTE_MODE=simulated DTE_SIMULATION_ACKNOWLEDGED=true
+export PORT=3101 DTE_MODE=simulated DTE_SIMULATION_ACKNOWLEDGED=true
 export DTE_ALLOWED_DOCUMENT_TYPES=01,03,04,05,06
 export DTE_SIMULATION_SQLITE_PATH="$DTE_DIR/data/dte-simulation.db"
 export MS_API_KEYS="$DTE_API_KEY"
@@ -210,6 +210,15 @@ else
 fi
 pm2 save >/dev/null
 
+for attempt in $(seq 1 30); do
+  if curl -fsS --max-time 3 http://127.0.0.1:3101/api/health >/dev/null; then break; fi
+  if [ "$attempt" -eq 30 ]; then echo 'DTE service did not become healthy.' >&2; exit 1; fi
+  sleep 2
+done
+for attempt in $(seq 1 30); do
+  if curl -fsS --max-time 3 http://127.0.0.1:8000/health/ready >/dev/null; then break; fi
+  if [ "$attempt" -eq 30 ]; then echo 'ERP backend did not become healthy after restart.' >&2; exit 1; fi
+  sleep 2
+done
 curl -fsS --max-time 10 http://127.0.0.1:8000/health/ready
-curl -fsS --max-time 10 http://127.0.0.1:3001/api/health >/dev/null
 echo 'Redis, RustFS, simulated DTE, worker and signed-document proxy are configured.'

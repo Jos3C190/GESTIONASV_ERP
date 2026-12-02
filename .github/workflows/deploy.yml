@@ -75,7 +75,7 @@ jobs:
             dte_url="$(sed -n 's/^DTE_SERVICE_URL=//p' .env | tail -n 1 | tr -d '\"' | tr -d "'")"
             if [ -n "$dte_url" ]; then node -e 'const u=new URL(process.argv[1]); console.log(`DTE target: ${u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`)' "$dte_url"; curl -sS --max-time 5 -o /dev/null -w 'DTE health HTTP %{http_code}\n' "${dte_url%/}/api/health" || true; else echo 'DTE endpoint: unset'; fi
             echo '=== Listening service ports ==='
-            if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3002|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
+            if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3001|3002|3101|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
             echo '=== Backend health ==='
             curl -fsS --max-time 8 http://127.0.0.1:8000/health/ready || true
 
