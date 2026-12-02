@@ -2632,7 +2632,7 @@ opened and are sold or written off by the piece.
 | GET | `/pos/showcases/warehouse-options?branch_id=` | `pos:registers_manage` | Active, non-transit warehouses of the branch. |
 | POST | `/pos/showcases` | `pos:registers_manage` | `branch_id`, `warehouse_id`. Creates the `VITRINA` location (no capacity control) and the showcase. `CREATE_POS_SHOWCASE`. |
 | GET | `/pos/showcases/{branch_id}/stock` | same as the list | Per product: `quantity`, `sellable` (not expired), `expired`, `next_expiry` and the opened units. |
-| GET | `/pos/showcases/{branch_id}/candidates?search=` | `pos:showcase` | Whole, available, unexpired, unopened units of the showcase warehouse, not in a draft delivery, FEFO. |
+| GET | `/pos/showcases/{branch_id}/candidates?search=` | `pos:showcase` | Whole, available, unexpired, unopened units of the showcase warehouse, not in a draft delivery, FEFO; the list stops at 200 (search narrows it). Opening checks exactly the requested units, without that limit. |
 | POST | `/pos/showcases/{branch_id}/open` | `pos:showcase` | `handling_unit_ids`, `idempotency_key`. Moves whole units into the showcase (`transfer`) and opens them. `POS_SHOWCASE_OPEN_UNITS`. |
 | GET | `/pos/showcases/{branch_id}/counts` | `pos:showcase` | Closing counts, newest first. |
 | POST | `/pos/showcases/{branch_id}/counts` | `pos:showcase` | `lines` (`inventory_item_id`, `counted_quantity`, `reason`), `notes`, `idempotency_key`. The difference is waste, posted as `adjustment_out` from the showcase units (expired first) at average cost; `waste_cost` is returned. Counting more than the system holds is refused. `POS_SHOWCASE_COUNT`. |
