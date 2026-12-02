@@ -39,6 +39,37 @@ jobs:
             sudo docker image prune --all --force
             df -h / /var/lib/docker
 
+      - name: Medir espacio EC2 después de la limpieza segura
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
+        id: ec2_disk
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
+          script: |
+            echo '=== Filesystem blocks and inodes ==='
+            df -hP / /var/lib/docker
+            df -iP /
+            echo '=== Docker space ==='
+            sudo docker system df
+            echo '=== Top disk consumers on the root filesystem ==='
+            sudo du -xhd1 /home/ec2-user /var/lib/docker /var/log 2>/dev/null | sort -h | tail -n 15
+
+      - name: Resumir uso de disco EC2
+        if: ${{ steps.ec2_disk.outputs.stdout != '' }}
+        env:
+          EC2_DISK: ${{ steps.ec2_disk.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          summary = os.environ["EC2_DISK"].strip()
+          summary = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 disk usage::{summary}")
+          PY
+
       - name: Auto-merge de develop hacia la rama feature
         run: |
           git config user.name "github-actions[bot]"
@@ -132,7 +163,7 @@ jobs:
           PY
 
       - name: Configurar Redis, RustFS y DTE simulado en EC2
-        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') && !contains(github.event.head_commit.message, '[disk-only]') }}
         id: configure_qa_services
         uses: appleboy/ssh-action@v1.2.1
         with:
