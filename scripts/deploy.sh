@@ -31,7 +31,7 @@ pm2 restart erp-backend --update-env
 echo ">>> 3. Compilando y desplegando Frontend..."
 cd "$HOME/GESTIONASV_ERP/frontend"
 pnpm install
-NODE_OPTIONS="--max-old-space-size=1536" PUBLIC_API_URL=http://3.138.246.163:8000 SVELTE_ADAPTER=node pnpm build
+NODE_OPTIONS="--max-old-space-size=1536" PUBLIC_API_URL=https://3-138-246-163.sslip.io SVELTE_ADAPTER=node pnpm build
 pm2 restart erp-frontend
 
 # 4. Guardar lista de PM2
