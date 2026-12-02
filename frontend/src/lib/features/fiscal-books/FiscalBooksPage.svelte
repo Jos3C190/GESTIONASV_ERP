@@ -203,11 +203,13 @@
           {warning}
         </div>
       {/each}
-      <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {#each [['Débito fiscal', month.summary.debit], ['Crédito fiscal', month.summary.credit], ['Percepción cobrada', month.summary.perception_collected], ['Impuesto del mes', month.summary.balance]] as [label, value] (label)}
-          <div class="rounded-xl border border-border bg-surface p-4">
-            <dt class="text-sm text-foreground-muted">{label}</dt>
-            <dd class="mt-1 text-xl font-semibold tabular-nums text-foreground">
+          <div class="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4">
+            <dt class="text-xs text-foreground-muted sm:text-sm">{label}</dt>
+            <dd
+              class="mt-1 truncate text-base font-semibold sm:text-xl tabular-nums text-foreground"
+            >
               {formatMoney(value)}
             </dd>
           </div>

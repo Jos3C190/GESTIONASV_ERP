@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from seed.grupo_lorena_bakery_data import BAKERY_BY_SKU, box_measures
+from seed.grupo_lorena_bakery_data import COUNTER_BY_SKU, box_measures
 from seed.grupo_lorena_media import COMPANY_ID
 
 #: Una solicitud de ajuste admite hasta 100 líneas.
@@ -49,13 +49,26 @@ async def _items(runtime: Any) -> dict[str, UUID]:
         "AND i.product_id = p.id_product AND i.variant_id IS NULL "
         "WHERE p.company_id = :c AND p.sku = ANY(:skus)",
         c=COMPANY_ID,
-        skus=list(BAKERY_BY_SKU),
+        skus=list(COUNTER_BY_SKU),
     )
     return {row.sku: row.id for row in rows}
 
 
-async def _attach_sheet(runtime: Any, adjustment: dict[str, Any], day: date, key: str) -> None:
-    """Hoja de producción (PNG de demostración) como comprobante del ajuste."""
+#: Motivo y comprobante del ajuste: lo horneado del día o la existencia inicial de bebidas.
+PRODUCTION = (
+    "Producción de panadería del día (pan y pasteles horneados).",
+    "Hoja de producción de panadería",
+)
+OPENING_DRINKS = (
+    "Existencia inicial de bebidas para la caja de demostración.",
+    "Acta de existencia inicial de bebidas",
+)
+
+
+async def _attach_sheet(
+    runtime: Any, adjustment: dict[str, Any], day: date, key: str, title: str
+) -> None:
+    """Hoja de producción o acta (PNG de demostración) como comprobante del ajuste."""
 
     from app.core.config import settings
     from app.infrastructure.object_storage import S3ObjectStorage
@@ -79,13 +92,13 @@ async def _attach_sheet(runtime: Any, adjustment: dict[str, Any], day: date, key
     payload = render_demo_document(
         DocumentSeed(
             category_code="production_sheet",
-            title="Hoja de producción de panadería",
+            title=title,
             reference_code=key,
             issuer="Grupo Lorena · Panadería",
             issued_on=day,
-            lines=tuple(f"{count} bandeja(s): {name}" for name, count in sorted(totals.items()))[
-                :8
-            ],
+            lines=tuple(
+                f"{count} caja(s) o bandeja(s): {name}" for name, count in sorted(totals.items())
+            )[:8],
         )
     )
     checksum = hashlib.sha256(payload).hexdigest()
@@ -154,11 +167,13 @@ async def produce(
     day: date,
     finish: Any = release_unit,
     real_time: Any = None,
+    purpose: tuple[str, str] = PRODUCTION,
 ) -> list[tuple[str, UUID]]:
     """Hornea ``boxes`` bandejas por producto en la bodega. Devuelve (sku, unidad) liberadas.
 
     ``finish(runtime, sku, unit_id)`` libera cada unidad (``release_unit``) y
-    ``real_time(call)`` corre ``call`` con la hora real si el reloj está movido.
+    ``real_time(call)`` corre ``call`` con la hora real si el reloj está movido. ``purpose`` es el
+    motivo del ajuste y el título del comprobante (``OPENING_DRINKS`` para las bebidas).
     """
 
     async def now(call: Any) -> Any:
@@ -168,7 +183,7 @@ async def produce(
     lines: list[tuple[str, dict[str, Any]]] = []
     locations = await _locations(runtime, warehouse_id)
     for sku, count in boxes.items():
-        product = BAKERY_BY_SKU[sku]
+        product = COUNTER_BY_SKU[sku]
         weight, volume = box_measures(sku, Decimal(product.pack))
         for _ in range(count):
             lines.append(
@@ -191,7 +206,7 @@ async def produce(
         chunk = lines[start : start + MAX_LINES]
         part = f"{key}-{number:02d}"
         released += await _apply_chunk(
-            runtime, warehouse_id, chunk, part, day, finish, real_time or now
+            runtime, warehouse_id, chunk, part, day, finish, real_time or now, purpose
         )
     return released
 
@@ -204,6 +219,7 @@ async def _apply_chunk(
     day: date,
     finish: Any,
     real_time: Any,
+    purpose: tuple[str, str],
 ) -> list[tuple[str, UUID]]:
     found = await runtime.rows(
         "SELECT id FROM inventory_adjustments WHERE company_id = :c AND document_reference = :ref "
@@ -222,7 +238,7 @@ async def _apply_chunk(
                 "warehouse_id": str(warehouse_id),
                 "operational_date": day.isoformat(),
                 "accounting_date": day.isoformat(),
-                "reason": "Producción de panadería del día (pan y pasteles horneados).",
+                "reason": purpose[0],
                 "document_reference": key,
                 "notes": "Producción de demostración: entra por ajuste de entrada.",
                 "lines": [line for _, line in chunk],
@@ -237,7 +253,7 @@ async def _apply_chunk(
         )
         if not documents:
             # El almacenamiento rechaza firmas con el reloj de demostración movido.
-            await real_time(lambda: _attach_sheet(runtime, adjustment, day, key))
+            await real_time(lambda: _attach_sheet(runtime, adjustment, day, key, purpose[1]))
         adjustment = await runtime.call("GET", f"/inventory/adjustments/{adjustment['id']}")
         adjustment = await runtime.call(
             "POST",

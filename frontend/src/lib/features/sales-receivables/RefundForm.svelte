@@ -19,7 +19,7 @@
   }: { receipt: Receipt; onDone: (receipt: Receipt) => void; onCancel: () => void } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
 
   // Una llave por formulario: un doble clic o un reintento no reintegra dos veces.
   const key = `ri-${crypto.randomUUID()}`;

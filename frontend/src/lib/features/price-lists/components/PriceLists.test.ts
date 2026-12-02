@@ -297,4 +297,28 @@ describe('V2c: margen, escalas y topes', () => {
       await screen.findByText('Se guardaron los topes de GERENTE DE SUCURSAL.')
     ).toBeInTheDocument();
   });
+
+  it('shows only the roles with limits until asked for all', async () => {
+    const role = (id: string, name: string, line: string) => ({
+      role_id: id,
+      role_name: name,
+      configured: line !== '0.00',
+      updated_at: null,
+      max_line_discount_percent: line,
+      max_global_discount_percent: '0.00'
+    });
+    discountPoliciesApi.list.mockResolvedValue([
+      role('role-1', 'ANALISTA DE COMPRAS', '0.00'),
+      role('role-2', 'CAJERO', '3.00')
+    ]);
+    render(DiscountPoliciesPage);
+
+    expect(await screen.findByText('CAJERO')).toBeInTheDocument();
+    expect(screen.getByText(/Hasta 3 % por línea · sin descuento al total/)).toBeInTheDocument();
+    expect(screen.queryByText('ANALISTA DE COMPRAS')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
+    expect(screen.getByText('ANALISTA DE COMPRAS')).toBeInTheDocument();
+    await fireEvent.input(screen.getByPlaceholderText('Buscar rol'), { target: { value: 'caj' } });
+    expect(screen.queryByText('ANALISTA DE COMPRAS')).not.toBeInTheDocument();
+  });
 });

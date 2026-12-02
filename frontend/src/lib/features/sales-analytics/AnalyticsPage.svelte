@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { HttpError } from '#lib/api/client.ts';
   import { salesAnalyticsApi } from '#lib/api/sales-analytics.ts';
@@ -9,7 +10,10 @@
     formatMoney,
     formatPercent,
     localDay,
-    monthStart
+    monthStart,
+    presetRange,
+    RANGE_PRESETS,
+    type RangePreset
   } from '#lib/features/sales-analytics/format.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
@@ -28,6 +32,19 @@
   let editingGoals = $state(false);
   let generation = 0;
 
+  /** Período rápido que coincide con las fechas elegidas, si alguno coincide. */
+  const activePreset = $derived(
+    RANGE_PRESETS.find((option) => {
+      const range = presetRange(option.value, today);
+      return range.from === from && range.to === to;
+    })?.value ?? null
+  );
+
+  function pick(preset: RangePreset) {
+    ({ from, to } = presetRange(preset, today));
+    void load();
+  }
+
   async function load() {
     const current = ++generation;
     loading = true;
@@ -45,9 +62,10 @@
     }
   }
 
+  // Solo la sucursal vuelve a consultar sola; las fechas esperan «Consultar» o un período rápido.
   $effect(() => {
     void branch.id;
-    void load();
+    untrack(() => void load());
   });
 
   const series = $derived(
@@ -97,6 +115,21 @@
 </script>
 
 <div class="space-y-5">
+  <div class="-mx-1 flex gap-1 overflow-x-auto px-1" role="group" aria-label="Período">
+    {#each RANGE_PRESETS as option (option.value)}
+      <button
+        type="button"
+        aria-pressed={activePreset === option.value}
+        class={[
+          'h-8 shrink-0 rounded-full border px-3 text-xs font-medium',
+          activePreset === option.value
+            ? 'border-foreground bg-foreground text-surface'
+            : 'border-border text-foreground-muted hover:text-foreground'
+        ]}
+        onclick={() => pick(option.value)}>{option.label}</button
+      >
+    {/each}
+  </div>
   <form
     class="flex flex-wrap items-end gap-3"
     onsubmit={(event) => {
@@ -146,11 +179,17 @@
       {error}
     </div>
   {:else if analysis}
-    <dl class="grid gap-3 sm:grid-cols-2 {cards.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}">
+    <dl
+      class="grid grid-cols-2 gap-2 sm:gap-3 {cards.length > 4
+        ? 'lg:grid-cols-5'
+        : 'lg:grid-cols-4'}"
+    >
       {#each cards as card (card.label)}
-        <div class="rounded-xl border border-border bg-surface p-4">
-          <dt class="text-sm text-foreground-muted">{card.label}</dt>
-          <dd class="mt-1 text-xl font-semibold tabular-nums text-foreground">{card.value}</dd>
+        <div class="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4">
+          <dt class="text-xs text-foreground-muted sm:text-sm">{card.label}</dt>
+          <dd class="mt-1 truncate text-base font-semibold sm:text-xl tabular-nums text-foreground">
+            {card.value}
+          </dd>
           <dd class="mt-1 text-xs text-foreground-muted">{card.hint}</dd>
         </div>
       {/each}
@@ -162,8 +201,16 @@
       >
         <p class="font-medium text-foreground">Sin ventas facturadas en el rango</p>
         <p class="mt-1">
-          El análisis cuenta las facturas y los créditos fiscales vigentes del período.
+          El análisis cuenta las facturas y los créditos fiscales vigentes del período en
+          {branch.label}. Prueba con un período más amplio o con otra sucursal.
         </p>
+        {#if activePreset !== 'last_30' && activePreset !== 'year'}
+          <div class="mt-3 flex justify-center">
+            <Button variant="secondary" size="sm" onclick={() => pick('last_30')}
+              >Ver los últimos 30 días</Button
+            >
+          </div>
+        {/if}
       </div>
     {:else}
       <section class="rounded-xl border border-border bg-surface p-4" aria-label="Venta por día">

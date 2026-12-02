@@ -15,6 +15,7 @@ vi.mock('#lib/features/dashboard/components/AreaChart.svelte', async () => ({
 import { permissions } from '#lib/stores/permissions.svelte.ts';
 import type { AnalysisBucket, SalesAnalysis } from '#lib/types/sales-analytics.ts';
 import AnalyticsPage from './AnalyticsPage.svelte';
+import { presetRange } from './format.ts';
 import SalesKpis from './SalesKpis.svelte';
 
 function bucket(key: string, label: string, extra: Partial<AnalysisBucket> = {}): AnalysisBucket {
@@ -133,6 +134,26 @@ it('avisa si no hay ventas en el rango', async () => {
   });
   render(AnalyticsPage);
   expect(await screen.findByText('Sin ventas facturadas en el rango')).toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Ver los últimos 30 días' }));
+  await waitFor(() => expect(salesAnalyticsApi.analysis).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('button', { name: 'Últimos 30 días' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+});
+
+it('calcula los períodos rápidos desde hoy', () => {
+  expect(presetRange('month', '2026-12-02')).toEqual({ from: '2026-12-01', to: '2026-12-02' });
+  expect(presetRange('last_month', '2026-12-02')).toEqual({
+    from: '2026-11-01',
+    to: '2026-11-30'
+  });
+  expect(presetRange('last_month', '2026-01-15')).toEqual({
+    from: '2025-12-01',
+    to: '2025-12-31'
+  });
+  expect(presetRange('last_30', '2026-12-02')).toEqual({ from: '2026-11-03', to: '2026-12-02' });
+  expect(presetRange('year', '2026-12-02')).toEqual({ from: '2026-01-01', to: '2026-12-02' });
 });
 
 it('el Dashboard solo muestra ventas con permiso', async () => {

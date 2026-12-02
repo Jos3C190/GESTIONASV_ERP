@@ -32,7 +32,7 @@
   } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
 
   const key = `rc-${crypto.randomUUID()}`;
   // El documento a cobrar se toma al abrir el formulario; cambiarlo después no reinicia lo escrito.

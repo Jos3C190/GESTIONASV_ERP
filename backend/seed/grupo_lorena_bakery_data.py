@@ -1,8 +1,10 @@
-"""Productos elaborados de la panadería de Grupo Lorena (bloque V6f).
+"""Productos de mostrador de Grupo Lorena: lo que hornea la panadería y las bebidas (V6f, UX bloque 3).
 
 Grupo Lorena hornea pan y pasteles con sus insumos y los vende en mostrador, en caja y por mayoreo. Los
-elaborados no se compran: entran al inventario por un ajuste de entrada con su costo de producción. Los
-insumos (harinas, azúcar, lácteos, empaques…) quedan como no vendibles: se compran y se consumen.
+elaborados no se compran: entran al inventario por un ajuste de entrada con su costo de producción. Las
+bebidas embotelladas se compran hechas y se revenden; en la demostración su existencia inicial entra
+igual, por ajuste de entrada. Los insumos (harinas, azúcar, lácteos, empaques…) quedan como no
+vendibles: se compran y se consumen.
 """
 
 from __future__ import annotations
@@ -30,6 +32,11 @@ class BakeryProduct:
     keywords: tuple[str, ...] = ()
     #: Foto de Unsplash (licencia libre de Unsplash), referenciada por URL: ``(id, autor)``.
     photo: tuple[str, str] | None = None
+    #: Subcategoría: es el filtro de la caja.
+    subcategory: str = "Pan dulce"
+    category: str = "Panadería y Repostería"
+    #: Las bebidas se compran hechas; lo horneado no.
+    purchasable: bool = False
 
     @property
     def image_url(self) -> str | None:
@@ -38,8 +45,16 @@ class BakeryProduct:
         return f"https://images.unsplash.com/{self.photo[0]}?auto=format&fit=crop&w=600&q=70"
 
 
-BAKERY_SUBCATEGORY = "Pan y Pasteles"
 BAKERY_CATEGORY = "Panadería y Repostería"
+DRINKS_CATEGORY = "Bebidas y Cafetería"
+#: Subcategoría donde estaba todo antes de separar pan salado, pan dulce y pasteles.
+LEGACY_SUBCATEGORY = "Pan y Pasteles"
+SUBCATEGORY_DESCRIPTIONS: dict[str, str] = {
+    "Pan salado": "Pan del día para acompañar las comidas.",
+    "Pan dulce": "Pan dulce tradicional y hojaldres.",
+    "Pasteles": "Pasteles enteros para celebraciones.",
+    "Bebidas": "Bebidas embotelladas y enlatadas para llevar.",
+}
 
 BAKERY: tuple[BakeryProduct, ...] = (
     BakeryProduct(
@@ -54,6 +69,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.0004"),
         ("pan", "francés", "baguette"),
         ("photo-1757332914512-ffaf5b521ba8", "Daniel Dan"),
+        subcategory="Pan salado",
     ),
     BakeryProduct(
         "PRD-PAN-102",
@@ -106,6 +122,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.0090"),
         ("pastel", "chocolate"),
         ("photo-1578985545062-69928b1d9587", "David Holifield"),
+        subcategory="Pasteles",
     ),
     BakeryProduct(
         "PRD-PAS-106",
@@ -119,9 +136,64 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.0090"),
         ("pastel", "tres leches"),
         ("photo-1641848421644-a1603f016f51", "Léo Roza"),
+        subcategory="Pasteles",
     ),
 )
 BAKERY_BY_SKU = {product.sku: product for product in BAKERY}
+
+DRINKS: tuple[BakeryProduct, ...] = (
+    BakeryProduct(
+        "PRD-BEB-201",
+        "Agua embotellada 600 ml",
+        "Botella 600 ml",
+        "Agua purificada en botella de 600 ml.",
+        D("0.60"),
+        D("0.25"),
+        24,
+        D("0.620"),
+        D("0.0007"),
+        ("agua", "botella", "bebida"),
+        ("photo-1782835277155-5f1304de2b92", "Vidak"),
+        subcategory="Bebidas",
+        category=DRINKS_CATEGORY,
+        purchasable=True,
+    ),
+    BakeryProduct(
+        "PRD-BEB-202",
+        "Gaseosa en lata 355 ml",
+        "Lata 355 ml",
+        "Bebida carbonatada en lata de 355 ml.",
+        D("0.85"),
+        D("0.40"),
+        24,
+        D("0.370"),
+        D("0.0004"),
+        ("gaseosa", "soda", "lata", "bebida"),
+        ("photo-1697638322890-298681e62486", "Lal Mahammad"),
+        subcategory="Bebidas",
+        category=DRINKS_CATEGORY,
+        purchasable=True,
+    ),
+    BakeryProduct(
+        "PRD-BEB-203",
+        "Jugo de naranja 500 ml",
+        "Botella 500 ml",
+        "Jugo de naranja pasteurizado en botella de 500 ml.",
+        D("1.10"),
+        D("0.50"),
+        12,
+        D("0.530"),
+        D("0.0006"),
+        ("jugo", "naranja", "bebida"),
+        ("photo-1650547002676-7cd5dea3175e", "Andrew Kayani"),
+        subcategory="Bebidas",
+        category=DRINKS_CATEGORY,
+        purchasable=True,
+    ),
+)
+#: Todo lo que se vende en mostrador y en caja.
+COUNTER_PRODUCTS: tuple[BakeryProduct, ...] = BAKERY + DRINKS
+COUNTER_BY_SKU = {product.sku: product for product in COUNTER_PRODUCTS}
 
 #: Insumos de la semilla del catálogo: se compran y se consumen en la panadería, no se venden.
 SUPPLY_SKUS: tuple[str, ...] = (
@@ -149,7 +221,7 @@ POS_ROLE_POLICIES: dict[str, tuple[Decimal, Decimal]] = {
 def box_measures(sku: str, units: Decimal) -> tuple[Decimal, Decimal]:
     """Peso (kg) y volumen (m³) de una bandeja o caja con ``units`` piezas."""
 
-    product = BAKERY_BY_SKU[sku]
+    product = COUNTER_BY_SKU[sku]
     weight = (product.unit_weight_kg * units).quantize(D("0.001"))
     volume = max((product.unit_volume_m3 * units).quantize(D("0.0001")), D("0.0001"))
     return weight, volume
@@ -158,7 +230,7 @@ def box_measures(sku: str, units: Decimal) -> tuple[Decimal, Decimal]:
 def wholesale_check() -> None:
     """Los precios dejan al menos 35 % de margen en mostrador y 20 % en mayoreo (sin IVA)."""
 
-    for product in BAKERY:
+    for product in COUNTER_PRODUCTS:
         net = product.counter_price / D("1.13")
         assert (net - product.unit_cost) / net >= D("0.35"), product.sku
         wholesale = net * D("0.90")

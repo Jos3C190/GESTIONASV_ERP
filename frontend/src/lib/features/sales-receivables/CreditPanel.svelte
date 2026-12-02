@@ -14,7 +14,7 @@
   }: { customerId: string; canCollect: boolean; canControlCredit: boolean } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
 
   let status = $state<CreditStatus | null>(null);
   let loading = $state(true);
@@ -154,7 +154,7 @@
                 )}>Desbloquear crédito</Button
             >
           {:else}
-            <Button variant="danger" size="sm" onclick={() => (blocking = !blocking)}
+            <Button variant="secondary" size="sm" onclick={() => (blocking = !blocking)}
               >Bloquear crédito</Button
             >
           {/if}

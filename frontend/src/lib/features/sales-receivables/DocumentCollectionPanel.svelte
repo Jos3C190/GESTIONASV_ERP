@@ -11,7 +11,7 @@
   let { documentId, canCollect }: { documentId: string; canCollect: boolean } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
 
   let receivable = $state<AccountDocument | null>(null);
   let loading = $state(true);

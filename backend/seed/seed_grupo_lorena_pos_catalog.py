@@ -1,9 +1,10 @@
-"""Catálogo de panadería y caja de Grupo Lorena (bloque V6f).
+"""Catálogo de mostrador y caja de Grupo Lorena (bloque V6f, UX de Ventas bloque 3).
 
 Paso siempre activo de la siembra, después de listas de precios y descuentos:
 
-* Agrega los productos elaborados (pan y pasteles) como vendibles y no comprables, con su artículo de
-  inventario y sus precios de Mostrador (con IVA) y Mayoreo (sin IVA, 10 % menos).
+* Agrega los productos elaborados (pan salado, pan dulce y pasteles) como vendibles y no comprables, y
+  las bebidas como vendibles y comprables, cada uno en su subcategoría (es el filtro de la caja), con
+  su artículo de inventario y sus precios de Mostrador (con IVA) y Mayoreo (sin IVA).
 * Deja los insumos de la siembra del catálogo como no vendibles: se compran y se consumen.
 * Fija los topes de descuento de CAJERO (3 % por línea) y SUPERVISOR_TIENDA (10 % por línea, 5 % global):
   sin topes un rol no puede dar descuento en caja.
@@ -21,10 +22,10 @@ from typing import Any
 from sqlalchemy import func, select, update
 
 from seed.grupo_lorena_bakery_data import (
-    BAKERY,
-    BAKERY_CATEGORY,
-    BAKERY_SUBCATEGORY,
+    COUNTER_PRODUCTS,
+    LEGACY_SUBCATEGORY,
     POS_ROLE_POLICIES,
+    SUBCATEGORY_DESCRIPTIONS,
     SUPPLY_SKUS,
 )
 from seed.seed_grupo_lorena import COMPANY_ID, SUPER_ADMIN_USERNAME
@@ -48,49 +49,60 @@ def product_values(
         "tax_treatment": "taxed",
         "lifecycle_status": "active",
         "can_sell": True,
-        "can_purchase": False,
+        "can_purchase": product.purchasable,
         "keywords": list(product.keywords),
         "weight": product.unit_weight_kg,
         "weight_unit": "kg",
     }
 
 
-async def _products(session: Any) -> dict[str, int]:
-    """Crea o restaura los productos de panadería y deja los insumos como no vendibles."""
-
-    from app.infrastructure.models.catalog import (
-        CategoryModel,
-        ProductModel,
-        SubCategoryModel,
-        UnitModel,
-    )
+async def _category(session: Any, name: str) -> Any:
+    from app.infrastructure.models.catalog import CategoryModel
 
     category = await session.scalar(
         select(CategoryModel).where(
             CategoryModel.company_id == COMPANY_ID,
-            func.lower(CategoryModel.name) == BAKERY_CATEGORY.casefold(),
+            func.lower(CategoryModel.name) == name.casefold(),
             CategoryModel.deleted_at.is_(None),
         )
     )
     if category is None:
-        raise RuntimeError("Falta la categoría de panadería: ejecute primero el catálogo.")
+        raise RuntimeError(f"Falta la categoría «{name}»: ejecute primero el catálogo.")
+    return category
+
+
+async def _subcategory(session: Any, category_id: int, name: str) -> Any:
+    from app.infrastructure.models.catalog import SubCategoryModel
+
     subcategory = await session.scalar(
         select(SubCategoryModel).where(
             SubCategoryModel.company_id == COMPANY_ID,
-            SubCategoryModel.id_category == category.id_category,
-            func.lower(SubCategoryModel.name) == BAKERY_SUBCATEGORY.casefold(),
+            SubCategoryModel.id_category == category_id,
+            func.lower(SubCategoryModel.name) == name.casefold(),
             SubCategoryModel.deleted_at.is_(None),
         )
     )
     if subcategory is None:
         subcategory = SubCategoryModel(
             company_id=COMPANY_ID,
-            id_category=category.id_category,
-            name=BAKERY_SUBCATEGORY,
-            description="Pan y pasteles elaborados en la panadería.",
+            id_category=category_id,
+            name=name,
+            description=SUBCATEGORY_DESCRIPTIONS.get(name),
         )
         session.add(subcategory)
         await session.flush()
+    return subcategory
+
+
+async def _products(session: Any) -> dict[str, int]:
+    """Crea o restaura los productos de mostrador y deja los insumos como no vendibles.
+
+    Un producto que seguía en la antigua subcategoría «Pan y Pasteles» pasa a la suya; la antigua se
+    da de baja cuando queda vacía. Una subcategoría elegida a mano no se toca.
+    """
+
+    from app.infrastructure.models.catalog import ProductModel, SubCategoryModel, UnitModel
+
     unit_id = await session.scalar(
         select(UnitModel.id_unit).where(
             UnitModel.owner_company_id.is_(None), func.lower(UnitModel.code) == "unit"
@@ -98,8 +110,18 @@ async def _products(session: Any) -> dict[str, int]:
     )
     if unit_id is None:
         raise RuntimeError("Falta la unidad «Unidad (u)».")
+    legacy = set(
+        await session.scalars(
+            select(SubCategoryModel.id_sub_category).where(
+                SubCategoryModel.company_id == COMPANY_ID,
+                func.lower(SubCategoryModel.name) == LEGACY_SUBCATEGORY.casefold(),
+            )
+        )
+    )
     ids: dict[str, int] = {}
-    for product in BAKERY:
+    for product in COUNTER_PRODUCTS:
+        category = await _category(session, product.category)
+        subcategory = await _subcategory(session, category.id_category, product.subcategory)
         values = product_values(
             product, category.id_category, subcategory.id_sub_category, int(unit_id)
         )
@@ -120,6 +142,9 @@ async def _products(session: Any) -> dict[str, int]:
             found.is_active = True
             found.can_sell = True
             found.lifecycle_status = "active"
+            if found.id_sub_category is None or found.id_sub_category in legacy:
+                found.id_category = category.id_category
+                found.id_sub_category = subcategory.id_sub_category
         await session.flush()
         ids[product.sku] = found.id_product
         await _photo(session, found.id_product, product)
@@ -132,7 +157,31 @@ async def _products(session: Any) -> dict[str, int]:
         )
         .values(can_sell=False)
     )
+    await _retire_legacy(session, legacy)
     return ids
+
+
+async def _retire_legacy(session: Any, legacy: set[int]) -> None:
+    """Da de baja la antigua subcategoría «Pan y Pasteles» si ya no tiene productos."""
+
+    from app.infrastructure.models.catalog import ProductModel, SubCategoryModel
+
+    for subcategory_id in legacy:
+        used = await session.scalar(
+            select(ProductModel.id_product)
+            .where(ProductModel.id_sub_category == subcategory_id)
+            .execution_options(include_deleted=True)
+            .limit(1)
+        )
+        if used is None:
+            await session.execute(
+                update(SubCategoryModel)
+                .where(
+                    SubCategoryModel.id_sub_category == subcategory_id,
+                    SubCategoryModel.deleted_at.is_(None),
+                )
+                .values(deleted_at=func.now())
+            )
 
 
 async def _photo(session: Any, product_id: int, product: Any) -> None:
@@ -236,7 +285,7 @@ async def _prices(session: Any, actor: uuid.UUID) -> None:
     lists = {item.code: item for item in await prices.list_lists(COMPANY_ID)}
     if not {"MOSTRADOR", "MAYOREO"} <= set(lists):
         raise RuntimeError("Faltan las listas de precios Mostrador y Mayoreo.")
-    counter = {product.sku: product.counter_price for product in BAKERY}
+    counter = {product.sku: product.counter_price for product in COUNTER_PRODUCTS}
     for unit in await prices.sellable_units(COMPANY_ID, None):
         base = counter.get(unit.sku)
         if base is None:
