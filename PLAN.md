@@ -1446,7 +1446,17 @@ Decisiones del usuario:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: UX de Ventas, bloque 1 (caja), paso 3. El POS (V6a–V6f) está en develop (#73–#78). V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: UX de Ventas, bloque 1 (caja), paso 4 (base reiniciada el 02/12/2026; respaldo en
+  `backups/erp_backup.pre-reset-ux-20261202.dump`). Pasos 1–3 hechos y en commits (rama `feature/ventas-ux-caja`,
+  sin PR todavía). La siembra en base nueva reveló dependencias que la base vieja tenía configuradas a mano; ya
+  corregidas en la siembra: bodega central (operación), esquema de códigos de bodegas de tienda, tipos de gasto
+  (0058 solo los da a empresas existentes), saldo inicial de valuación (en `pos_catalog`), NRC y correo ficticios del
+  emisor (fiscal). **Falta**: (1) el mes de ventas de noviembre no factura: `sales_invoice_renta_required` →
+  configurar en la siembra fiscal el tipo de operación e ingreso de renta de las actividades; luego volver a correr
+  `seed_data` dentro del backend con `SEED_DEMO_OPERATIONS/SALES/POS=true` y las `SEED_POS_*` (el contenedor `seed`
+  no tiene `time-machine`); revisar que la operación (`seed.grupo_lorena.operations`) termine. (2) QA de la caja en
+  el navegador con `caja.roosevelt` (turno aún sin abrir) y PR del bloque 1. (3) Bloques 2 y 3 de UX. Hallazgo: el
+  login borra lo escrito si se teclea antes de hidratar la página. El POS (V6a–V6f) está en develop (#73–#78). V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

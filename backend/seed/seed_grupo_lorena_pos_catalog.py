@@ -196,6 +196,34 @@ async def _inventory_items(product_ids: dict[str, int]) -> None:
             )
 
 
+async def _valuation_opening() -> None:
+    """Saldo inicial de la valuación aprobado (vacío) en una base nueva, sin existencias.
+
+    Sin él, ningún ajuste ni recepción con costo se puede aplicar. Si ya hay existencias sin saldo
+    inicial, se deja para que lo apruebe una persona con los costos reales.
+    """
+    from seed.seed_grupo_lorena_sales import inprocess_runtime
+
+    async with inprocess_runtime() as runtime:
+        overview = await runtime.call("GET", "/inventory/valuation")
+        if overview.get("setting") is not None:
+            return
+        if overview.get("physical_stock"):
+            print("[seed] Panadería: hay existencias sin saldo inicial; apruébelo en Valuación.")
+            return
+        await runtime.call(
+            "POST",
+            "/inventory/valuation/opening",
+            json={
+                "currency": "USD",
+                "reference": "Apertura de la valuación (base nueva, sin existencias)",
+                "snapshot_fingerprint": overview["snapshot_fingerprint"],
+                "approved": True,
+                "lines": [],
+            },
+        )
+
+
 async def _prices(session: Any, actor: uuid.UUID) -> None:
     from app.application.price_lists import PriceListUseCases
     from app.infrastructure.repositories.price_list_repository import (
@@ -250,6 +278,7 @@ async def seed() -> bool:
             return False
         product_ids = await _products(session)
     await _inventory_items(product_ids)
+    await _valuation_opening()
     async with session_scope() as session:
         await _prices(session, actor)
         await _role_policies(session, actor)
