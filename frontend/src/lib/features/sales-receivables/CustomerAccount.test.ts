@@ -234,3 +234,27 @@ it('muestra el saldo liberado y anula un reintegro con motivo', async () => {
   );
   expect(await screen.findByText(/Se anuló el reintegro RI-000001/)).toBeInTheDocument();
 });
+
+it('oculta los documentos cobrados hasta pedir «Todos» y marca el atraso', async () => {
+  const base = account();
+  const paid = {
+    ...base.documents[0]!,
+    id: 'doc-3',
+    control_number: 'DTE-PAGADO',
+    balance: '0.00',
+    overdue: false
+  };
+  salesReceivablesApi.account.mockResolvedValue({ ...base, documents: [...base.documents, paid] });
+  render(CustomerAccountView, { customerId: 'cust-1', canCollect: false });
+
+  expect((await screen.findAllByText('DTE-06-M001P001-000000000000001')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('DTE-PAGADO')).not.toBeInTheDocument();
+  expect(screen.getAllByText(/días de atraso/).length).toBeGreaterThan(0);
+  expect(screen.getByRole('link', { name: /Cuentas por cobrar/ })).toHaveAttribute(
+    'href',
+    '/sales/receivables'
+  );
+
+  await fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
+  expect(screen.getAllByText('DTE-PAGADO').length).toBeGreaterThan(0);
+});
