@@ -1397,8 +1397,10 @@ Pasos:
   de candidatas cortada en 200 y rechazaba unidades válidas con más de 200 en la bodega; ahora revisa exactamente las
   pedidas (`candidates(only=…)`). En desarrollo: 12 unidades abiertas en la vitrina; la segunda corrida no crea nada.
   Las claves de desarrollo se generaron en el scratchpad de la sesión (no en el repositorio).
-- [ ] **Paso 4: prueba integral** (pytest e2e): turno → ventas → devolución → conteo → aprobación → depósito y libro de
+- [x] **Paso 4: prueba integral** (pytest e2e): turno → ventas → devolución → conteo → aprobación → depósito y libro de
   IVA.
+  Hecho: `tests/e2e/test_pos_integration.py` (efectivo y tarjeta, devolución con PIN, conteo exacto por
+  denominación, aprobación sin diferencia, depósito y libro de consumidor final). Pasa.
 - [ ] **Paso 5: Playwright**: configuración y prueba del cajero (vender, tiquete, devolver con PIN) contra el entorno
   local con las credenciales por variables de entorno.
 - [ ] **Paso 6: documentación, QA final y PR** (manual del POS, guía de demostración, `.env.example`).
@@ -1409,7 +1411,7 @@ Pasos:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6f, paso 4. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6f, paso 5. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
