@@ -10,7 +10,8 @@ const { posShowcaseApi } = vi.hoisted(() => ({
     candidates: vi.fn(),
     open: vi.fn(),
     counts: vi.fn(),
-    count: vi.fn()
+    count: vi.fn(),
+    returnToWarehouse: vi.fn()
   }
 }));
 vi.mock('#lib/api/pos.ts', () => ({ posShowcaseApi, posApi: {} }));
@@ -122,4 +123,48 @@ it('el conteo pide motivo para la merma y no admite contar de más', async () =>
 it('la vitrina no saca al cajero de su caja a pantalla completa', () => {
   permissions.set(['pos:sell', 'pos:shift_open', 'pos:shift_close', 'pos:cash_movements'], false);
   expect(isPosWorkspace(permissions)).toBe(true);
+});
+
+it('devuelve a la bodega un producto que ya no se vende', async () => {
+  permissions.set(['pos:showcase'], false);
+  posShowcaseApi.list.mockResolvedValue([SHOWCASE]);
+  const sugar = stock({
+    inventory_item_id: 'i9',
+    product_name: 'Azúcar Glass',
+    for_sale: false,
+    units: [
+      {
+        handling_unit_id: 'h9',
+        code: 'HU-9',
+        quantity: '2.5',
+        lot_code: null,
+        expiry_date: null,
+        opened_at: '2026-12-01T10:00:00Z',
+        expired: false
+      }
+    ]
+  });
+  posShowcaseApi.stock.mockResolvedValue([stock(), sugar]);
+  posShowcaseApi.returnToWarehouse.mockResolvedValue({
+    movement_id: 'm1',
+    location_id: 'l2',
+    stock: [stock()]
+  });
+  render(ShowcasePage);
+
+  expect(await screen.findByText('No se vende')).toBeInTheDocument();
+  const buttons = screen.getAllByRole('button', { name: 'Devolver a bodega' });
+  await fireEvent.click(buttons[1]!);
+  await fireEvent.click(screen.getByRole('button', { name: 'Sí, devolver' }));
+  await waitFor(() =>
+    expect(posShowcaseApi.returnToWarehouse).toHaveBeenCalledWith(
+      'b1',
+      ['h9'],
+      'El producto ya no se vende en caja.',
+      expect.any(String)
+    )
+  );
+  expect(
+    await screen.findByText('Azúcar Glass volvió a la bodega sin pérdida.')
+  ).toBeInTheDocument();
 });

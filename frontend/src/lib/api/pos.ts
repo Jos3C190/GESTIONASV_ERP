@@ -187,6 +187,17 @@ export const posShowcaseApi = {
       { handling_unit_ids: handlingUnitIds, idempotency_key: idempotencyKey }
     );
   },
+  returnToWarehouse(
+    branchId: string,
+    handlingUnitIds: string[],
+    reason: string,
+    idempotencyKey: string
+  ) {
+    return post<{ movement_id: string; location_id: string; stock: ShowcaseStock[] }>(
+      `/pos/showcases/${branchId}/return`,
+      { handling_unit_ids: handlingUnitIds, reason, idempotency_key: idempotencyKey }
+    );
+  },
   counts(branchId: string) {
     return apiFetch<ShowcaseCount[]>(`/pos/showcases/${branchId}/counts`);
   },
