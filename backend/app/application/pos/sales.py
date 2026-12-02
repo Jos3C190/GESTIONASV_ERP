@@ -724,6 +724,31 @@ class CatalogItem:
     base_unit: str
     next_expiry: date | None
     units: tuple[CatalogUnit, ...]
+    image_url: str | None = None
+    category: str | None = None
+
+
+async def _catalog_looks(
+    session: AsyncSession, company_id: uuid.UUID, product_ids: set[int]
+) -> dict[int, tuple[str | None, str | None]]:
+    """Foto de portada y categoría (con subcategoría) de cada producto, para la caja."""
+    if not product_ids:
+        return {}
+    rows = await session.execute(
+        text(
+            "SELECT p.id_product, "
+            "  (SELECT i.url FROM product_images i WHERE i.product_id = p.id_product "
+            "   ORDER BY i.is_cover DESC, i.position LIMIT 1) AS image_url, "
+            "  COALESCE(s.name, c.name) AS category "
+            "FROM products p "
+            "LEFT JOIN categories c ON c.id_category = p.id_category AND c.deleted_at IS NULL "
+            "LEFT JOIN sub_categories s ON s.id_sub_category = p.id_sub_category "
+            "  AND s.deleted_at IS NULL "
+            "WHERE p.company_id = :company AND p.id_product = ANY(:ids)"
+        ),
+        {"company": company_id, "ids": list(product_ids)},
+    )
+    return {row.id_product: (row.image_url, row.category) for row in rows}
 
 
 async def counter_catalog(
@@ -803,6 +828,9 @@ async def counter_catalog(
             )
         )
         identity.setdefault(unit.inventory_item_id, unit)
+    looks = await _catalog_looks(
+        session, company_id, {identity[item_id].product_id for item_id in grouped}
+    )
     items = [
         CatalogItem(
             inventory_item_id=item_id,
@@ -814,6 +842,8 @@ async def counter_catalog(
             base_unit=stock[item_id].unit_symbol,
             next_expiry=stock[item_id].next_expiry,
             units=tuple(sorted(units_, key=lambda u: (not u.is_base, u.factor))),
+            image_url=looks.get(identity[item_id].product_id, (None, None))[0],
+            category=looks.get(identity[item_id].product_id, (None, None))[1],
         )
         for item_id, units_ in grouped.items()
     ]

@@ -1431,7 +1431,11 @@ Decisiones del usuario:
 ### Bloque 1: caja (rama `feature/ventas-ux-caja`)
 - [x] **Paso 1: semilla.** Azúcar por bolsa (catálogo, operación y precio $22.50), fotos externas de la panadería,
   caja de demostración en Roosevelt (`caja.roosevelt`, `supervisor.roosevelt`, BOD-SM-01, punto S001-P001).
-- [ ] **Paso 2: catálogo de caja con foto y categoría** (backend) y «Devolver a bodega» en la vitrina. Verificar: pytest.
+- [x] **Paso 2: catálogo de caja con foto y categoría** (backend) y «Devolver a bodega» en la vitrina. Verificar: pytest.
+  Hecho: `image_url` (portada) y `category` (subcategoría o categoría) en `/pos/catalog`; `POST
+  /pos/showcases/{sucursal}/return` (`pos:showcase`, bitácora `POS_SHOWCASE_RETURN_UNITS`): cierra la unidad y la
+  traslada a la ubicación de almacenamiento menos ocupada de la bodega (el motor no traslada unidades abiertas);
+  `for_sale` en las existencias de la vitrina marca lo que ya no se vende. e2e de vitrina y venta pasan.
 - [ ] **Paso 3: pantalla de venta** rediseñada (fotos, categorías, carrito; móvil con barra fija del carrito).
   Verificar: vitest y Playwright.
 - [ ] **Paso 4: reinicio de la base y siembra completa** (con respaldo), QA en el navegador y PR.
@@ -1442,7 +1446,7 @@ Decisiones del usuario:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: UX de Ventas, bloque 1 (caja), paso 2. El POS (V6a–V6f) está en develop (#73–#78). V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: UX de Ventas, bloque 1 (caja), paso 3. El POS (V6a–V6f) está en develop (#73–#78). V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
