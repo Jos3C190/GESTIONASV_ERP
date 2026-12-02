@@ -48,11 +48,13 @@ jobs:
             bash /home/ec2-user/GESTIONASV_ERP/scripts/deploy.sh
 
       - name: Diagnosticar prerrequisitos de servicios en EC2 (solo lectura)
-        uses: appleboy/ssh-action@v1.0.3
+        id: ec2_diagnosis
+        uses: appleboy/ssh-action@v1.2.1
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
           script: |
             cd /home/ec2-user/GESTIONASV_ERP
             echo '=== PM2 processes ==='
@@ -67,6 +69,20 @@ jobs:
             if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3002|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
             echo '=== Backend health ==='
             curl -fsS --max-time 8 http://127.0.0.1:8000/health/ready || true
+
+      - name: Resumir diagnóstico EC2 sin valores secretos
+        if: ${{ steps.ec2_diagnosis.outputs.stdout != '' }}
+        env:
+          EC2_DIAGNOSIS: ${{ steps.ec2_diagnosis.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          lines = [line.strip() for line in os.environ["EC2_DIAGNOSIS"].splitlines() if line.strip()]
+          summary = " | ".join(lines)
+          summary = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 service diagnosis::{summary}")
+          PY
 
       # One-time production QA is opt-in via a specially tagged commit message.
       - name: Seed idempotent production QA prerequisites
