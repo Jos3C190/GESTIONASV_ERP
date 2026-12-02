@@ -129,6 +129,7 @@ sudo chown -R 10001:10001 "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs"
 # The EC2 root volume is small; reclaim disposable build cache before pulling
 # the antivirus image. This does not stop or remove running containers.
 sudo docker builder prune --all --force >/dev/null
+sudo docker image prune --all --force >/dev/null
 
 if ! sudo docker ps -a --format '{{.Names}}' | grep -Fxq erp-redis; then
   sudo docker run -d --name erp-redis --restart unless-stopped \
