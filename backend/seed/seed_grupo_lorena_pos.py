@@ -43,6 +43,8 @@ DAILY_BOXES: dict[str, int] = {
     "PRD-PAS-105": 3,
     "PRD-PAS-106": 3,
 }
+#: Cajas de bebidas que entran una sola vez como existencia inicial de la tienda.
+DRINK_BOXES: dict[str, int] = {"PRD-BEB-201": 2, "PRD-BEB-202": 2, "PRD-BEB-203": 2}
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,7 +262,7 @@ async def _showcase(runtime: Any, branch_id: UUID, warehouse_id: UUID) -> None:
 
 
 async def _daily_production(runtime: Any, branch_id: UUID, warehouse_id: UUID, today: date) -> None:
-    from seed.grupo_lorena_bakery import produce
+    from seed.grupo_lorena_bakery import OPENING_DRINKS, produce
 
     released = await produce(
         runtime,
@@ -268,6 +270,14 @@ async def _daily_production(runtime: Any, branch_id: UUID, warehouse_id: UUID, t
         boxes=DAILY_BOXES,
         key=f"GLPOS-PROD-{today:%Y%m%d}",
         day=today,
+    )
+    released += await produce(
+        runtime,
+        warehouse_id=warehouse_id,
+        boxes=DRINK_BOXES,
+        key="GLPOS-BEB-INICIAL",
+        day=today,
+        purpose=OPENING_DRINKS,
     )
     still_closed = [
         str(unit_id)

@@ -18,6 +18,17 @@
   let savingId = $state<string | null>(null);
   let rowError = $state<Record<string, string>>({});
   let saved = $state<string | null>(null);
+  /** Por defecto solo los roles que ya pueden dar descuento; los demás, con «Todos». */
+  let showAll = $state(false);
+  let search = $state('');
+
+  const configuredCount = $derived(roles.filter((role) => role.configured).length);
+  const visible = $derived(
+    roles
+      .filter((role) => showAll || configuredCount === 0 || role.configured)
+      .filter((role) => role.role_name.toLowerCase().includes(search.trim().toLowerCase()))
+      .sort((a, b) => Number(b.configured) - Number(a.configured))
+  );
 
   function toDraft(role: RolePolicy): Draft {
     return {
@@ -138,14 +149,55 @@
         >
       </div>
     {:else}
+      <div class="flex flex-wrap items-center gap-2 border-b border-border p-3 sm:p-4">
+        <label class="relative min-w-0 flex-1 basis-56">
+          <span class="sr-only">Buscar rol</span>
+          <input
+            class="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-foreground-subtle focus:border-primary focus:outline-none"
+            placeholder="Buscar rol"
+            bind:value={search}
+          />
+        </label>
+        {#if configuredCount > 0}
+          <div class="flex gap-1" role="group" aria-label="Mostrar roles">
+            {#each [[false, 'Con topes', configuredCount], [true, 'Todos', roles.length]] as const as [all, label, count] (label)}
+              <button
+                type="button"
+                aria-pressed={showAll === all}
+                class={[
+                  'h-8 shrink-0 rounded-full border px-3 text-xs font-medium',
+                  showAll === all
+                    ? 'border-foreground bg-foreground text-surface'
+                    : 'border-border text-foreground-muted hover:text-foreground'
+                ]}
+                onclick={() => (showAll = all)}
+                >{label} <span class="ml-1 opacity-70">{count}</span></button
+              >
+            {/each}
+          </div>
+        {/if}
+      </div>
+      {#if visible.length === 0}
+        <p class="p-6 text-center text-sm text-foreground-muted">Ningún rol coincide.</p>
+      {/if}
       <ul class="divide-y divide-border">
-        {#each roles as role (role.role_id)}
+        {#each visible as role (role.role_id)}
           {@const draft = drafts[role.role_id]}
           {#if draft}
-            <li class="grid gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_8rem_8rem_auto] md:items-end">
-              <div class="min-w-0">
+            <li
+              class="grid grid-cols-2 gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_8rem_8rem_auto] md:items-end"
+            >
+              <div class="col-span-2 min-w-0 md:col-span-1">
                 <p class="truncate text-sm font-medium text-foreground">{role.role_name}</p>
-                {#if !role.configured}<Badge variant="neutral">Sin topes</Badge>{/if}
+                {#if role.configured}
+                  <p class="text-xs text-foreground-muted">
+                    Hasta {Number(role.max_line_discount_percent)} % por línea · {Number(
+                      role.max_global_discount_percent
+                    ) > 0
+                      ? `${Number(role.max_global_discount_percent)} % sobre el total`
+                      : 'sin descuento al total'}
+                  </p>
+                {:else}<Badge variant="neutral">Sin topes</Badge>{/if}
               </div>
               <label class="text-xs text-foreground-muted">
                 Por línea (%)
@@ -172,6 +224,7 @@
                 />
               </label>
               <Button
+                class="col-span-2 md:col-span-1"
                 size="sm"
                 disabled={!changed(role) || savingId === role.role_id}
                 onclick={() => void save(role)}
@@ -179,7 +232,7 @@
                 {savingId === role.role_id ? 'Guardando…' : 'Guardar'}
               </Button>
               {#if rowError[role.role_id]}
-                <p class="text-sm text-danger md:col-span-4" role="alert">
+                <p class="col-span-2 text-sm text-danger md:col-span-4" role="alert">
                   {rowError[role.role_id]}
                 </p>
               {/if}

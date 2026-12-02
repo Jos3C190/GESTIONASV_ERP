@@ -1471,13 +1471,62 @@ Pasos:
 - [x] **Paso 4: login** sin perder lo escrito; documentos fiscales del más reciente al más antiguo. Verificar: vitest.
 - [x] **Paso 5: QA** (claro, oscuro, 375 px), Playwright del flujo de pedido y PR.
 
+Bloque 2 en develop (PR #80).
+
+### Bloque 3: caja y resto de Ventas (rama `feature/ventas-ux-resto`, desde develop)
+
+Pedidos del usuario (02/12/2026) sobre la caja: línea en 0 que se queda, más que lo disponible, y categorías que no se
+ven (todo está en «Pan y Pasteles»); sugirió agregar productos de otras categorías.
+
+Pasos:
+- [x] **Paso 1: caja**: la línea sale al llegar a 0 («−» o escribiendo 0); tope en lo disponible de la vitrina (todas
+  las líneas del producto), «+» y tarjeta deshabilitados con «Solo quedan N»; el servidor rechaza vender más de lo que
+  hay. Archivos: `frontend/src/lib/features/pos/SellPanel.svelte`, `sell.test.ts`, `backend/app/application/pos/`.
+  Verificar: vitest y pytest.
+- [x] **Paso 2: semilla**: subcategorías Pan salado, Pan dulce y Pasteles; categoría Bebidas (agua 600 ml, gaseosa en
+  lata, jugo de naranja 500 ml) comprada, con foto, precio y traslado a Roosevelt; aplicar también a la base actual.
+  Verificar: pytest de siembra y chips en la caja.
+- [x] **Paso 3: cuentas por cobrar** (cartera y detalle por cliente): cartera con filtros «Con saldo / Vencidos /
+  Todos» (por defecto con saldo, los más atrasados primero), barra de antigüedad (`AgingBar.svelte`), fila clicable y
+  tarjetas en el teléfono, aviso cuando la búsqueda no encuentra; estado de cuenta con regreso a la cartera, documentos
+  «Con saldo / Todos» con días de atraso y tarjetas en el teléfono, recibos más recientes primero con «Ver todos»,
+  totales compactos en el teléfono; `bg-background` (no existe) cambiado a `bg-surface`. Verificar: vitest
+  `sales-receivables` y navegador a 375 px.
+- [x] **Paso 4: devoluciones, listas de precios, promociones y políticas de descuento**: la lista de devoluciones
+  trae cliente y pedido (`app/application/sales/return_origins.py`, campos `sale_code` y `customer_name` solo en la
+  lista), filtros por estado con «Por revisar» primero, cantidades sin ceros sobrantes y tarjeta entera clicable; precios
+  con columnas alineadas (columna de acciones fija) y margen sin cortarse; topes de descuento con «Con topes / Todos»,
+  buscador y resumen por rol. `bg-background` no existía en Tailwind (los campos se veían grises con el color del
+  navegador): se definió como `surface` en `tailwind.config.js`, lo que arregla de una vez ~20 pantallas.
+  Promociones ya estaba bien. Verificar: pytest `test_sales_deliveries.py`, vitest y navegador a 375 px.
+- [x] **Paso 5: análisis, libros, configuración fiscal y contingencias**: el análisis abría en el mes en curso
+  (vacío a inicio de mes) sin salida: períodos rápidos «Este mes / Mes anterior / Últimos 30 días / Este año»
+  (`presetRange` en `sales-analytics/format.ts`), el estado vacío ofrece «Ver los últimos 30 días» y cambiar las fechas
+  ya no consulta dos veces (`untrack`); totales de análisis y libros de dos en dos en el teléfono. Configuración
+  fiscal y contingencias ya estaban claras y sin desplazamiento lateral. Verificar: vitest y navegador.
+- [x] **Paso 6: QA** (claro, oscuro, 375 px), Playwright y PR: `tests/e2e/sales-rest.spec.ts` (cartera, estado de
+  cuenta, devoluciones, topes, análisis y 375 px); pasan también `sales-orders.spec.ts` y `pos.spec.ts`; vitest
+  completo (1300), eslint y svelte-check en verde.
+
+### Siguiente: manual de Ventas y Compras para el equipo (pedido del usuario, 02/12/2026)
+
+Al terminar el bloque 3, crear un manual de usuario de todo Ventas y Compras «con imágenes, detalles, paso a pasos
+con indicaciones, contextos, todo muy bien aclarado». Lo presentará **otro integrante del equipo** que no conoce el
+sistema: debe poder aprender el ERP solo con el manual. Partir de los manuales técnicos de `docs/ers-v1/` (sin
+imágenes) y de los datos de demostración de Grupo Lorena; capturas reales del sistema (Playwright), sin mencionar
+otras empresas. Formato por confirmar con el usuario.
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: UX de Ventas, bloque 2 terminado (PR a develop); sigue el bloque 3 (cobros, devoluciones, listas de precios, análisis, libros y configuración). Paso 5: Playwright `sales-orders.spec.ts` (variables E2E_SALES_USER y E2E_SALES_PASSWORD) y arreglo de `scopedPath`, que no enviaba `search`. Vite en Docker no ve cambios: reiniciar `frontend` y abrir las rutas antes de probar. Paso 4 hecho: el login deshabilita «Iniciar sesión» hasta hidratar y usa `method="post"` (antes Enter enviaba el formulario nativo por GET: recargaba y dejaba la contraseña en la URL); documentos fiscales ordenados por fecha de emisión; entregas con unidades y movimientos plegados. Ojo: Python en Windows escribe CRLF; convertir con `sed -i "s/$//"`. Paso 3 hecho: cliente y producto buscables (`SmartSelect`), producto en su propia fila, resumen fijo al costado desde `xl`; cotizaciones con búsqueda (backend `search`) y tarjetas en el teléfono. Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
+- **Paso en curso**: bloque 3 de UX de Ventas terminado; PR #81 a develop con auto-merge (CI esperando: GitHub Actions caído el 02/12). Después: manual de Ventas y Compras (ver arriba). Paso 5 hecho: ver su casilla. Paso 4 hecho: ver su casilla. Paso 3 hecho: ver la casilla del paso 3. Paso 2 hecho: `COUNTER_PRODUCTS` (panadería + `DRINKS`) en `grupo_lorena_bakery_data.py`; cada producto con su subcategoría (Pan salado, Pan dulce, Pasteles, Bebidas); la antigua «Pan y Pasteles» se da de baja al quedar vacía; bebidas comprables con existencia inicial por ajuste de entrada (`GLPOS-BEB-INICIAL`, `OPENING_DRINKS`). Ojo: `seed_data` solo mira si existe la marca en `app_meta`, no su versión; para volver a correr un paso hay que borrar su marca. Base actual ya aplicada (chips Todo 9 · Bebidas 3 · Pan dulce 3 · Pan salado 1 · Pasteles 2). Paso 1 hecho: `maxFor`/`usedBase` en `SellPanel.svelte` topan en `sellable`; «−» en 1 o escribir 0 quita la línea; el servidor ya rechazaba (`pos_showcase_stock_insufficient`). Bloque 2 en develop (#80). Paso 5: Playwright `sales-orders.spec.ts` (variables E2E_SALES_USER y E2E_SALES_PASSWORD) y arreglo de `scopedPath`, que no enviaba `search`. Vite en Docker no ve cambios: reiniciar `frontend` y abrir las rutas antes de probar. Paso 4 hecho: el login deshabilita «Iniciar sesión» hasta hidratar y usa `method="post"` (antes Enter enviaba el formulario nativo por GET: recargaba y dejaba la contraseña en la URL); documentos fiscales ordenados por fecha de emisión; entregas con unidades y movimientos plegados. Ojo: Python en Windows escribe CRLF; convertir con `sed -i "s/$//"`. Paso 3 hecho: cliente y producto buscables (`SmartSelect`), producto en su propia fila, resumen fijo al costado desde `xl`; cotizaciones con búsqueda (backend `search`) y tarjetas en el teléfono. Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
+- **Pedido del usuario para el bloque 3 (02/12/2026)**: en la caja, el botón «−» deja bajar una línea del carrito a 0 y la fila se queda (sin precio, con el descuento abierto). Al llegar a 0, con «−» o escribiendo 0, la línea debe salir del carrito (`frontend/src/lib/features/pos/SellPanel.svelte`, `setQuantity` y el botón «−» cerca de la línea 572). Agregar la prueba en `sell.test.ts`.
+- **Pedido del usuario para el bloque 3 (02/12/2026)**: la caja deja sumar más que lo disponible (pastel de chocolate: 3 en el carrito con 2 disponibles). Topar en lo disponible del catálogo (en la unidad base, contando todas las líneas del mismo producto): deshabilitar «+» y la tarjeta al llegar al tope y avisar «Solo quedan N». Si se escribe una cantidad mayor, ajustarla al máximo. El servidor debe rechazarlo igual al cobrar; verificar que lo hace. Prueba en `sell.test.ts`.
+- **Para el bloque 3 (02/12/2026)**: los chips de categoría de la caja ya existen (bloque 1), pero solo se muestran con más de una categoría, y la semilla pone los 6 productos en «Pan y Pasteles». Repartir en subcategorías: Pan salado (pan francés), Pan dulce (semita, quesadilla, cuernito) y Pasteles (chocolate, tres leches), en `grupo_lorena_bakery_data.py` y la siembra del catálogo del POS; también actualizar la base actual.
+  - El usuario sugiere además agregar productos de otras categorías. Plan: categoría **Bebidas** con productos comprados al proveedor y con existencias en vitrina (agua embotellada 600 ml, gaseosa en lata, jugo de naranja 500 ml), con foto libre de Unsplash, precio en la lista y traslado a Roosevelt. Nada preparado al momento (como el café), porque la caja vende de lo que hay en vitrina.
 - **Red del contenedor**: el backend no descarga de PyPI (un certificado intercepta TLS: `UnknownIssuer`). `time-machine`
   se agregó al lock desde el equipo con `uv add --native-tls --no-sync --group dev` y se instaló en el contenedor con la
   rueda Linux bajada por `pip download --platform manylinux2014_x86_64 --python-version 3.12` (`uv pip install --offline`).

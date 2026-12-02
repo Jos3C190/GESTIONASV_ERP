@@ -69,3 +69,24 @@ def test_month_plan_sells_only_bakery_within_the_baked_boxes() -> None:
     assert orders
     assert all(used[sku] <= MONTH_BOXES[sku] for sku in used)
     assert set(used) <= set(BAKERY_BY_SKU)
+
+
+def test_counter_products_split_the_till_filter() -> None:
+    from seed.grupo_lorena_bakery_data import (
+        COUNTER_BY_SKU,
+        COUNTER_PRODUCTS,
+        DRINKS,
+        DRINKS_CATEGORY,
+        SUBCATEGORY_DESCRIPTIONS,
+    )
+    from seed.seed_grupo_lorena_pos import DAILY_BOXES, DRINK_BOXES
+
+    assert len(COUNTER_BY_SKU) == len(COUNTER_PRODUCTS) == len(BAKERY) + len(DRINKS)
+    # La caja filtra por subcategoría: varias para que el filtro tenga sentido.
+    assert {product.subcategory for product in COUNTER_PRODUCTS} == set(SUBCATEGORY_DESCRIPTIONS)
+    # Lo horneado no se compra; las bebidas sí, y viven en su propia categoría.
+    assert not any(product.purchasable for product in BAKERY)
+    assert all(p.purchasable and p.category == DRINKS_CATEGORY for p in DRINKS)
+    assert all(product.image_url for product in COUNTER_PRODUCTS)
+    assert set(DAILY_BOXES) == {product.sku for product in BAKERY}
+    assert set(DRINK_BOXES) == {product.sku for product in DRINKS}

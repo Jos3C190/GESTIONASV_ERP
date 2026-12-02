@@ -44,6 +44,7 @@ from app.application.inventory import InventoryApplicationError
 from app.application.rbac.check_permission import CheckPermissionUseCase
 from app.application.sales.deliveries import SalesDeliveryService
 from app.application.sales.return_fiscal import AcceptedLine, ReturnFiscalAdjuster
+from app.application.sales.return_origins import return_origins
 from app.application.sales.returns import SalesReturnService
 from app.application.sales.service import SalesService
 from app.core.exceptions import AuthorizationError
@@ -170,7 +171,14 @@ async def list_sales_returns(
     _scoped_branch, branch_ids = await _list_scope(session, current, company_id, branch_id)
     if branch_id is not None:
         branch_ids = (branch_id,)
-    return await service.list_all(company_id, branch_ids=branch_ids)
+    items = await service.list_all(company_id, branch_ids=branch_ids)
+    origins = await return_origins(session, company_id, [item["sale_id"] for item in items])
+    for item in items:
+        origin = origins.get(item["sale_id"])
+        if origin is not None:
+            item["sale_code"] = origin.sale_code
+            item["customer_name"] = origin.customer_name
+    return items
 
 
 @router.get(

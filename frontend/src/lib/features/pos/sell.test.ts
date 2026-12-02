@@ -281,3 +281,50 @@ it('muestra la foto, filtra por categoría y marca lo que ya va en el carrito', 
   await fireEvent.click(bar);
   expect(container.querySelector('aside')?.className).toContain('fixed');
 });
+
+it('no deja pasar de lo que hay en la vitrina y quita la línea al llegar a 0', async () => {
+  posSalesApi.catalog.mockResolvedValue({
+    prices_include_vat: true,
+    items: [{ ...BREAD, name: 'Pastel de chocolate', sellable: '2' }]
+  });
+  posSalesApi.preview.mockResolvedValue(preview('36.00'));
+  render(SellPanel, { shift: SHIFT });
+
+  const card = await screen.findByRole('button', { name: 'Agregar Pastel de chocolate' });
+  await fireEvent.click(card);
+  await fireEvent.click(card);
+  // Con las 2 en la venta, la tarjeta y el «+» se apagan.
+  const full = screen.getByRole('button', {
+    name: 'Pastel de chocolate: ya está todo en la venta'
+  });
+  expect(full).toBeDisabled();
+  expect(
+    screen.getAllByRole('button', { name: 'Una más de Pastel de chocolate' })[0]
+  ).toBeDisabled();
+
+  // Escribir más que lo disponible se topa y avisa.
+  const input = screen.getAllByLabelText('Cantidad de Pastel de chocolate')[0]!;
+  await fireEvent.input(input, { target: { value: '5' } });
+  expect(input).toHaveValue('2');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Solo hay 2 disponibles de Pastel de chocolate.'
+  );
+
+  // «−» hasta 0 saca la línea del carrito.
+  const minus = () =>
+    screen.getAllByRole('button', { name: 'Una menos de Pastel de chocolate' })[0]!;
+  await fireEvent.click(minus());
+  await fireEvent.click(minus());
+  expect(screen.queryByLabelText('Cantidad de Pastel de chocolate')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Agregar Pastel de chocolate' })).toBeEnabled();
+});
+
+it('escribir 0 en la cantidad quita la línea al terminar', async () => {
+  posSalesApi.preview.mockResolvedValue(preview('0.15'));
+  render(SellPanel, { shift: SHIFT });
+  await fireEvent.click(await screen.findByRole('button', { name: 'Agregar Pan francés' }));
+  const input = screen.getAllByLabelText('Cantidad de Pan francés')[0]!;
+  await fireEvent.input(input, { target: { value: '0' } });
+  await fireEvent.change(input);
+  expect(screen.queryByLabelText('Cantidad de Pan francés')).toBeNull();
+});

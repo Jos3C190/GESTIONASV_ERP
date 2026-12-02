@@ -3,16 +3,16 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { HttpError } from '#lib/api/client.ts';
   import { salesReceivablesApi } from '#lib/api/sales-receivables.ts';
+  import AgingBar from '#lib/features/sales-receivables/AgingBar.svelte';
   import CreditPanel from '#lib/features/sales-receivables/CreditPanel.svelte';
   import ReceiptForm from '#lib/features/sales-receivables/ReceiptForm.svelte';
   import RefundForm from '#lib/features/sales-receivables/RefundForm.svelte';
   import {
-    BUCKETS,
-    BUCKET_LABELS,
     DOCUMENT_LABELS,
     METHOD_LABELS,
     fromCents,
-    sumCents
+    sumCents,
+    todayLocal
   } from '#lib/features/sales-receivables/labels.ts';
   import { formatDay, formatMoney } from '#lib/features/sales/quotation-labels.ts';
   import type { CustomerAccount, Receipt, Refund } from '#lib/types/sales-receivables.ts';
@@ -24,7 +24,7 @@
   }: { customerId: string; canCollect: boolean; canControlCredit?: boolean } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
   const head = 'px-3 py-2 text-left text-xs font-medium uppercase text-foreground-muted';
   const cell = 'px-3 py-2 text-right tabular-nums';
 
@@ -43,9 +43,31 @@
   let annullingRefund = $state<string | null>(null);
   let refundAnnulReason = $state('');
 
+  /** Recibos que se ven antes de «Ver todos». */
+  const RECEIPTS_SHOWN = 5;
+
+  let showPaid = $state(false);
+  let allReceipts = $state(false);
+
   const openDocuments = $derived(
     account ? account.documents.filter((item) => Number(item.balance) > 0) : []
   );
+  const shownDocuments = $derived(showPaid ? (account?.documents ?? []) : openDocuments);
+  const shownReceipts = $derived(
+    !account ? [] : allReceipts ? account.receipts : account.receipts.slice(0, RECEIPTS_SHOWN)
+  );
+
+  /** Días de atraso de un documento vencido, contados en El Salvador. */
+  function daysLate(due: string | null): number {
+    if (!due) return 0;
+    const today = Date.parse(`${todayLocal()}T00:00:00Z`);
+    return Math.max(0, Math.round((today - Date.parse(`${due}T00:00:00Z`)) / 86_400_000));
+  }
+
+  function lateLabel(due: string | null): string {
+    const days = daysLate(due);
+    return `${days} día${days === 1 ? '' : 's'} de atraso`;
+  }
 
   async function load() {
     loading = true;
@@ -156,9 +178,18 @@
   <div class="space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-primary">
-          Cuentas por cobrar
-        </p>
+        <a
+          class="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+          href="/sales/receivables"
+          ><svg
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg
+          >Cuentas por cobrar</a
+        >
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-foreground">
           {account.customer.name}
         </h1>
@@ -177,12 +208,13 @@
       <p class="text-sm text-success" role="status">{notice}</p>
     {/if}
 
-    <dl class="grid gap-3 sm:grid-cols-3">
+    <dl class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each [['Saldo', account.balance], ['Vencido', account.overdue], ['Saldo a favor', account.credit]] as [label, value] (label)}
-        <div class="rounded-xl border border-border bg-surface p-4">
-          <dt class="text-sm text-foreground-muted">{label}</dt>
+        <div class="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4">
+          <dt class="text-xs text-foreground-muted sm:text-sm">{label}</dt>
           <dd
-            class="mt-1 text-xl font-semibold tabular-nums {label === 'Vencido' && Number(value) > 0
+            class="mt-1 truncate text-base font-semibold sm:text-xl tabular-nums {label ===
+              'Vencido' && Number(value) > 0
               ? 'text-danger'
               : 'text-foreground'}"
           >
@@ -192,16 +224,7 @@
       {/each}
     </dl>
 
-    <dl
-      class="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface p-4 sm:grid-cols-5"
-    >
-      {#each BUCKETS as bucket (bucket)}
-        <div>
-          <dt class="text-xs text-foreground-muted">{BUCKET_LABELS[bucket]}</dt>
-          <dd class="tabular-nums text-foreground">{formatMoney(account.aging[bucket])}</dd>
-        </div>
-      {/each}
-    </dl>
+    <AgingBar aging={account.aging} />
 
     <CreditPanel customerId={account.customer.id} {canCollect} {canControlCredit} />
 
@@ -214,56 +237,138 @@
       />
     {/if}
 
-    <section
-      class="overflow-x-auto rounded-xl border border-border bg-surface"
-      aria-label="Documentos"
-    >
-      {#if account.documents.length === 0}
-        <p class="p-6 text-center text-sm text-foreground-muted">
-          Este cliente no tiene documentos por cobrar.
-        </p>
-      {:else}
-        <table class="min-w-full text-sm">
-          <thead class="bg-surface-muted">
-            <tr>
-              <th class={head}>Documento</th>
-              <th class={head}>Pedido</th>
-              <th class={head}>Emisión</th>
-              <th class={head}>Vence</th>
-              <th class="{head} text-right">Total a pagar</th>
-              <th class="{head} text-right">Notas y retornos</th>
-              <th class="{head} text-right">Cobrado</th>
-              <th class="{head} text-right">Saldo</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            {#each account.documents as item (item.id)}
-              <tr>
-                <td class="px-3 py-2"
-                  ><a class="text-primary hover:underline" href="/sales/fiscal-documents/{item.id}"
-                    >{DOCUMENT_LABELS[item.document_type] ?? item.document_type}</a
+    <section class="space-y-3" aria-label="Documentos">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold text-foreground">Documentos</h2>
+        {#if account.documents.length}
+          <div class="flex gap-1" role="group" aria-label="Mostrar documentos">
+            <button
+              type="button"
+              aria-pressed={!showPaid}
+              class={[
+                'h-8 shrink-0 rounded-full border px-3 text-xs font-medium',
+                !showPaid
+                  ? 'border-foreground bg-foreground text-surface'
+                  : 'border-border text-foreground-muted hover:text-foreground'
+              ]}
+              onclick={() => (showPaid = false)}
+              >Con saldo <span class="ml-1 opacity-70">{openDocuments.length}</span></button
+            >
+            <button
+              type="button"
+              aria-pressed={showPaid}
+              class={[
+                'h-8 shrink-0 rounded-full border px-3 text-xs font-medium',
+                showPaid
+                  ? 'border-foreground bg-foreground text-surface'
+                  : 'border-border text-foreground-muted hover:text-foreground'
+              ]}
+              onclick={() => (showPaid = true)}
+              >Todos <span class="ml-1 opacity-70">{account.documents.length}</span></button
+            >
+          </div>
+        {/if}
+      </div>
+      <div class="overflow-hidden rounded-xl border border-border bg-surface">
+        {#if shownDocuments.length === 0}
+          <p class="p-6 text-center text-sm text-foreground-muted">
+            {account.documents.length
+              ? 'Todos los documentos de este cliente están cobrados.'
+              : 'Este cliente no tiene documentos por cobrar.'}
+          </p>
+        {:else}
+          <!-- Teléfono: tarjetas. -->
+          <ul class="divide-y divide-border md:hidden">
+            {#each shownDocuments as item (item.id)}
+              <li class="space-y-1.5 p-4 text-sm">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <a
+                      class="font-medium text-primary hover:underline"
+                      href="/sales/fiscal-documents/{item.id}"
+                      >{DOCUMENT_LABELS[item.document_type] ?? item.document_type}</a
+                    >
+                    <p class="truncate font-mono text-xs text-foreground-muted">
+                      {item.control_number}
+                    </p>
+                  </div>
+                  <span class="shrink-0 font-semibold tabular-nums text-foreground"
+                    >{formatMoney(item.balance)}</span
                   >
-                  <span class="block text-xs text-foreground-muted">{item.control_number}</span>
-                  {#if item.invalidated}<span class="text-xs text-warning">Invalidado</span>{/if}
-                </td>
-                <td class="px-3 py-2"
-                  ><a class="hover:underline" href="/sales/{item.sale_id}">{item.sale_code}</a></td
-                >
-                <td class="px-3 py-2 whitespace-nowrap">{formatDay(item.issued_on)}</td>
-                <td
-                  class="px-3 py-2 whitespace-nowrap {item.overdue
-                    ? 'font-medium text-danger'
-                    : ''}">{formatDay(item.due_on)}</td
-                >
-                <td class={cell}>{formatMoney(item.payable)}</td>
-                <td class={cell}>{formatMoney(item.credited)}</td>
-                <td class={cell}>{formatMoney(item.applied)}</td>
-                <td class="{cell} font-medium">{formatMoney(item.balance)}</td>
-              </tr>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs text-foreground-muted">
+                  {#if item.invalidated}<span class="text-warning">Invalidado</span>{/if}
+                  {#if Number(item.balance) <= 0}
+                    <span class="rounded-full bg-success/10 px-2 py-0.5 text-success">Cobrado</span>
+                  {:else if item.overdue}
+                    <span class="rounded-full bg-danger/10 px-2 py-0.5 text-danger"
+                      >{lateLabel(item.due_on)}</span
+                    >
+                  {:else}
+                    <span>Vence {formatDay(item.due_on)}</span>
+                  {/if}
+                  <a class="ml-auto hover:underline" href="/sales/{item.sale_id}"
+                    >{item.sale_code}</a
+                  >
+                </div>
+              </li>
             {/each}
-          </tbody>
-        </table>
-      {/if}
+          </ul>
+
+          <!-- Computadora: tabla. -->
+          <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-sm">
+              <thead class="bg-surface-muted">
+                <tr>
+                  <th class={head}>Documento</th>
+                  <th class={head}>Pedido</th>
+                  <th class={head}>Emisión</th>
+                  <th class={head}>Vence</th>
+                  <th class="{head} text-right">Total a pagar</th>
+                  <th class="{head} text-right">Notas y retornos</th>
+                  <th class="{head} text-right">Cobrado</th>
+                  <th class="{head} text-right">Saldo</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                {#each shownDocuments as item (item.id)}
+                  <tr>
+                    <td class="px-3 py-2"
+                      ><a
+                        class="text-primary hover:underline"
+                        href="/sales/fiscal-documents/{item.id}"
+                        >{DOCUMENT_LABELS[item.document_type] ?? item.document_type}</a
+                      >
+                      <span class="block font-mono text-xs text-foreground-muted"
+                        >{item.control_number}</span
+                      >
+                      {#if item.invalidated}<span class="text-xs text-warning">Invalidado</span
+                        >{/if}
+                    </td>
+                    <td class="px-3 py-2"
+                      ><a class="hover:underline" href="/sales/{item.sale_id}">{item.sale_code}</a
+                      ></td
+                    >
+                    <td class="whitespace-nowrap px-3 py-2">{formatDay(item.issued_on)}</td>
+                    <td class="whitespace-nowrap px-3 py-2">
+                      {formatDay(item.due_on)}
+                      {#if item.overdue && Number(item.balance) > 0}
+                        <span class="block text-xs font-medium text-danger"
+                          >{lateLabel(item.due_on)}</span
+                        >
+                      {/if}
+                    </td>
+                    <td class={cell}>{formatMoney(item.payable)}</td>
+                    <td class={cell}>{formatMoney(item.credited)}</td>
+                    <td class={cell}>{formatMoney(item.applied)}</td>
+                    <td class="{cell} font-medium">{formatMoney(item.balance)}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </div>
     </section>
 
     <section class="space-y-3" aria-label="Recibos de cobro">
@@ -279,7 +384,7 @@
       {#if account.receipts.length === 0}
         <p class="text-sm text-foreground-muted">Todavía no hay recibos.</p>
       {/if}
-      {#each account.receipts as receipt (receipt.id)}
+      {#each shownReceipts as receipt (receipt.id)}
         <article class="space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p>
@@ -427,6 +532,16 @@
           {/if}
         </article>
       {/each}
+      {#if account.receipts.length > RECEIPTS_SHOWN}
+        <button
+          type="button"
+          class="text-sm font-medium text-primary hover:underline"
+          onclick={() => (allReceipts = !allReceipts)}
+          >{allReceipts
+            ? 'Ver solo los más recientes'
+            : `Ver los ${account.receipts.length} recibos`}</button
+        >
+      {/if}
     </section>
   </div>
 {/if}
