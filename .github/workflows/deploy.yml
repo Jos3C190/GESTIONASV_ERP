@@ -67,6 +67,18 @@ jobs:
             df -iP /
             echo '=== Docker space ==='
             sudo docker system df
+            echo '=== Running application processes ==='
+            ps -eo pid,comm | awk '$2 ~ /^(python|uvicorn|node|next)$/ {print}' | head -n 30
+            echo '=== Listening application ports ==='
+            sudo ss -lptn | grep -E ':(8000|3000|3001|3002|3101|3310|6379|9000|9001)( |$)' || true
+            echo '=== PM2 saved process names ==='
+            if [ -r "$HOME/.pm2/dump.pm2" ]; then
+              node -e 'const fs=require("fs"); for (const p of JSON.parse(fs.readFileSync(process.argv[1],"utf8"))) console.log(`${p.name}: ${p.pm_exec_path} (cwd ${p.pm_cwd})`)' "$HOME/.pm2/dump.pm2"
+            else
+              echo 'PM2 dump file: missing'
+            fi
+            echo '=== Docker containers ==='
+            sudo docker ps --format '{{.Names}}: {{.Status}}'
             echo '=== Top disk consumers on the root filesystem ==='
             sudo du -xhd1 / 2>/dev/null | sort -h | tail -n 20
             echo '=== Detailed usage outside the home directory ==='
@@ -96,6 +108,7 @@ jobs:
           git push origin feature/ai-bedrock-guardrails || echo "Push omitido"
 
       - name: Conectar por SSH y desplegar en EC2
+        if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[disk-only]') }}
         id: deploy_ec2
         uses: appleboy/ssh-action@v1.0.3
         with:
