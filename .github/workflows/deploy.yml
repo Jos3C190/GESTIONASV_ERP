@@ -61,10 +61,18 @@ jobs:
             pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s)) console.log(`${p.name}: ${p.pm2_env.status}`)})'
             echo '=== Docker containers ==='
             if command -v docker >/dev/null 2>&1; then docker ps --format '{{.Names}}: {{.Status}}'; else echo 'docker: unavailable'; fi
+            echo '=== Host platform and install capability ==='
+            . /etc/os-release && echo "OS: ${ID} ${VERSION_ID}"
+            if sudo -n true 2>/dev/null; then echo 'sudo_without_prompt: yes'; else echo 'sudo_without_prompt: no'; fi
+            for bin in redis-server rustfs minio; do if command -v "$bin" >/dev/null 2>&1; then echo "$bin: installed"; else echo "$bin: unavailable"; fi; done
             echo '=== Required environment keys (values hidden) ==='
             for key in REDIS_PASSWORD REDIS_ENABLED REDIS_URL OBJECT_STORAGE_ACCESS_KEY OBJECT_STORAGE_SECRET_KEY OBJECT_STORAGE_ENABLED OBJECT_STORAGE_INTERNAL_ENDPOINT DTE_SERVICE_API_KEY DTE_SERVICE_URL; do
               if grep -Eq "^${key}=.+$" .env 2>/dev/null; then echo "${key}: configured"; else echo "${key}: missing"; fi
             done
+            for key in REDIS_ENABLED OBJECT_STORAGE_ENABLED; do value="$(sed -n "s/^${key}=//p" .env | tail -n 1 | tr '[:upper:]' '[:lower:]')"; echo "${key}_value: ${value:-unset}"; done
+            echo '=== DTE endpoint health (host hidden) ==='
+            dte_url="$(sed -n 's/^DTE_SERVICE_URL=//p' .env | tail -n 1 | tr -d '\"' | tr -d "'")"
+            if [ -n "$dte_url" ]; then curl -sS --max-time 5 -o /dev/null -w 'DTE health HTTP %{http_code}\n' "${dte_url%/}/api/health" || true; else echo 'DTE endpoint: unset'; fi
             echo '=== Listening service ports ==='
             if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3002|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
             echo '=== Backend health ==='
