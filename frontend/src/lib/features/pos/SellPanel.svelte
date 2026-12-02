@@ -103,6 +103,39 @@
   });
   const pieces = $derived(cart.reduce((sum, line) => sum + Number(line.quantity || 0), 0));
 
+  /** Aviso cuando se intenta pasar de lo que hay en la vitrina. */
+  let stockNotice = $state<string | null>(null);
+
+  function factorOf(item: CatalogItem, unitId: number): number {
+    return Number(item.units.find((unit) => unit.unit_id === unitId)?.factor ?? 1) || 1;
+  }
+
+  /** Cantidad en unidad base que ya ocupan en el carrito las líneas de ese producto (menos `skip`). */
+  function usedBase(item: CatalogItem, skip?: CartItem): number {
+    return cart
+      .filter((line) => line !== skip && line.item.inventory_item_id === item.inventory_item_id)
+      .reduce(
+        (sum, line) => sum + Number(line.quantity || 0) * factorOf(line.item, line.unitId),
+        0
+      );
+  }
+
+  /** Lo máximo que puede llevar una línea en su unidad, sin pasar de lo que hay en la vitrina. */
+  function maxFor(item: CatalogItem, unitId: number, skip?: CartItem): number {
+    const room = Math.max(0, Number(item.sellable) - usedBase(item, skip));
+    const max = room / factorOf(item, unitId);
+    return item.base_unit === 'u' ? Math.floor(max + 1e-9) : Math.floor(max * 1000 + 1e-6) / 1000;
+  }
+
+  function soldOut(item: CatalogItem): boolean {
+    const unit = item.units[0];
+    return unit === undefined || maxFor(item, unit.unit_id) < 1;
+  }
+
+  function limitNotice(item: CatalogItem) {
+    stockNotice = `Solo hay ${available(item)} de ${item.name}.`;
+  }
+
   function available(item: CatalogItem): string {
     const value = Number(item.sellable);
     const amount = value.toLocaleString('es-SV', { maximumFractionDigits: 3 });
@@ -136,6 +169,11 @@
   function add(item: CatalogItem, unitId?: number) {
     const unit = unitId ?? item.units[0]?.unit_id;
     if (unit === undefined) return;
+    if (maxFor(item, unit) < 1) {
+      limitNotice(item);
+      return;
+    }
+    stockNotice = null;
     const existing = cart.find(
       (line) => line.item.inventory_item_id === item.inventory_item_id && line.unitId === unit
     );
@@ -167,8 +205,33 @@
     if (found && found.items.length === 1) add(found.items[0]!);
   }
 
-  function setQuantity(line: CartItem, value: string) {
-    cart = cart.map((item) => (item === line ? { ...item, quantity: value } : item));
+  function setQuantity(line: CartItem, value: string): string {
+    // Mientras se escribe se acepta lo que haya (vacío, «0.» para kg); solo se topa lo que pasa del máximo.
+    const max = maxFor(line.item, line.unitId, line);
+    let next = value;
+    if (value.trim() !== '' && Number(value) > max) {
+      next = String(max);
+      limitNotice(line.item);
+    } else {
+      stockNotice = null;
+    }
+    cart = cart.map((item) => (item === line ? { ...item, quantity: next } : item));
+    return next;
+  }
+
+  /** Al terminar de escribir (o con «−»), una línea en 0 sale del carrito. */
+  function settleQuantity(line: CartItem) {
+    const current = cart.find((item) => item.key === line.key);
+    if (current && !(Number(current.quantity) > 0)) remove(current);
+  }
+
+  function decrement(line: CartItem) {
+    const next = Number(line.quantity) - 1;
+    if (next <= 0) {
+      remove(line);
+      return;
+    }
+    setQuantity(line, String(next));
   }
 
   function setDiscount(line: CartItem, value: string) {
@@ -430,19 +493,29 @@
           Nada coincide con «{search}». Pulsa Enter para buscar el código de barras.
         </p>
       {:else}
+        {#if stockNotice}
+          <p
+            class="mb-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+            role="status"
+          >
+            {stockNotice}
+          </p>
+        {/if}
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]">
           {#each visible as item (item.inventory_item_id)}
             {@const unit = item.units[0]}
             {@const count = inCart.get(item.inventory_item_id) ?? 0}
+            {@const full = soldOut(item)}
             <button
               type="button"
+              disabled={full}
               class={[
-                'group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60',
                 count > 0
                   ? 'border-primary ring-1 ring-primary'
                   : 'border-border hover:border-foreground-subtle hover:shadow-sm'
               ]}
-              aria-label={`Agregar ${item.name}`}
+              aria-label={full ? `${item.name}: ya está todo en la venta` : `Agregar ${item.name}`}
               onclick={() => add(item)}
             >
               <ProductThumb
@@ -472,7 +545,12 @@
                       >{/if}
                   </span>
                 </span>
-                <span class="text-xs tabular-nums text-foreground-muted">{available(item)}</span>
+                <span
+                  class={[
+                    'text-xs tabular-nums',
+                    full && count > 0 ? 'font-medium text-warning' : 'text-foreground-muted'
+                  ]}>{full && count > 0 ? 'Todo en la venta' : available(item)}</span
+                >
               </span>
             </button>
           {/each}
@@ -566,23 +644,27 @@
                 <div class="flex items-center rounded-lg border border-border">
                   <button
                     type="button"
-                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover"
+                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
                     aria-label={`Una menos de ${line.item.name}`}
-                    onclick={() =>
-                      setQuantity(line, String(Math.max(0, Number(line.quantity) - 1)))}>−</button
+                    onclick={() => decrement(line)}>−</button
                   >
                   <input
                     class="h-9 w-12 border-x border-border bg-surface text-center text-sm tabular-nums"
                     inputmode="decimal"
                     aria-label={`Cantidad de ${line.item.name}`}
                     value={line.quantity}
-                    oninput={(event) =>
-                      setQuantity(line, (event.currentTarget as HTMLInputElement).value)}
+                    oninput={(event) => {
+                      // Si se topó, el campo muestra el máximo aunque el estado no cambie.
+                      const field = event.currentTarget as HTMLInputElement;
+                      field.value = setQuantity(line, field.value);
+                    }}
+                    onchange={() => settleQuantity(line)}
                   />
                   <button
                     type="button"
-                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover"
+                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
                     aria-label={`Una más de ${line.item.name}`}
+                    disabled={Number(line.quantity) + 1 > maxFor(line.item, line.unitId, line)}
                     onclick={() => setQuantity(line, String(Number(line.quantity) + 1))}>+</button
                   >
                 </div>
