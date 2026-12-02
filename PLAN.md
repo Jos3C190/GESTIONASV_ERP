@@ -1557,7 +1557,28 @@ bloque 3; mezclar develop cuando entre la #81). Todo en `docs/manual/`.
     «condición», promociones y precio faltante, nota de crédito o evento de retorno, cambio tras aceptar, PIN de
     caja, pestañas de configuración fiscal y libros de IVA, análisis.
 
+## Corrección: selector recortado por la tarjeta y README (02/12/2026)
+
+Pedido del usuario: «Hay que arreglar esto, se corta el select con la card» (Nueva cotización, lista de
+productos cortada por el `overflow-hidden` de la tarjeta) y «actualiza el README general de una vez».
+Rama `feature/selector-sin-recorte`.
+
+- [x] Paso S1: `frontend/src/lib/components/ui/floating.ts` (acción `floating`): la lista de `SmartSelect` y
+  `AsyncSmartSelect` usa `position: fixed` calculada desde el campo, se abre hacia arriba si no cabe abajo y
+  compensa contenedores con `transform`; sigue dentro del DOM del campo (funciona en `<dialog>` nativos).
+  Prueba `floating.test.ts`. Verificado con Playwright en Nueva cotización: claro, oscuro y 375 px.
+- [x] Paso S2: README con cifras actuales (150 migraciones, 53 de 54 módulos, 2,191 + 1,300 pruebas del CI del
+  02/12), POS terminado, pasos de la semilla con sus marcadores, variables `SEED_POS_*`, manual en PDF y aviso
+  de que `make up` no enciende Traccar (perfil `tracking`).
+
 ## Estado actual
+
+- **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
+  `frontend` instala dependencias al arrancar y no llega a npm (TLS interceptado); `tar@8.0.2` se bajó en Windows,
+  se verificó su integridad contra el lock y se agregó con `pnpm store add file:/tmp/tar-8.0.2.tgz` desde `/app`
+  (el almacén es `/app/.pnpm-store`), luego `pnpm install --frozen-lockfile --offline`.
+- **Seguimiento sin geocercas**: «No se pudieron cargar las geocercas» = Traccar apagado (perfil `tracking`, no lo
+  enciende `make up`); `docker compose --profile tracking up -d traccar`.
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
