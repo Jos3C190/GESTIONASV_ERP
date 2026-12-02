@@ -36,6 +36,7 @@ from app.infrastructure.models.sales import (
     SaleLineModel,
     SaleModel,
     SalesCustomerDeliveryAddressModel,
+    SalesCustomerModel,
 )
 from app.infrastructure.models.sales_delivery import SalesDeliveryLineModel, SalesDeliveryModel
 from app.infrastructure.models.sales_fiscal import SalesFiscalDocumentModel
@@ -254,6 +255,19 @@ class SqlAlchemySalesOrderRepository(SalesDocumentSupport):
             conditions.append(SaleModel.promised_date >= filters.from_date)
         if filters.to_date:
             conditions.append(SaleModel.promised_date <= filters.to_date)
+        term = (filters.search or "").strip()
+        if term:
+            pattern = f"%{term}%"
+            conditions.append(
+                SaleModel.code.ilike(pattern)
+                | SaleModel.customer_id.in_(
+                    select(SalesCustomerModel.id).where(
+                        SalesCustomerModel.company_id == company_id,
+                        SalesCustomerModel.name.ilike(pattern)
+                        | SalesCustomerModel.code.ilike(pattern),
+                    )
+                )
+            )
         total = int(
             await self._session.scalar(
                 select(func.count()).select_from(SaleModel).where(*conditions)

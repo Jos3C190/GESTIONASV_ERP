@@ -180,6 +180,13 @@ export interface Sale {
   global_discount_percent: string;
   status: OrderStatus;
   delivery_progress: 'pending' | 'partial' | 'complete';
+  /** Solo en la lista: documento vigente y lo que falta cobrar (null si aún no es válido). */
+  billing?: {
+    document_type: string;
+    document_status: string;
+    control_number: string | null;
+    balance: string | null;
+  } | null;
   version: number;
   notes: string | null;
   total_not_subject: string;
@@ -425,6 +432,8 @@ export interface SalesFilters {
   status?: string;
   from_date?: string;
   to_date?: string;
+  /** Código del pedido, nombre o código del cliente. */
+  search?: string;
   page?: number;
   size?: number;
 }

@@ -1447,14 +1447,37 @@ Decisiones del usuario:
   QA: caja de Roosevelt con fotos, carrito y barra del teléfono (375 px sin desplazamiento); pytest 82, vitest 26 y
   Playwright 2 pasan.
 
+### Bloque 2: flujo principal de Ventas (rama `feature/ventas-ux-flujo`, desde la del bloque 1)
+
+Auditoría en el navegador (02/12/2026):
+- **Lista de pedidos**: solo filtra por estado; no busca por cliente ni código; no dice si el pedido está facturado ni
+  cobrado (lo primero que pregunta alguien nuevo); solo «Abrir» es clicable.
+- **Detalle del pedido**: una sola página larga con todo abierto: entregas con códigos técnicos (HU-…, movimientos),
+  el formulario de devolución desplegado por cada unidad logística y cantidades con 6 decimales; no dice si está
+  cobrado.
+- **Nuevo pedido**: el producto es una lista desplegable sin búsqueda; el resumen queda al final.
+- **Cotizaciones**: lista sin búsqueda. **Clientes** y **documentos fiscales**: razonables (ya buscan).
+- **Login**: lo escrito antes de que la página hidrate se borra.
+
+Pasos:
+- [x] **Paso 1: lista de pedidos** (backend: búsqueda por código o cliente; estado del documento y saldo por pedido).
+  Pantalla: búsqueda, fechas, columnas «Documento» y «Cobro», fila clicable y tarjetas en el teléfono. Verificar: pytest
+  y vitest.
+- [ ] **Paso 2: detalle del pedido**: avance (Confirmado → Entregado → Facturado → Cobrado), cobro a la vista,
+  entregas y devoluciones plegadas (la devolución se abre con un botón), cantidades sin ceros sobrantes, códigos
+  técnicos en «Detalles». Verificar: vitest.
+- [ ] **Paso 3: nuevo pedido** con producto buscable y resumen fijo al lado en la computadora; cotizaciones con
+  búsqueda. Verificar: vitest.
+- [ ] **Paso 4: login** sin perder lo escrito; documentos fiscales del más reciente al más antiguo. Verificar: vitest.
+- [ ] **Paso 5: QA** (claro, oscuro, 375 px), Playwright del flujo de pedido y PR.
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: UX de Ventas, bloque 1 (caja) terminado; PR a develop. Sigue el bloque 2 (pedidos,
-  cotizaciones, clientes, documentos fiscales). Hallazgo pendiente: el login borra lo escrito antes de hidratar.
+- **Paso en curso**: UX de Ventas, bloque 2, paso 2 (detalle del pedido). Paso 1 hecho: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
 - **Red del contenedor**: el backend no descarga de PyPI (un certificado intercepta TLS: `UnknownIssuer`). `time-machine`
   se agregó al lock desde el equipo con `uv add --native-tls --no-sync --group dev` y se instaló en el contenedor con la
   rueda Linux bajada por `pip download --platform manylinux2014_x86_64 --python-version 3.12` (`uv pip install --offline`).

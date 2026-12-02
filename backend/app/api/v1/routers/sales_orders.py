@@ -35,6 +35,7 @@ from app.api.v1.schemas.sales_order import (
     AutoDeliveryOut,
     DeliveryIn,
     OrderActionIn,
+    OrderBillingOut,
     OrderDraftIn,
     OrderFromQuotationIn,
     OrderLineOut,
@@ -51,6 +52,7 @@ from app.application.rbac.check_permission import CheckPermissionUseCase
 from app.application.sales.deliveries import SalesDeliveryService
 from app.application.sales_documents.pricing import Actor, DraftLine
 from app.application.sales_orders import Change, Delivery, OrderDraft, OrderView, SalesOrderUseCases
+from app.application.sales_orders.billing import order_billing
 from app.application.sales_quotations import SalesQuotationUseCases
 from app.domain.entities.sales_order import DeliveryMode, OrderStatus
 from app.domain.ports.sales_order_repository import Order, OrderFilters
@@ -373,6 +375,7 @@ async def list_orders(
     status: str | None = Query(default=None, pattern=_STATUS_PATTERN),
     from_date: date | None = None,
     to_date: date | None = None,
+    search: str | None = Query(default=None, max_length=80),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
 ) -> OrderPage:
@@ -390,11 +393,25 @@ async def list_orders(
         status=status,
         from_date=from_date,
         to_date=to_date,
+        search=search,
     )
     rows, total = await use_cases.page(company_id, filters, page, size)
     visible = await costs_visible_for(checker, current.id, company_id)
+    billing = await order_billing(session, company_id, [row.id for row in rows])
+    items = []
+    for row in rows:
+        out = _out(await use_cases.view(row), visible)
+        found = billing.get(row.id)
+        if found is not None:
+            out.billing = OrderBillingOut(
+                document_type=found.document_type,
+                document_status=found.document_status,
+                control_number=found.control_number,
+                balance=found.balance,
+            )
+        items.append(out)
     return OrderPage(
-        items=[_out(await use_cases.view(row), visible) for row in rows],
+        items=items,
         meta=QuotationPageMeta(page=page, size=size, total=total, pages=(total + size - 1) // size),
     )
 
