@@ -35,9 +35,22 @@ jobs:
           capture_stdout: true
           script: |
             set -e
+            echo 'Disk before cache cleanup:'
+            df -hP /; df -iP /
+            for path in "$HOME/.npm/_cacache" "$HOME/.npm/_logs" "$HOME/.cache/uv" "$HOME/.local/share/uv" /var/cache/dnf; do
+              if [ -e "$path" ]; then du -sh "$path" 2>/dev/null || true; fi
+            done
+            rm -rf "$HOME/.npm/_cacache" "$HOME/.npm/_logs"
+            if [ -x "$HOME/.local/bin/uv" ]; then
+              "$HOME/.local/bin/uv" cache clean
+            elif command -v uv >/dev/null 2>&1; then
+              uv cache clean
+            fi
+            sudo dnf clean all
             sudo docker builder prune --all --force
             sudo docker image prune --all --force
-            df -h / /var/lib/docker
+            echo 'Disk after cache cleanup:'
+            df -hP / /var/lib/docker; df -iP /
 
       - name: Medir espacio EC2 después de la limpieza segura
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
