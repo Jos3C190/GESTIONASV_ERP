@@ -40,3 +40,32 @@ def test_box_measures_and_role_caps() -> None:
         < keys.index("seed.grupo_lorena.pos_catalog")
         < keys.index("seed.grupo_lorena.operations")
     )
+
+
+def test_month_plan_sells_only_bakery_within_the_baked_boxes() -> None:
+    import random
+    from collections import Counter
+    from datetime import date
+
+    from seed.grupo_lorena_bakery_data import BAKERY_BY_SKU
+    from seed.seed_grupo_lorena_sales import (
+        MONTH_BOXES,
+        PACKS,
+        SEED,
+        build_plan,
+        business_days,
+    )
+
+    assert set(PACKS) == set(BAKERY_BY_SKU) == set(MONTH_BOXES)
+    days = business_days(date(2026, 11, 1), date(2026, 11, 30))
+    orders, returns = build_plan(days, MONTH_BOXES, random.Random(SEED))
+    used: Counter[str] = Counter()
+    for order in orders:
+        for line in order.lines:
+            used[line.sku] += line.boxes
+    for item in returns:
+        if item.exchange_sku:
+            used[item.exchange_sku] += 1
+    assert orders
+    assert all(used[sku] <= MONTH_BOXES[sku] for sku in used)
+    assert set(used) <= set(BAKERY_BY_SKU)

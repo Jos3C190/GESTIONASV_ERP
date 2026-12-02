@@ -30,7 +30,9 @@ from seed.grupo_lorena_bakery_data import (
 from seed.seed_grupo_lorena import COMPANY_ID, SUPER_ADMIN_USERNAME
 
 
-def product_values(product: Any, category_id: int, subcategory_id: int, unit_id: int) -> dict:
+def product_values(
+    product: Any, category_id: int, subcategory_id: int, unit_id: int
+) -> dict[str, Any]:
     return {
         "sku": product.sku,
         "name": product.name,
@@ -164,7 +166,7 @@ async def _inventory_items(product_ids: dict[str, int]) -> None:
             await runtime.call(
                 "POST",
                 "/inventory/items",
-                json={"product_id": product_id, "base_unit_id": int(unit_id)},
+                json={"product_id": product_id, "base_unit_id": unit_id},
             )
 
 

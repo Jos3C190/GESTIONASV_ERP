@@ -1380,9 +1380,14 @@ Pasos:
   repetida; prueba unitaria de los datos.
   Hecho: `seed/grupo_lorena_bakery_data.py` y `seed_grupo_lorena_pos_catalog.py` (paso después de descuentos). En
   desarrollo: 6 elaborados con artículo y precios, 12 insumos no vendibles, topes de caja; la segunda corrida no crea nada.
-- [ ] **Paso 2: producción por ajuste de entrada** (función compartida: ajuste con comprobante, aprobar, aplicar,
+- [x] **Paso 2: producción por ajuste de entrada** (función compartida: ajuste con comprobante, aprobar, aplicar,
   etiquetar y liberar) y V9b vendiendo panadería. Verificar: prueba unitaria del plan; corrida corta de V9b en una
   base de prueba.
+  Hecho: `seed/grupo_lorena_bakery.py` (`produce`, `release_unit`). Lo que entra por ajuste no tiene lote de
+  recepción y no admite etiqueta de recepción: se libera a disponible sin etiqueta. La hoja de producción (PNG) se
+  sube con la hora real (`real_time`; el almacenamiento rechaza firmas con el reloj movido) y se pasa como parámetro
+  porque V9b corre como `__main__`. V9b hornea `MONTH_BOXES` (300 bandejas, 3 ajustes) y vende panadería. Corrida de
+  2 días de noviembre en una copia de la base (`erp_v6f_check`): 13 pedidos facturados, 7 cobros; repetida no crea nada.
 - [ ] **Paso 3: caja de demostración `SEED_DEMO_POS`**: cajero y supervisor (Matriz), PIN, caja, vitrina y la
   producción del día abierta en la vitrina. Verificar: corrida en desarrollo y repetida.
 - [ ] **Paso 4: prueba integral** (pytest e2e): turno → ventas → devolución → conteo → aprobación → depósito y libro de
@@ -1397,7 +1402,7 @@ Pasos:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6f, paso 2. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6f, paso 3. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
