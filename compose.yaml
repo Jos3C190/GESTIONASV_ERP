@@ -498,6 +498,11 @@ services:
       FORCE_SEED: ${FORCE_SEED:-false}
       # Purchases, receipts and transfers of the demo company: opt-in only.
       SEED_DEMO_OPERATIONS: ${SEED_DEMO_OPERATIONS:-false}
+      # Demo till of the Matriz (cashier, supervisor with PIN, register, showcase): opt-in only.
+      SEED_DEMO_POS: ${SEED_DEMO_POS:-false}
+      SEED_POS_CASHIER_PASSWORD: ${SEED_POS_CASHIER_PASSWORD:-}
+      SEED_POS_SUPERVISOR_PASSWORD: ${SEED_POS_SUPERVISOR_PASSWORD:-}
+      SEED_POS_SUPERVISOR_PIN: ${SEED_POS_SUPERVISOR_PIN:-}
       SUPER_ADMIN_USERNAME: ${SUPER_ADMIN_USERNAME:-superadmin}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-superadmin@erp-system.dev}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}

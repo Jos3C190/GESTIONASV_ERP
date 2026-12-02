@@ -355,9 +355,16 @@ class PosShowcaseService:
         return result
 
     async def candidates(
-        self, company_id: uuid.UUID, branch_id: uuid.UUID, search: str | None = None
+        self,
+        company_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        search: str | None = None,
+        only: Sequence[uuid.UUID] | None = None,
     ) -> list[Candidate]:
-        """Unidades completas y disponibles de la bodega de la vitrina, primero lo que vence antes."""
+        """Unidades completas y disponibles de la bodega de la vitrina, primero lo que vence antes.
+
+        La lista para elegir se corta en 200; ``only`` revisa exactamente esas unidades, sin tope.
+        """
         showcase = await self.showcase(company_id, branch_id)
         term = f"%{search.strip()}%" if search and search.strip() else None
         rows = await self.session.execute(
@@ -386,8 +393,9 @@ class PosShowcaseService:
                         AND d.status = 'draft')
                   AND (CAST(:term AS text) IS NULL OR COALESCE(v.name_override, p.name) ILIKE :term
                        OR COALESCE(v.sku, p.sku) ILIKE :term OR h.code ILIKE :term)
+                  AND (CAST(:only AS uuid[]) IS NULL OR h.id = ANY(CAST(:only AS uuid[])))
                 ORDER BY product_name, h.expiry_date NULLS LAST, h.created_at
-                LIMIT 200
+                LIMIT :limit
                 """  # noqa: S608 - fragmentos fijos del módulo, sin datos del usuario
             ),
             {
@@ -396,6 +404,8 @@ class PosShowcaseService:
                 "showcase": showcase.location_id,
                 "today": _today(),
                 "term": term,
+                "only": list(only) if only is not None else None,
+                "limit": len(only) if only is not None else 200,
             },
         )
         return [
@@ -443,7 +453,8 @@ class PosShowcaseService:
             return existing, False
         async with self.session.begin_nested():
             allowed = {
-                item.handling_unit_id: item for item in await self.candidates(company_id, branch_id)
+                item.handling_unit_id: item
+                for item in await self.candidates(company_id, branch_id, only=handling_unit_ids)
             }
             missing = [unit_id for unit_id in handling_unit_ids if unit_id not in allowed]
             if missing:

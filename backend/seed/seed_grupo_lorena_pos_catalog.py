@@ -1,0 +1,238 @@
+"""Catálogo de panadería y caja de Grupo Lorena (bloque V6f).
+
+Paso siempre activo de la siembra, después de listas de precios y descuentos:
+
+* Agrega los productos elaborados (pan y pasteles) como vendibles y no comprables, con su artículo de
+  inventario y sus precios de Mostrador (con IVA) y Mayoreo (sin IVA, 10 % menos).
+* Deja los insumos de la siembra del catálogo como no vendibles: se compran y se consumen.
+* Fija los topes de descuento de CAJERO (3 % por línea) y SUPERVISOR_TIENDA (10 % por línea, 5 % global):
+  sin topes un rol no puede dar descuento en caja.
+
+Solo agrega lo que falta y no cambia precios ni topes que alguien haya tocado. Ejecutar dentro del
+contenedor del backend: ``uv run --no-sync python -m seed.seed_grupo_lorena_pos_catalog``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from typing import Any
+
+from sqlalchemy import func, select, update
+
+from seed.grupo_lorena_bakery_data import (
+    BAKERY,
+    BAKERY_CATEGORY,
+    BAKERY_SUBCATEGORY,
+    POS_ROLE_POLICIES,
+    SUPPLY_SKUS,
+)
+from seed.seed_grupo_lorena import COMPANY_ID, SUPER_ADMIN_USERNAME
+
+
+def product_values(
+    product: Any, category_id: int, subcategory_id: int, unit_id: int
+) -> dict[str, Any]:
+    return {
+        "sku": product.sku,
+        "name": product.name,
+        "id_category": category_id,
+        "id_sub_category": subcategory_id,
+        "internal_code": product.sku.replace("PRD-", "INT-"),
+        "purchase_unit": unit_id,
+        "sale_unit": unit_id,
+        "presentation": product.presentation,
+        "description": product.description,
+        "variant_mode": "standalone",
+        "product_kind": "goods",
+        "tax_treatment": "taxed",
+        "lifecycle_status": "active",
+        "can_sell": True,
+        "can_purchase": False,
+        "keywords": list(product.keywords),
+        "weight": product.unit_weight_kg,
+        "weight_unit": "kg",
+    }
+
+
+async def _products(session: Any) -> dict[str, int]:
+    """Crea o restaura los productos de panadería y deja los insumos como no vendibles."""
+
+    from app.infrastructure.models.catalog import (
+        CategoryModel,
+        ProductModel,
+        SubCategoryModel,
+        UnitModel,
+    )
+
+    category = await session.scalar(
+        select(CategoryModel).where(
+            CategoryModel.company_id == COMPANY_ID,
+            func.lower(CategoryModel.name) == BAKERY_CATEGORY.casefold(),
+            CategoryModel.deleted_at.is_(None),
+        )
+    )
+    if category is None:
+        raise RuntimeError("Falta la categoría de panadería: ejecute primero el catálogo.")
+    subcategory = await session.scalar(
+        select(SubCategoryModel).where(
+            SubCategoryModel.company_id == COMPANY_ID,
+            SubCategoryModel.id_category == category.id_category,
+            func.lower(SubCategoryModel.name) == BAKERY_SUBCATEGORY.casefold(),
+            SubCategoryModel.deleted_at.is_(None),
+        )
+    )
+    if subcategory is None:
+        subcategory = SubCategoryModel(
+            company_id=COMPANY_ID,
+            id_category=category.id_category,
+            name=BAKERY_SUBCATEGORY,
+            description="Pan y pasteles elaborados en la panadería.",
+        )
+        session.add(subcategory)
+        await session.flush()
+    unit_id = await session.scalar(
+        select(UnitModel.id_unit).where(
+            UnitModel.owner_company_id.is_(None), func.lower(UnitModel.code) == "unit"
+        )
+    )
+    if unit_id is None:
+        raise RuntimeError("Falta la unidad «Unidad (u)».")
+    ids: dict[str, int] = {}
+    for product in BAKERY:
+        values = product_values(
+            product, category.id_category, subcategory.id_sub_category, int(unit_id)
+        )
+        found = await session.scalar(
+            select(ProductModel)
+            .where(
+                ProductModel.company_id == COMPANY_ID,
+                func.lower(ProductModel.sku) == product.sku.casefold(),
+            )
+            .execution_options(include_deleted=True)
+            .limit(1)
+        )
+        if found is None:
+            found = ProductModel(company_id=COMPANY_ID, **values)
+            session.add(found)
+        else:
+            found.deleted_at = None
+            found.is_active = True
+            found.can_sell = True
+            found.lifecycle_status = "active"
+        await session.flush()
+        ids[product.sku] = found.id_product
+    await session.execute(
+        update(ProductModel)
+        .where(
+            ProductModel.company_id == COMPANY_ID,
+            ProductModel.sku.in_(SUPPLY_SKUS),
+            ProductModel.can_sell.is_(True),
+        )
+        .values(can_sell=False)
+    )
+    return ids
+
+
+async def _inventory_items(product_ids: dict[str, int]) -> None:
+    """Artículo de inventario de cada elaborado, por la API (con su bitácora)."""
+
+    from app.infrastructure.db.session import session_scope
+    from app.infrastructure.models.catalog import UnitModel
+    from app.infrastructure.models.inventory import InventoryItemModel
+
+    from seed.seed_grupo_lorena_sales import inprocess_runtime
+
+    async with session_scope() as session:
+        unit_id = await session.scalar(
+            select(UnitModel.id_unit).where(
+                UnitModel.owner_company_id.is_(None), func.lower(UnitModel.code) == "unit"
+            )
+        )
+        existing = set(
+            await session.scalars(
+                select(InventoryItemModel.product_id).where(
+                    InventoryItemModel.company_id == COMPANY_ID,
+                    InventoryItemModel.product_id.in_(product_ids.values()),
+                    InventoryItemModel.variant_id.is_(None),
+                )
+            )
+        )
+    missing = [product_id for product_id in product_ids.values() if product_id not in existing]
+    if not missing:
+        return
+    async with inprocess_runtime() as runtime:
+        for product_id in missing:
+            await runtime.call(
+                "POST",
+                "/inventory/items",
+                json={"product_id": product_id, "base_unit_id": unit_id},
+            )
+
+
+async def _prices(session: Any, actor: uuid.UUID) -> None:
+    from app.application.price_lists import PriceListUseCases
+    from app.infrastructure.repositories.price_list_repository import (
+        SqlAlchemyPriceListRepository,
+    )
+
+    from seed.seed_grupo_lorena_price_lists import _set_missing, wholesale_price
+
+    prices = PriceListUseCases(SqlAlchemyPriceListRepository(session))
+    lists = {item.code: item for item in await prices.list_lists(COMPANY_ID)}
+    if not {"MOSTRADOR", "MAYOREO"} <= set(lists):
+        raise RuntimeError("Faltan las listas de precios Mostrador y Mayoreo.")
+    counter = {product.sku: product.counter_price for product in BAKERY}
+    for unit in await prices.sellable_units(COMPANY_ID, None):
+        base = counter.get(unit.sku)
+        if base is None:
+            continue
+        if unit.is_base:
+            await _set_missing(prices, lists["MOSTRADOR"], unit, base, actor)
+        await _set_missing(
+            prices, lists["MAYOREO"], unit, wholesale_price(base, unit.factor), actor
+        )
+
+
+async def _role_policies(session: Any, actor: uuid.UUID) -> None:
+    from app.application.sales_discounts import SalesDiscountUseCases
+    from app.domain.entities.sales_margin import DiscountPolicy
+    from app.infrastructure.repositories.price_list_repository import (
+        SqlAlchemyPriceListRepository,
+    )
+    from app.infrastructure.repositories.sales_discount_repository import (
+        SqlAlchemySalesDiscountRepository,
+    )
+
+    discounts = SalesDiscountUseCases(
+        SqlAlchemySalesDiscountRepository(session), SqlAlchemyPriceListRepository(session)
+    )
+    for role in await discounts.role_policies(COMPANY_ID):
+        limits = POS_ROLE_POLICIES.get(role.role_name)
+        if limits is not None and role.policy is None:
+            await discounts.save_policy(COMPANY_ID, role.role_id, DiscountPolicy(*limits), actor)
+
+
+async def seed() -> bool:
+    from app.infrastructure.db.session import session_scope
+    from app.infrastructure.models.user import User
+
+    async with session_scope() as session:
+        actor = await session.scalar(select(User.id).where(User.username == SUPER_ADMIN_USERNAME))
+        if actor is None:
+            print("[seed] Panadería: falta el superadministrador; se reintenta después.")
+            return False
+        product_ids = await _products(session)
+    await _inventory_items(product_ids)
+    async with session_scope() as session:
+        await _prices(session, actor)
+        await _role_policies(session, actor)
+    return True
+
+
+def main() -> None:
+    asyncio.run(seed())
+
+
+if __name__ == "__main__":
+    main()

@@ -7,8 +7,11 @@ en modo **simulado** (sin validez fiscal).
 
 ## Qué genera
 
-- **Cajas en la bodega central**: fracciona pallets de BOD-CENTRAL-01 en unidades de una caja (mide, etiqueta y
-  libera, como se haría en bodega), para que cada venta salga entregada del kardex al confirmarse.
+- **Producción de panadería en la bodega central**: Grupo Lorena vende pan y pasteles; sus insumos (harinas,
+  azúcar, lácteos, empaques…) no se venden. El primer día del mes hornea las bandejas del mes (`MONTH_BOXES`, 300)
+  con ajustes de entrada en BOD-CENTRAL-01: cada bandeja o caja es una unidad logística con su costo de producción,
+  el ajuste lleva la hoja de producción como comprobante, se aprueba, se aplica y cada unidad se libera a
+  disponible. Así cada venta sale entregada del kardex al confirmarse.
 - **Ventas por día hábil** (lunes a sábado, unas seis por día) a clientes de mostrador y de mayoreo: pedido,
   confirmación con salida automática, autorización de crédito cuando pasa el cupo, factura o crédito fiscal
   simulado y cobro. Las de contado se cobran el mismo día; las de crédito, al vencer si el vencimiento cae dentro
@@ -17,7 +20,7 @@ en modo **simulado** (sin validez fiscal).
   favor aplicado al documento nuevo y la **meta del mes** de la Matriz.
 
 Cada documento lleva `Ref. GLVTA-…` en sus notas. Una nueva corrida encuentra lo ya creado y solo completa lo que
-falte: no duplica ventas ni vuelve a fraccionar pallets.
+falte: no duplica ventas ni vuelve a hornear.
 
 ## Cómo funcionan las fechas
 
@@ -51,3 +54,40 @@ Al terminar imprime lo creado (`orders`, `invoices`, `receipts`, `returns`, …)
 
 - Panadería Centroamericana (CLI-00004) no participa: es un cliente extranjero y solo recibe factura de exportación.
 - Los documentos son simulados: sirven para revisar formatos, libros y anexos, no para cargarlos en Hacienda.
+
+## Catálogo de panadería (siempre)
+
+El paso `seed_grupo_lorena_pos_catalog` corre en toda siembra, después de listas de precios y descuentos:
+
+| SKU | Producto | Mostrador (con IVA) | Costo | Bandeja |
+|---|---|---|---|---|
+| PRD-PAN-101 | Pan francés | $0.15 | $0.05 | 50 |
+| PRD-PAN-102 | Semita de piña | $0.85 | $0.30 | 12 |
+| PRD-PAN-103 | Quesadilla salvadoreña (porción) | $1.25 | $0.45 | 12 |
+| PRD-PAN-104 | Cuernito de mantequilla | $0.75 | $0.25 | 24 |
+| PRD-PAS-105 | Pastel de chocolate 8 pulgadas | $18.00 | $6.50 | 1 |
+| PRD-PAS-106 | Pastel tres leches 8 pulgadas | $16.50 | $6.00 | 1 |
+
+Son vendibles y no comprables, con precio de Mostrador y de Mayoreo (10 % menos, sin IVA). Los 12 insumos de la
+siembra del catálogo quedan **no vendibles**. Fija también los topes de descuento de CAJERO (3 % por línea) y
+SUPERVISOR_TIENDA (10 % por línea y 5 % global).
+
+## Caja de demostración (`SEED_DEMO_POS`)
+
+`seed_grupo_lorena_pos` (opcional, nunca en producción) deja lista la caja de la Matriz:
+
+- **Carla Méndez** (`caja.matriz`, rol CAJERO) y **Roberto Alvarado** (`supervisor.matriz`, rol
+  SUPERVISOR_TIENDA), con su ficha de empleado. Sus contraseñas salen de `SEED_POS_CASHIER_PASSWORD` y
+  `SEED_POS_SUPERVISOR_PASSWORD`, y el PIN del supervisor de `SEED_POS_SUPERVISOR_PIN` (6 dígitos, sin repetidos
+  ni seguidos). Si faltan, la persona recibe una clave aleatoria que nadie conoce: el administrador la restablece
+  desde Usuarios y el supervisor define su PIN en la caja. Una persona ya creada no cambia su clave.
+- La caja **CAJA-01** sobre el punto de venta fiscal libre de la Matriz y la **vitrina** en BOD-CENTRAL-01.
+- La **producción del día** (pan y pasteles por ajuste de entrada) pasada a la vitrina para vender.
+
+Para hornear otro día, dentro del contenedor del backend (con las mismas variables):
+
+```
+uv run --no-sync python -m seed.seed_grupo_lorena_pos
+```
+
+La producción se hace una vez por día (`GLPOS-PROD-AAAAMMDD`); repetir la corrida no crea nada.

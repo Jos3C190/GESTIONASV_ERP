@@ -1360,13 +1360,64 @@ Pasos:
   la ubicación de calidad; 375 px sin desplazamiento horizontal.
 - [x] **Paso 4: documentación, QA y PR.** `docs/api.md`, `database-schema.md` §57 y `manual-pos.md` §11.
 
+### V6f — Cierre del POS (rama `feature/pos-v6f-cierre`)
+
+Decisiones del usuario (01/12/2026):
+- **A la semilla**: el catálogo de panadería en un paso siempre activo; la caja de demostración en un paso opcional
+  `SEED_DEMO_POS` (nunca en producción, una nueva corrida no duplica).
+- **Claves por variables de entorno** `SEED_POS_CASHIER_PASSWORD`, `SEED_POS_SUPERVISOR_PASSWORD` y
+  `SEED_POS_SUPERVISOR_PIN` (sin valores reales en `.env.example`); si faltan, clave aleatoria y el administrador la
+  restablece desde Usuarios. Al terminar, entregar al usuario las credenciales y el PIN usados en desarrollo.
+- **Los 12 insumos quedan no vendibles**, aunque el mes de ventas de demostración (V9b) los vendía: V9b pasa a vender
+  pan y pasteles, que entran por ajustes de entrada (con comprobante) en la bodega central.
+- **Pruebas de navegador con Playwright** además de vitest y pytest.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [x] **Paso 1: catálogo de panadería** (`seed/grupo_lorena_bakery.py` y paso `seed.grupo_lorena.pos_catalog`):
+  6 productos elaborados (unidad, vendibles, no comprables), artículo de inventario, precios de Mostrador y Mayoreo,
+  insumos no vendibles y topes de CAJERO (3 %) y SUPERVISOR_TIENDA (10 % / 5 %). Verificar: corrida en desarrollo y
+  repetida; prueba unitaria de los datos.
+  Hecho: `seed/grupo_lorena_bakery_data.py` y `seed_grupo_lorena_pos_catalog.py` (paso después de descuentos). En
+  desarrollo: 6 elaborados con artículo y precios, 12 insumos no vendibles, topes de caja; la segunda corrida no crea nada.
+- [x] **Paso 2: producción por ajuste de entrada** (función compartida: ajuste con comprobante, aprobar, aplicar,
+  etiquetar y liberar) y V9b vendiendo panadería. Verificar: prueba unitaria del plan; corrida corta de V9b en una
+  base de prueba.
+  Hecho: `seed/grupo_lorena_bakery.py` (`produce`, `release_unit`). Lo que entra por ajuste no tiene lote de
+  recepción y no admite etiqueta de recepción: se libera a disponible sin etiqueta. La hoja de producción (PNG) se
+  sube con la hora real (`real_time`; el almacenamiento rechaza firmas con el reloj movido) y se pasa como parámetro
+  porque V9b corre como `__main__`. V9b hornea `MONTH_BOXES` (300 bandejas, 3 ajustes) y vende panadería. Corrida de
+  2 días de noviembre en una copia de la base (`erp_v6f_check`): 13 pedidos facturados, 7 cobros; repetida no crea nada.
+- [x] **Paso 3: caja de demostración `SEED_DEMO_POS`**: cajero y supervisor (Matriz), PIN, caja, vitrina y la
+  producción del día abierta en la vitrina. Verificar: corrida en desarrollo y repetida.
+  Hecho: `seed/seed_grupo_lorena_pos.py` (paso `seed.grupo_lorena.demo_pos`; también a mano para hornear el día:
+  `python -m seed.seed_grupo_lorena_pos`). Personas `caja.matriz` (CAJERO, Carla Méndez) y `supervisor.matriz`
+  (SUPERVISOR_TIENDA, Roberto Alvarado), PIN con `PUT /pos/me/pin` como el supervisor. Variables en `compose.yaml`,
+  `compose.prod.yaml` (apagado) y `.env.example` (vacías). Corregido de V6b: pasar a vitrina validaba contra la lista
+  de candidatas cortada en 200 y rechazaba unidades válidas con más de 200 en la bodega; ahora revisa exactamente las
+  pedidas (`candidates(only=…)`). En desarrollo: 12 unidades abiertas en la vitrina; la segunda corrida no crea nada.
+  Las claves de desarrollo se generaron en el scratchpad de la sesión (no en el repositorio).
+- [x] **Paso 4: prueba integral** (pytest e2e): turno → ventas → devolución → conteo → aprobación → depósito y libro de
+  IVA.
+  Hecho: `tests/e2e/test_pos_integration.py` (efectivo y tarjeta, devolución con PIN, conteo exacto por
+  denominación, aprobación sin diferencia, depósito y libro de consumidor final). Pasa.
+- [x] **Paso 5: Playwright**: configuración y prueba del cajero (vender, tiquete, devolver con PIN) contra el entorno
+  local con las credenciales por variables de entorno.
+  Hecho: `@playwright/test` 1.63.0 (usa el Chromium 1243 ya instalado en el equipo; 1.65 pedía descargar otro),
+  `frontend/playwright.config.ts` y `tests/e2e/pos.spec.ts` (no corre en el CI). Ejecutar desde `frontend` en el
+  equipo con `E2E_POS_CASHIER_PASSWORD` y `E2E_POS_SUPERVISOR_PIN`: `pnpm exec playwright test`. Pasa: abre turno,
+  vende pan, captura el tiquete de 80 mm, devuelve con PIN y lo ve en «Mi turno»; en móvil sin desplazamiento
+  horizontal. Para liberar CAJA-01 se cerró el turno de prueba TUR-000003 de qa.cajero (conteo exacto, aprobado por
+  qa.supervisor).
+- [x] **Paso 6: documentación, QA final y PR** (manual del POS, guía de demostración, `.env.example`).
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6e terminado; PR a develop. Sigue V6f (datos de demostración, manual, prueba integral y QA). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6f terminado; PR a develop. El POS (V6a–V6f) queda completo. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

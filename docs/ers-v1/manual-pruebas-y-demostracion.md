@@ -169,3 +169,32 @@ La unidad duplicada en presentación quedó corregida. Devoluciones distingue Ac
 En esta continuación pasaron 47 Vitest focalizadas, Svelte-check con 0 errores, ESLint enfocado y build. En el corte previo backend unitario pasó 753 con extras dev+ocr. No se repitieron suites completas. Ver el informe [cierre visual y permisos](cierre-visual-y-permisos-b01-b08.md) y [casos P01–P04](../../tmp/ers-v1/cierre-visual-y-permisos/2026-10-20/pasada-final/p01-p04-casos-y-evidencia.md) para resultados y límites.
 
 La aceptación integral sigue **PARCIAL** por E13 no exhaustiva, PNG P02 no exportado, recepción visual repetida y consultas UI P03, más devolución mixta/recuperación desde interfaz P04. No vuelvas a liberar la HU devuelta ni aplicar el retaceo cerrado.
+
+## Punto de venta: recorrido de demostración (V6f)
+
+Con `SEED_DEMO_POS=true` (ver el manual de datos de demostración):
+
+1. Entra como **caja.matriz**: ve solo la caja a pantalla completa. Abre el turno en CAJA-01 contando el fondo de
+   $50.00 (2 × $20 y 1 × $10).
+2. **Vender**: toca el pan o el pastel de la vitrina, cobra en efectivo con «Exacto» o con un billete rápido y mira
+   el vuelto; con tarjeta, anota la autorización y los 4 últimos dígitos. Imprime el tiquete de 80 mm.
+3. **Descuento**: escribe 8 % en una línea; pasa el tope de la cajera (3 %) y al cobrar Roberto Alvarado autoriza
+   con su PIN.
+4. **Devolver**: busca la venta por su número, «Devolver todo», motivo y PIN del supervisor. La pantalla dice cuánto
+   entregar; en «Mi turno» aparece con su reintegro (RI-…) cuando el retorno queda emitido.
+5. **Contar y entregar turno** (cierre ciego). Entra como **supervisor.matriz**: en Punto de venta → Turnos de caja
+   revisa lo esperado contra lo contado y aprueba; imprime el cierre Z y registra el depósito.
+
+### Pruebas automáticas
+
+- `backend/tests/e2e/test_pos_integration.py`: el día completo de caja (turno, ventas, devolución, cierre, aprobación,
+  depósito y libro de consumidor final).
+- `frontend/tests/e2e/pos.spec.ts` (Playwright, contra el entorno local levantado; no corre en el CI). Desde
+  `frontend`, en el equipo:
+
+  ```
+  E2E_POS_CASHIER_PASSWORD=… E2E_POS_SUPERVISOR_PIN=… pnpm exec playwright test
+  ```
+
+  Abre turno si hace falta, vende pan, revisa el tiquete de 80 mm, lo devuelve con el PIN y lo ve en «Mi turno»; en
+  el proyecto móvil revisa que la caja no se desborde. Usa `@playwright/test` 1.63.0 (Chromium 1243).
