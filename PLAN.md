@@ -1548,6 +1548,14 @@ bloque 3; mezclar develop cuando entre la #81). Todo en `docs/manual/`.
 - [ ] **Paso M6: revisión** del PDF página por página, commit y PR a develop. Revisado: 67 páginas, sin páginas
   en blanco, textos de botones verificados contra el código y rutas del menú según `navigation.ts`. Falta la PR
   (espera a que #81 entre a develop).
+  - Instrucción del usuario (02/12): verificar que el manual no diga nada falso y probar lo necesario. Hecho:
+    cada afirmación se contrastó con el código (botones, estados, reglas), los manuales `docs/ers-v1/manual-*.md`
+    y la base (roles reales: no hay rol de vendedor). Corregido: flujo de compras (botones reales, recepción con
+    factura del proveedor, confirmar/verificar, retaceo calcular/verificar/aplicar/cerrar), roles, estados de
+    traslado (recepción parcial, discrepancia, incidencia) y rutas entre sucursales, producción por ajuste con
+    soporte, condición de pago desde el cliente, entrega automática por la opción de configuración, factura sin
+    «condición», promociones y precio faltante, nota de crédito o evento de retorno, cambio tras aceptar, PIN de
+    caja, pestañas de configuración fiscal y libros de IVA, análisis.
 
 ## Estado actual
 
