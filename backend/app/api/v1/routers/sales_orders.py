@@ -363,6 +363,20 @@ async def save_order_settings(
 # --- consulta y borrador -----------------------------------------------------------------------
 
 
+async def _attach_billing(session: SessionDep, company_id: uuid.UUID, outs: list[OrderOut]) -> None:
+    """Agrega a cada pedido su documento vigente y lo que falta cobrar (una sola consulta)."""
+    billing = await order_billing(session, company_id, [out.id for out in outs])
+    for out in outs:
+        found = billing.get(out.id)
+        if found is not None:
+            out.billing = OrderBillingOut(
+                document_type=found.document_type,
+                document_status=found.document_status,
+                control_number=found.control_number,
+                balance=found.balance,
+            )
+
+
 @router.get("", response_model=OrderPage, summary="Pedidos de la empresa", dependencies=_READ)
 async def list_orders(
     session: SessionDep,
@@ -397,19 +411,8 @@ async def list_orders(
     )
     rows, total = await use_cases.page(company_id, filters, page, size)
     visible = await costs_visible_for(checker, current.id, company_id)
-    billing = await order_billing(session, company_id, [row.id for row in rows])
-    items = []
-    for row in rows:
-        out = _out(await use_cases.view(row), visible)
-        found = billing.get(row.id)
-        if found is not None:
-            out.billing = OrderBillingOut(
-                document_type=found.document_type,
-                document_status=found.document_status,
-                control_number=found.control_number,
-                balance=found.balance,
-            )
-        items.append(out)
+    items = [_out(await use_cases.view(row), visible) for row in rows]
+    await _attach_billing(session, company_id, items)
     return OrderPage(
         items=items,
         meta=QuotationPageMeta(page=page, size=size, total=total, pages=(total + size - 1) // size),
@@ -508,7 +511,9 @@ async def get_order(
     checker: Checker,
 ) -> OrderOut:
     order = await _scoped(use_cases, session, current, company_id, order_id)
-    return await _respond(use_cases, checker, current, order)
+    out = await _respond(use_cases, checker, current, order)
+    await _attach_billing(session, company_id, [out])
+    return out
 
 
 @router.put(

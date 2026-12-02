@@ -41,12 +41,37 @@ it('confirma un borrador con su versión y muestra la entrega comprometida', asy
   salesApi.orderAction.mockResolvedValue({ ...draft, status: 'confirmed', version: 2 });
   render(SaleDetail, { id: draft.id });
   expect(await screen.findByText('20/11/2026')).toBeInTheDocument();
-  expect(screen.getByText('Contado')).toBeInTheDocument();
+  expect(screen.getAllByText('Contado').length).toBeGreaterThan(0);
   await fireEvent.click(screen.getByRole('button', { name: 'Confirmar y apartar' }));
   expect(salesApi.orderAction).toHaveBeenCalledExactlyOnceWith(draft.id, 'confirm', {
     expected_version: 1
   });
-  expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+  // Tras confirmar, el siguiente paso es facturar.
+  expect(await screen.findByText(/Emite el documento fiscal/)).toBeInTheDocument();
+});
+
+it('muestra el avance y lleva a cobrar lo que falta', async () => {
+  permissions.set(['sales:read', 'sales_receivables:read'], false);
+  const sale = order({
+    status: 'confirmed',
+    delivery_progress: 'complete',
+    billing: {
+      document_type: '01',
+      document_status: 'simulated',
+      control_number: 'DTE-01-X',
+      balance: '10.00'
+    }
+  });
+  salesApi.sale.mockResolvedValue(sale);
+  render(SaleDetail, { id: sale.id });
+
+  expect(await screen.findByText(/Falta cobrar \$10\.00/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ir a cobrar' })).toHaveAttribute(
+    'href',
+    `/sales/receivables/${sale.customer_id}`
+  );
+  const steps = screen.getByTestId('order-steps');
+  expect(steps.querySelector('[aria-current="step"]')).toHaveTextContent('Cobrado');
 });
 
 it('avisa cuando el disponible de la sucursal no alcanza y muestra el error del servidor', async () => {
@@ -58,7 +83,7 @@ it('avisa cuando el disponible de la sucursal no alcanza y muestra el error del 
   salesApi.sale.mockResolvedValue(draft);
   salesApi.orderAction.mockRejectedValue(new Error('x'));
   render(SaleDetail, { id: draft.id });
-  expect(await screen.findByText(/Disponible en la sucursal: 2/)).toBeInTheDocument();
+  expect((await screen.findAllByText(/Disponible en la sucursal: 2/)).length).toBeGreaterThan(0);
   await fireEvent.click(screen.getByRole('button', { name: 'Confirmar y apartar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo completar la acción');
 });
@@ -148,7 +173,7 @@ it('autoriza el crédito de un pedido confirmado para poder facturarlo', async (
 it('un pedido con entregas ya no ofrece cancelar', async () => {
   salesApi.sale.mockResolvedValue(order({ delivery_progress: 'partial' }));
   render(SaleDetail, { id: 'sale-1' });
-  await screen.findByText('Entrega parcial');
+  await screen.findAllByText('Entrega parcial');
   expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument();
 });
 

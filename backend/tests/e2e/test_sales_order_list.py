@@ -38,3 +38,7 @@ async def test_order_list_searches_and_shows_billing(e2e_client: AsyncClient) ->
         "/api/v1/sales", params={"search": "no-existe-xyz"}, headers=admin
     )
     assert nothing.json()["meta"]["total"] == 0
+
+    detail = await e2e_client.get(f"/api/v1/sales/{order['id']}", headers=admin)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["billing"]["control_number"] == issued["control_number"]
