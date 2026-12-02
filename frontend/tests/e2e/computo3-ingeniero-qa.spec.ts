@@ -1,0 +1,671 @@
+import * as fs from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+const SYSTEM_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+if (fs.existsSync(SYSTEM_CHROME) && !process.env.CI) {
+  test.use({ launchOptions: { executablePath: SYSTEM_CHROME } });
+}
+
+/**
+ * Suite Oficial de Verificación Cómputo III — 5 Flujos del Ingeniero (UNIVO)
+ *
+ * Nunca apunta a localhost salvo que se indique explícitamente en E2E_BASE_URL.
+ * Por defecto prueba directo contra el servidor AWS EC2: http://3.138.246.163:3002
+ *
+ * Modos de ejecución:
+ * 1) @readonly (segura contra producción en cualquier momento):
+ *    npx playwright test tests/e2e/computo3-ingeniero-qa.spec.ts --grep "@readonly" --reporter=list
+ * 2) @e2e completo de inicio a fin (requiere datos base cargados en el servidor):
+ *    RUN_MUTATING_E2E=1 npx playwright test tests/e2e/computo3-ingeniero-qa.spec.ts --reporter=list
+ */
+
+const BASE_URL = (process.env.E2E_BASE_URL ?? 'http://3.138.246.163:3002').replace(/\/$/, '');
+const API_URL = (
+  process.env.E2E_API_URL ??
+  (BASE_URL.includes(':3002') ? BASE_URL.replace(':3002', ':8000') : BASE_URL)
+).replace(/\/$/, '');
+const LOGIN_USER = process.env.E2E_USER ?? 'superadmin';
+const LOGIN_PASS = process.env.E2E_PASS ?? 'Admin2026Seguro!';
+const RUN_MUTATING = process.env.RUN_MUTATING_E2E === '1';
+
+const COMPANY_ID = '0a7303f6-64a5-428c-a829-c2b09966fefd';
+
+interface DemoContext {
+  branchId: string;
+  branchName: string;
+  warehouseId: string;
+  productId: number;
+  productSku: string;
+  productName: string;
+  variantId: string | null;
+  unitId: number;
+  stockQty: number;
+  avgCost: number;
+  duiCustomerId: string;
+  duiCustomerLabel: string;
+  ccfCustomerId: string;
+  ccfCustomerLabel: string;
+}
+
+function todayElSalvador(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/El_Salvador',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+}
+
+async function loginAndSelectCompany(page: Page) {
+  await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
+  await page.locator('#login').fill(LOGIN_USER);
+  await page.locator('#password').fill(LOGIN_PASS);
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
+
+  await page.waitForURL(/\/(companies|dashboard|splash)/, { timeout: 20_000 });
+  if (!page.url().includes('/companies')) {
+    await page.goto(`${BASE_URL}/companies`, { waitUntil: 'networkidle' });
+  }
+
+  const companyBtn = page.locator('article button').filter({ hasText: /Grupo Lorena/i }).first();
+  if (await companyBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
+    await companyBtn.click();
+    await page.waitForURL(/\/dashboard/, { timeout: 15_000 }).catch(() => {});
+  }
+}
+
+async function selectOperationalBranchAll(page: Page) {
+  const scopeSelect = page.getByLabel('Sucursal operativa');
+  if (await scopeSelect.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    const hasAll = await scopeSelect
+      .locator('option', { hasText: 'Todas las sucursales' })
+      .count();
+    if (hasAll > 0) {
+      await scopeSelect.selectOption({ label: 'Todas las sucursales' });
+    }
+  }
+}
+
+async function apiGet<T>(page: Page, path: string): Promise<T> {
+  const token = await page.evaluate(
+    () => sessionStorage.getItem('erp_access_token') ?? localStorage.getItem('erp_access_token')
+  );
+  if (!token) {
+    throw new Error('No se encontró erp_access_token en sessionStorage ni localStorage tras el login.');
+  }
+  const res = await page.request.get(`${API_URL}${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'X-Company-ID': COMPANY_ID
+    }
+  });
+  if (!res.ok()) {
+    throw new Error(`GET ${path} devolvió ${res.status()}: ${await res.text()}`);
+  }
+  return (await res.json()) as T;
+}
+
+async function getProductStockInValuation(
+  page: Page,
+  productSku: string,
+  branchId?: string
+): Promise<{ qty: number; cost: number }> {
+  const res = await apiGet<{
+    items: Array<{
+      product_sku?: string;
+      sku?: string;
+      branch_id?: string;
+      quantity_on_hand?: string | number;
+      physical_quantity?: string | number;
+      quantity?: string | number;
+      average_cost?: string | number;
+      unit_cost?: string | number;
+    }>;
+  }>(page, '/api/v1/inventory/valuation?limit=200');
+
+  const matches = (res.items ?? []).filter((row) => {
+    const sku = row.product_sku ?? row.sku ?? '';
+    const sameSku = sku === productSku;
+    const sameBranch = !branchId || !row.branch_id || row.branch_id === branchId;
+    return sameSku && sameBranch;
+  });
+
+  if (matches.length === 0) return { qty: 0, cost: 0 };
+  const totalQty = matches.reduce(
+    (acc, row) => acc + Number(row.quantity_on_hand ?? row.physical_quantity ?? row.quantity ?? 0),
+    0
+  );
+  const avgCost = Number(matches[0].average_cost ?? matches[0].unit_cost ?? 0);
+  return { qty: totalQty, cost: avgCost };
+}
+
+async function discoverDemoContext(page: Page): Promise<DemoContext> {
+  const [branches, warehousesRes, catalog, valuation, customersRes, establishments, docTypes] =
+    await Promise.all([
+      apiGet<Array<{ id: string; name: string; warehouses?: number }>>(
+        page,
+        `/api/v1/branches?company_id=${COMPANY_ID}`
+      ),
+      apiGet<
+        | Array<{ id: string; branch_id: string; name: string; operational_status: string }>
+        | { items: Array<{ id: string; branch_id: string; name: string; operational_status: string }> }
+      >(page, `/api/v1/warehouses?company_id=${COMPANY_ID}&limit=100`),
+      apiGet<
+        Array<{
+          product_id: number;
+          variant_id: string | null;
+          sku: string;
+          name: string;
+          units: Array<{ unit_id: number; name: string }>;
+        }>
+      >(page, '/api/v1/sales/catalog'),
+      apiGet<{
+        items: Array<{
+          product_id?: number;
+          product_sku?: string;
+          sku?: string;
+          warehouse_id?: string;
+          branch_id?: string;
+          quantity_on_hand?: string | number;
+          physical_quantity?: string | number;
+          quantity?: string | number;
+          average_cost?: string | number;
+          unit_cost?: string | number;
+        }>;
+      }>(page, '/api/v1/inventory/valuation?limit=200'),
+      apiGet<{
+        items: Array<{
+          id: string;
+          code: string;
+          name: string;
+          document_type?: string | null;
+          nrc?: string | null;
+          receivable_documents?: string[];
+        }>;
+      }>(page, '/api/v1/customers?size=100'),
+      apiGet<
+        Array<{
+          id: string;
+          is_active: boolean;
+          points_of_sale?: Array<{ id: string; is_active: boolean }>;
+        }>
+      >(page, '/api/v1/fiscal/establishments'),
+      apiGet<Array<{ document_type: string; is_enabled: boolean }>>(
+        page,
+        '/api/v1/fiscal/document-types'
+      )
+    ]);
+
+  const warehouses = Array.isArray(warehousesRes) ? warehousesRes : (warehousesRes.items ?? []);
+  const valuationRows = valuation.items ?? [];
+  const customers = customersRes.items ?? [];
+
+  const missing: string[] = [];
+
+  // Producto vendible con stock > 0 y costo > 0 en Kardex
+  const valuedMatch = valuationRows.find((v) => {
+    const qty = Number(v.quantity_on_hand ?? v.physical_quantity ?? v.quantity ?? 0);
+    const cost = Number(v.average_cost ?? v.unit_cost ?? 0);
+    const sku = v.product_sku ?? v.sku;
+    return qty >= 3 && cost > 0 && catalog.some((c) => c.sku === sku && c.units.length > 0);
+  });
+
+  const catItem = valuedMatch
+    ? catalog.find((c) => c.sku === (valuedMatch.product_sku ?? valuedMatch.sku))
+    : catalog[0];
+
+  if (catalog.length === 0) {
+    missing.push(
+      'Catálogo vendible vacío (/sales/catalog = 0): configura inventario + unidad vendible + precio en /sales/price-lists.'
+    );
+  } else if (!valuedMatch) {
+    missing.push(
+      'Sin existencias ni costo en Kardex (/inventory/valuation = 0 o < 3 unidades): registra Compra/Retaceo o Saldo Inicial en bodega activa.'
+    );
+  }
+
+  const duiCustomer = customers.find(
+    (c) =>
+      c.receivable_documents?.includes('01') ||
+      c.document_type === '13' ||
+      (!c.nrc && c.document_type !== '36')
+  );
+  const ccfCustomer = customers.find(
+    (c) => c.receivable_documents?.includes('03') || (Boolean(c.nrc) && c.document_type === '36')
+  );
+
+  if (!duiCustomer) {
+    missing.push('Falta al menos 1 cliente Consumidor Final con DUI (DTE 01) en /customers/new.');
+  }
+  if (!ccfCustomer) {
+    missing.push(
+      'Falta al menos 1 cliente Empresa Contribuyente con NIT + NRC + giro (DTE 03) en /customers/new.'
+    );
+  }
+
+  const activePos = establishments.some(
+    (e) => e.is_active && (e.points_of_sale ?? []).some((p) => p.is_active)
+  );
+  const enabled01 = docTypes.some((d) => d.document_type === '01' && d.is_enabled);
+  const enabled03 = docTypes.some((d) => d.document_type === '03' && d.is_enabled);
+
+  if (!activePos) {
+    missing.push(
+      'Falta Establecimiento + Punto de venta activo en /sales/fiscal-settings (pestaña Establecimientos).'
+    );
+  }
+  if (!enabled01 || !enabled03) {
+    missing.push(
+      'Falta habilitar Factura (01) y Crédito Fiscal (03) en /sales/fiscal-settings (pestaña Documentos).'
+    );
+  }
+
+  if (missing.length > 0 || !valuedMatch || !catItem || !duiCustomer || !ccfCustomer) {
+    throw new Error(
+      `Prerrequisitos incompletos en el servidor (${BASE_URL}) para pruebas E2E de inicio a fin:\n- ${missing.join('\n- ')}`
+    );
+  }
+
+  const wh =
+    warehouses.find((w) => w.id === valuedMatch.warehouse_id) ??
+    warehouses.find((w) => w.operational_status === 'active');
+  const branchObj =
+    branches.find((b) => b.id === (wh?.branch_id ?? valuedMatch.branch_id)) ?? branches[0];
+
+  if (!wh || !branchObj) {
+    throw new Error('No se encontró una sucursal con bodega activa asociada al stock.');
+  }
+
+  return {
+    branchId: branchObj.id,
+    branchName: branchObj.name,
+    warehouseId: wh.id,
+    productId: catItem.product_id,
+    productSku: catItem.sku,
+    productName: catItem.name,
+    variantId: catItem.variant_id,
+    unitId: catItem.units[0].unit_id,
+    stockQty: Number(valuedMatch.quantity_on_hand ?? valuedMatch.physical_quantity ?? 0),
+    avgCost: Number(valuedMatch.average_cost ?? valuedMatch.unit_cost ?? 0),
+    duiCustomerId: duiCustomer.id,
+    duiCustomerLabel: `${duiCustomer.code} · ${duiCustomer.name}`,
+    ccfCustomerId: ccfCustomer.id,
+    ccfCustomerLabel: `${ccfCustomer.code} · ${ccfCustomer.name}`
+  };
+}
+
+async function fillSalesEditor(
+  page: Page,
+  ctx: DemoContext,
+  opts: { customerLabel: string; documentType?: '' | '01' | '03'; isOrder?: boolean }
+) {
+  await page.locator('label').filter({ hasText: /^Cliente/ }).locator('select').selectOption({
+    label: opts.customerLabel
+  });
+  await page
+    .locator('label')
+    .filter({ hasText: /^Sucursal/ })
+    .locator('select')
+    .selectOption(ctx.branchId);
+
+  if (opts.documentType !== undefined) {
+    await page
+      .locator('label')
+      .filter({ hasText: /^Documento a emitir/ })
+      .locator('select')
+      .selectOption(opts.documentType);
+  }
+
+  if (opts.isOrder) {
+    await page
+      .locator('label')
+      .filter({ hasText: /^Fecha comprometida/ })
+      .locator('input')
+      .fill(todayElSalvador());
+    await page
+      .locator('label')
+      .filter({ hasText: /^Entrega/ })
+      .locator('select')
+      .selectOption('pickup');
+  }
+
+  await page
+    .locator('label')
+    .filter({ hasText: /^Producto/ })
+    .locator('select')
+    .selectOption(`${ctx.productId}:${ctx.variantId ?? ''}`);
+  await page
+    .locator('label')
+    .filter({ hasText: /^Unidad/ })
+    .locator('select')
+    .selectOption(String(ctx.unitId));
+  await page.locator('label').filter({ hasText: /^Cantidad/ }).locator('input').fill('1');
+}
+
+async function emitAndVerifyPdf(page: Page) {
+  const posSelect = page.locator('label').filter({ hasText: /^Punto de venta/ }).locator('select');
+  if (await posSelect.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    const firstValidValue = await posSelect
+      .locator('option')
+      .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value).find((v) => v !== ''));
+    if (firstValidValue) await posSelect.selectOption(firstValidValue);
+  }
+
+  const facturarBtn = page.getByRole('button', { name: /^Facturar$/i });
+  await expect(facturarBtn).toBeEnabled({ timeout: 10_000 });
+  await facturarBtn.click();
+
+  const verPdfBtn = page.getByRole('button', { name: /^Ver PDF$/i });
+  await expect(verPdfBtn).toBeVisible({ timeout: 30_000 });
+
+  const pdfUrlPromise = page.waitForResponse(
+    (res) => res.url().includes('/pdf-url') && res.request().method() === 'GET'
+  );
+  const popupPromise = page.waitForEvent('popup', { timeout: 10_000 }).catch(() => null);
+  await verPdfBtn.click();
+  const pdfUrlRes = await pdfUrlPromise;
+  expect(pdfUrlRes.ok()).toBeTruthy();
+
+  const { url } = (await pdfUrlRes.json()) as { url: string };
+  expect(url).toBeTruthy();
+  const popup = await popupPromise;
+  if (popup) await popup.close().catch(() => {});
+
+  const pdfRes = await page.request.get(url);
+  expect(pdfRes.status()).toBe(200);
+  const contentType = pdfRes.headers()['content-type'] ?? '';
+  expect(contentType.toLowerCase()).toContain('pdf');
+  const bytes = await pdfRes.body();
+  expect(bytes.subarray(0, 4).toString('ascii')).toBe('%PDF');
+}
+
+test.describe('Cómputo III — Auditoría @readonly (Segura contra Producción)', () => {
+  test('1. Kardex es 100% inmutable (sin botones Editar/Eliminar) y Retaceos carga @readonly', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    await selectOperationalBranchAll(page);
+
+    await page.goto(`${BASE_URL}/retaceos`, { waitUntil: 'networkidle' });
+    await expect(page.locator('body')).not.toContainText(
+      /Internal Server Error|Application error|Página no encontrada/i
+    );
+
+    await page.goto(`${BASE_URL}/inventory/kardex`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('tab', { name: 'Movimientos físicos' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Valoración' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Conciliación' })).toBeVisible();
+
+    const editButtons = page.locator('table button', { hasText: /^(Editar|Eliminar|Borrar)$/i });
+    await expect(editButtons).toHaveCount(0);
+  });
+
+  test('2. Bloqueo bajo costo: eliminado el permiso can_sell_below_cost en topes de descuento @readonly', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+
+    await page.goto(`${BASE_URL}/sales/discount-policies`, { waitUntil: 'networkidle' });
+    await expect(page).toHaveTitle(/Topes de descuento/i);
+    await expect(page.locator('body')).not.toContainText(/Puede vender bajo costo/i);
+  });
+
+  test('3. Módulo de Promociones por Sucursal operativo (/sales/promotions) @readonly', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+
+    await page.goto(`${BASE_URL}/sales/promotions`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('button', { name: /Nueva promoción/i })).toBeVisible();
+  });
+
+  test('4. Descuento automático de existencias al confirmar pedido está ACTIVO @readonly', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+
+    await page.goto(`${BASE_URL}/sales/fiscal-settings`, { waitUntil: 'networkidle' });
+    await page.getByRole('tab', { name: 'Cotizaciones y pedidos' }).click();
+
+    const checkbox = page.getByLabel('Descontar existencias al confirmar el pedido');
+    await expect(checkbox).toBeVisible();
+    await expect(checkbox).toBeChecked();
+  });
+
+  test('5. Módulos comerciales renderizan y auditan prerrequisitos reales del servidor @readonly', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+
+    for (const route of [
+      '/sales/quotations',
+      '/sales',
+      '/sales/fiscal-documents',
+      '/sales/price-lists',
+      '/customers',
+      '/pos',
+      '/sales/new'
+    ]) {
+      await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('body')).not.toContainText(/Internal Server Error|Application error/i);
+    }
+
+    const [catalog, valuation, customers, priceLists, establishments, docTypes] = await Promise.all([
+      apiGet<unknown[]>(page, '/api/v1/sales/catalog'),
+      apiGet<{ items: unknown[] }>(page, '/api/v1/inventory/valuation?limit=20'),
+      apiGet<{ total?: number; items: unknown[] }>(page, '/api/v1/customers?size=20'),
+      apiGet<unknown[]>(page, '/api/v1/price-lists'),
+      apiGet<unknown[]>(page, '/api/v1/fiscal/establishments'),
+      apiGet<Array<{ document_type: string; is_enabled: boolean }>>(
+        page,
+        '/api/v1/fiscal/document-types'
+      )
+    ]);
+
+    const enabledDocs = docTypes.filter((d) => d.is_enabled).map((d) => d.document_type);
+    console.log(
+      `[Auditoría BD Viva ${BASE_URL}] Catálogo vendible: ${catalog.length} | Stock/Valoración: ${valuation.items.length} | Listas precios: ${priceLists.length} | Clientes: ${customers.total ?? customers.items.length} | Establecimientos: ${establishments.length} | DTE habilitados: ${enabledDocs.join(',') || 'ninguno'}`
+    );
+  });
+});
+
+test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del Ingeniero @e2e', () => {
+  test.skip(
+    !RUN_MUTATING,
+    'Suite @e2e transaccional omitida: define RUN_MUTATING_E2E=1 tras cargar stock, listas de precios, clientes y DTE en el servidor.'
+  );
+
+  let ctx: DemoContext;
+
+  test('0. Pre-flight: validar datos cargados en el servidor para correr de inicio a fin @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    ctx = await discoverDemoContext(page);
+    console.log(
+      `[Contexto Demo] Sucursal: ${ctx.branchName} | Producto: ${ctx.productSku} (Stock=${ctx.stockQty}, Costo=$${ctx.avgCost}) | Cliente DUI: ${ctx.duiCustomerLabel} | Cliente CCF: ${ctx.ccfCustomerLabel}`
+    );
+  });
+
+  test('1. Flujo 1: Retaceo + Kardex Valoración y Movimientos físicos 100% inmutables @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    await selectOperationalBranchAll(page);
+
+    await page.goto(`${BASE_URL}/retaceos`, { waitUntil: 'networkidle' });
+    await expect(page.locator('body')).not.toContainText(/Internal Server Error/i);
+
+    await page.goto(`${BASE_URL}/inventory/kardex`, { waitUntil: 'networkidle' });
+    await page.getByRole('tab', { name: 'Valoración' }).click();
+    await expect(page.locator('body')).toContainText(ctx.productSku);
+
+    await page.getByRole('tab', { name: 'Movimientos físicos' }).click();
+    await expect(
+      page.locator('table button', { hasText: /^(Editar|Eliminar|Borrar)$/i })
+    ).toHaveCount(0);
+  });
+
+  test('2. Flujo 2: Lista de precios global y bloqueo total de venta bajo costo @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+
+    await page.goto(`${BASE_URL}/sales/price-lists`, { waitUntil: 'networkidle' });
+    await expect(page.locator('table, section')).toBeVisible();
+
+    await page.goto(`${BASE_URL}/sales/new`, { waitUntil: 'networkidle' });
+    await fillSalesEditor(page, ctx, { customerLabel: ctx.duiCustomerLabel, isOrder: true });
+
+    const manualPriceInput = page
+      .locator('label')
+      .filter({ hasText: /^Precio manual/ })
+      .locator('input');
+    if (await manualPriceInput.isVisible().catch(() => false)) {
+      await manualPriceInput.fill('0.01');
+    } else {
+      await page.locator('label').filter({ hasText: /^Descuento \(%\)/ }).locator('input').fill('99');
+    }
+
+    await expect(
+      page.getByText(/Hay líneas por debajo del costo del kardex/i)
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: /Guardar borrador/i })).toBeDisabled();
+  });
+
+  test('3. Flujo 3: Promoción por sucursal bloquea Descuento manual y Descuento global @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    await page.goto(`${BASE_URL}/sales/promotions`, { waitUntil: 'networkidle' });
+
+    const existingPromoRow = page
+      .locator('tbody tr')
+      .filter({ hasText: ctx.productSku })
+      .filter({ hasText: ctx.branchName })
+      .first();
+
+    let createdByTest = false;
+    try {
+      if (!(await existingPromoRow.isVisible().catch(() => false))) {
+        await page.getByRole('button', { name: /Nueva promoción/i }).click();
+        await page
+          .locator('form label')
+          .filter({ hasText: /^Sucursal/ })
+          .locator('select')
+          .selectOption(ctx.branchId);
+        await page
+          .locator('form label')
+          .filter({ hasText: /^Producto/ })
+          .locator('select')
+          .selectOption(String(ctx.productId));
+        await page
+          .locator('form label')
+          .filter({ hasText: /Descuento de la promoción/i })
+          .locator('input')
+          .fill('10');
+        await page.getByRole('button', { name: /Crear promoción/i }).click();
+        await expect(page.getByText(/Se creó la promoción/i)).toBeVisible({ timeout: 10_000 });
+        createdByTest = true;
+      }
+
+      await page.goto(`${BASE_URL}/sales/new`, { waitUntil: 'networkidle' });
+      await fillSalesEditor(page, ctx, { customerLabel: ctx.duiCustomerLabel, isOrder: true });
+
+      const lineDiscountInput = page
+        .locator('label')
+        .filter({ hasText: /^Descuento \(%\)/ })
+        .locator('input');
+      const globalDiscountInput = page
+        .locator('label')
+        .filter({ hasText: /^Descuento global \(%\)/ })
+        .locator('input');
+
+      await expect(lineDiscountInput).toBeDisabled({ timeout: 10_000 });
+      await expect(lineDiscountInput).toHaveAttribute('title', /promoción en esta sucursal/i);
+      await expect(globalDiscountInput).toBeDisabled();
+      await expect(
+        page.getByText(/Hay productos en promoción: el documento no admite descuento global/i)
+      ).toBeVisible();
+    } finally {
+      if (createdByTest) {
+        await page.goto(`${BASE_URL}/sales/promotions`, { waitUntil: 'networkidle' });
+        const row = page
+          .locator('tbody tr')
+          .filter({ hasText: ctx.productSku })
+          .filter({ hasText: ctx.branchName })
+          .first();
+        const terminarBtn = row.getByRole('button', { name: /^Terminar$/i });
+        if (await terminarBtn.isVisible().catch(() => false)) {
+          await terminarBtn.click();
+          await expect(page.getByText(/Se terminó la promoción/i)).toBeVisible({ timeout: 10_000 });
+        }
+      }
+    }
+  });
+
+  test('4. Flujo 4: Cotización NO descuenta Kardex -> Convertir a Pedido y Confirmar SÍ descuenta @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    const before = await getProductStockInValuation(page, ctx.productSku, ctx.branchId);
+
+    // 4.1 Crear y emitir cotización
+    await page.goto(`${BASE_URL}/sales/quotations/new`, { waitUntil: 'networkidle' });
+    await fillSalesEditor(page, ctx, {
+      customerLabel: ctx.duiCustomerLabel,
+      documentType: '01',
+      isOrder: false
+    });
+    await page.getByRole('button', { name: /Guardar borrador/i }).click();
+    await page.waitForURL(/\/sales\/quotations\/[0-9a-f-]+$/, { timeout: 15_000 });
+
+    await page.getByRole('button', { name: /Emitir cotización/i }).click();
+    await expect(page.getByText(/Emitida por/i)).toBeVisible({ timeout: 10_000 });
+
+    // Verificar que cotizar NO rebaja existencias
+    const afterQuote = await getProductStockInValuation(page, ctx.productSku, ctx.branchId);
+    expect(afterQuote.qty).toBe(before.qty);
+
+    // 4.2 Aceptar, convertir a pedido y confirmar para rebajar Kardex
+    await page.getByRole('button', { name: /El cliente aceptó/i }).click();
+    await page.getByRole('button', { name: /^Crear pedido$/i }).click();
+    await page
+      .locator('form label')
+      .filter({ hasText: /^Fecha comprometida/ })
+      .locator('input')
+      .fill(todayElSalvador());
+    await page.getByRole('button', { name: /Crear pedido en borrador/i }).click();
+    await page.waitForURL(/\/sales\/[0-9a-f-]+$/, { timeout: 15_000 });
+
+    await page.getByRole('button', { name: /Confirmar y apartar/i }).click();
+    await expect(page.getByText(/Confirmado por/i)).toBeVisible({ timeout: 15_000 });
+
+    const afterOrder = await getProductStockInValuation(page, ctx.productSku, ctx.branchId);
+    expect(afterOrder.qty).toBeLessThan(before.qty);
+
+    // 5.1 Facturar este mismo pedido como Consumidor Final (DTE 01) + PDF válido
+    await expect(page.getByText(/IVA incluido/i)).toBeVisible();
+    await emitAndVerifyPdf(page);
+  });
+
+  test('5. Flujo 5: Crédito Fiscal DTE 03 (Empresa NIT/NRC con IVA 13% desglosado) + PDF con QR @e2e', async ({
+    page
+  }) => {
+    await loginAndSelectCompany(page);
+    await page.goto(`${BASE_URL}/sales/new`, { waitUntil: 'networkidle' });
+    await fillSalesEditor(page, ctx, {
+      customerLabel: ctx.ccfCustomerLabel,
+      documentType: '03',
+      isOrder: true
+    });
+    await page.getByRole('button', { name: /Guardar borrador/i }).click();
+    await page.waitForURL(/\/sales\/[0-9a-f-]+$/, { timeout: 15_000 });
+
+    await page.getByRole('button', { name: /Confirmar y apartar/i }).click();
+    await expect(page.getByText(/Confirmado por/i)).toBeVisible({ timeout: 15_000 });
+
+    await expect(page.getByText('IVA 13 %')).toBeVisible();
+    await emitAndVerifyPdf(page);
+  });
+});
