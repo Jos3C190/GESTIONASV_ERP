@@ -1,5 +1,7 @@
 import { chromium } from '@playwright/test';
+import { log } from 'node:console';
 import * as path from 'path';
+import process from 'node:process';
 
 (async () => {
   const browser = await chromium.launch();
@@ -16,5 +18,5 @@ import * as path from 'path';
   });
   
   await browser.close();
-  console.log('PDF Generated Successfully at:', pdfPath);
+  log('PDF Generated Successfully at:', pdfPath);
 })();
