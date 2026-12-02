@@ -2,8 +2,9 @@
 
 Genera el mes anterior completo con las reglas reales del ERP, llamando a la API en proceso:
 
-* Prepara cajas en la bodega central: fracciona pallets en unidades de una caja (medir, etiquetar
-  y liberar, como en bodega) para que cada venta salga entregada del kardex al confirmar.
+* Hornea la producción del mes en la bodega central: pan y pasteles entran por ajuste de entrada,
+  una bandeja o caja por unidad logística (medir, etiquetar y liberar, como en bodega), para que cada
+  venta salga entregada del kardex al confirmar. Los insumos no se venden (V6f).
 * Cada día hábil (lunes a sábado) crea unas seis ventas a clientes de mostrador y mayoreo,
   las confirma (salida automática), las autoriza si pasan el crédito, las factura en modo
   simulado y cobra las de contado el mismo día; las de crédito se cobran al vencer si el vencimiento
@@ -31,8 +32,8 @@ import asyncio
 import os
 import random
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -43,8 +44,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
+from seed.grupo_lorena_bakery_data import BAKERY
 from seed.grupo_lorena_media import COMPANY_ID
-from seed.grupo_lorena_operations_data import CENTRAL_WAREHOUSE, PRODUCTS, pallet_measures
+from seed.grupo_lorena_operations_data import CENTRAL_WAREHOUSE
 from seed.seed_grupo_lorena import SUPER_ADMIN_USERNAME, _session_factory
 
 TZ = ZoneInfo("America/El_Salvador")
@@ -53,23 +55,17 @@ REF = "GLVTA"
 SEED = 20261001
 D = Decimal
 
-#: Base units of one sale box per product (one purchase unit).
-PACKS: dict[str, Decimal] = {
-    "PRD-AZU-004": D("10"),
-    "PRD-CAF-011": D("1"),
-    "PRD-CHO-006": D("5"),
-    "PRD-EMP-009": D("25"),
-    "PRD-EMP-010": D("100"),
-    "PRD-HAR-001": D("1"),
-    "PRD-HAR-003": D("25"),
-    "PRD-LAC-002": D("1"),
-    "PRD-MAR-008": D("15"),
-    "PRD-REL-007": D("4"),
+#: Piezas de una bandeja o caja de producción por producto (una unidad logística).
+PACKS: dict[str, Decimal] = {product.sku: D(product.pack) for product in BAKERY}
+#: Bandejas o cajas que se hornean para el mes, por producto.
+MONTH_BOXES: dict[str, int] = {
+    "PRD-PAN-101": 60,
+    "PRD-PAN-102": 50,
+    "PRD-PAN-103": 50,
+    "PRD-PAN-104": 50,
+    "PRD-PAS-105": 45,
+    "PRD-PAS-106": 45,
 }
-#: Share of the boxes available in the central warehouse that the month may use.
-STOCK_SHARE = D("0.6")
-#: Cajas a preparar por producto como máximo (cada una es una unidad logística).
-MAX_BOXES = 45
 #: Customer codes (prefix) and their weight in the daily mix.
 #: Panadería Centroamericana (CLI-00004) es extranjera: solo recibe factura de exportación (11),
 #: que no está en el alcance de la demostración.
@@ -506,14 +502,6 @@ def customer_for(catalog: Catalog, code: str) -> Any:
 # =========================================================================== boxes
 
 
-def box_measures(sku: str, base: Decimal) -> tuple[Decimal, Decimal]:
-    setup = PRODUCTS[sku]
-    units = base / setup.per_purchase_unit
-    weight = (setup.unit_weight_kg * units).quantize(D("0.001"))
-    volume = max((setup.unit_volume_m3 * units).quantize(D("0.0001")), D("0.0001"))
-    return weight, volume
-
-
 async def available_boxes(runtime: Runtime, catalog: Catalog, sku: str) -> list[Any]:
     return await runtime.rows(
         "SELECT id, code, location_id, quantity_base FROM inventory_handling_units "
@@ -526,173 +514,43 @@ async def available_boxes(runtime: Runtime, catalog: Catalog, sku: str) -> list[
     )
 
 
-async def finish_unit(runtime: Runtime, sku: str, unit_id: UUID, *, pallet: bool) -> None:
-    """Medir, etiquetar y liberar a disponible una unidad recién fraccionada."""
-
-    [unit] = await runtime.rows(
-        "SELECT id, code, location_id, quantity_base, inventory_item_id, measurement_status, "
-        "stock_status FROM inventory_handling_units WHERE id = :id",
-        id=unit_id,
-    )
-    if unit.stock_status == "available":
-        return
-    if unit.measurement_status != "verified":
-        if pallet:
-            weight, volume = pallet_measures(
-                sku, unit.quantity_base / PRODUCTS[sku].per_purchase_unit
-            )
-        else:
-            weight, volume = box_measures(sku, unit.quantity_base)
-        await runtime.call(
-            "PATCH",
-            f"/inventory/handling-units/{unit.id}/measurements",
-            json={
-                "measures": {"gross_weight_kg": str(weight), "volume_m3": str(volume)},
-                "source": "manual",
-            },
-        )
-    [unit] = await runtime.rows(
-        "SELECT id, code, location_id, quantity_base, inventory_item_id, label_revision "
-        "FROM inventory_handling_units WHERE id = :id",
-        id=unit_id,
-    )
-    printed = None
-    for reason in ("initial", "reprint"):
-        try:
-            printed = await runtime.call(
-                "POST",
-                "/inventory/labels/prints",
-                json={
-                    "idempotency_key": f"glvta-{reason}-{unit.id}-{unit.label_revision}",
-                    "handling_unit_id": str(unit.id),
-                    "quantity_printed": 1,
-                    "print_date": datetime.now(TZ).date().isoformat(),
-                    "reason": reason,
-                    **({"notes": "Etiqueta nueva tras fraccionar"} if reason == "reprint" else {}),
-                },
-            )
-            break
-        except ApiError as error:
-            # La parte que queda del pallet ya tuvo su impresión inicial.
-            if reason == "reprint" or "initial_already_printed" not in str(error):
-                raise
-    assert printed is not None
-    await runtime.call(
-        "POST",
-        "/inventory/labels/confirmations",
-        json={
-            "idempotency_key": f"glvta-label-{unit.id}-{unit.label_revision}",
-            "handling_unit_id": str(unit.id),
-            "handling_unit_code": unit.code,
-            "label_print_id": printed["id"],
-        },
-    )
-    key = f"glvta-release-{unit.id}-{unit.quantity_base}"
-    await runtime.call(
-        "POST",
-        "/inventory/movements/confirm",
-        json={
-            "idempotency_key": key,
-            "source_reference": f"quarantine-release:{unit.id}:{key}",
-            "movement_type": "putaway",
-            "lines": [
-                {
-                    "inventory_item_id": str(unit.inventory_item_id),
-                    "handling_unit_id": str(unit.id),
-                    "from_location_id": str(unit.location_id),
-                    "to_location_id": str(unit.location_id),
-                    "from_stock_status": "quarantine",
-                    "to_stock_status": "available",
-                    "quantity_base": str(unit.quantity_base),
-                }
-            ],
-        },
-    )
-
-
-async def storage_locations(runtime: Runtime, catalog: Catalog) -> list[UUID]:
-    """Ubicaciones de almacenamiento de la bodega central, primero las menos ocupadas."""
-
-    rows = await runtime.rows(
-        "SELECT l.id FROM locations l LEFT JOIN inventory_handling_units hu "
-        "ON hu.location_id = l.id AND hu.closed_at IS NULL AND hu.quantity_base > 0 "
-        "WHERE l.warehouse_id = :w AND l.storage_eligible AND l.is_active "
-        "AND l.lifecycle_status = 'active' AND l.deleted_at IS NULL "
-        "GROUP BY l.id, l.code ORDER BY count(hu.id), l.code",
-        w=catalog.warehouse,
-    )
-    return [row.id for row in rows]
-
-
-async def split_into_free_location(
-    runtime: Runtime, catalog: Catalog, source: Any, pack: Decimal
-) -> Any:
-    """Fracciona una caja hacia la primera ubicación con capacidad para recibirla."""
-
-    candidates = [source.location_id, *await storage_locations(runtime, catalog)]
-    last = ""
-    for location in dict.fromkeys(candidates):
-        try:
-            return await runtime.call(
-                "POST",
-                f"/inventory/handling-units/{source.id}/prepare-split",
-                json={
-                    "idempotency_key": f"glvta-split-{source.id}-{source.quantity_base}-{location}",
-                    "split_quantity_base": str(pack),
-                    "destination_location_id": str(location),
-                },
-            )
-        except ApiError as error:
-            if "capacity" not in str(error):
-                raise
-            last = str(error)
-    raise ApiError(f"No hay ubicación con capacidad para una caja de {source.code}: {last}")
-
-
 async def prepare_boxes(
-    runtime: Runtime, catalog: Catalog, target: dict[str, int]
+    runtime: Runtime, catalog: Catalog, first: date, target: dict[str, int]
 ) -> dict[str, int]:
-    """Fracciona pallets hasta ``target`` cajas por producto; devuelve las cajas listas.
+    """Hornea lo que falta para ``target`` bandejas por producto; devuelve las listas."""
 
-    Un pallet que no se deja fraccionar (capacidad de su ubicación) deja el producto con las
-    cajas que ya tenía.
-    """
+    from seed.grupo_lorena_bakery import produce
 
-    ready: dict[str, int] = {}
+    missing: dict[str, int] = {}
     for sku, count in target.items():
-        pack = PACKS[sku]
-        # Una corrida interrumpida pudo dejar partes de un fraccionamiento en cuarentena; las
-        # devoluciones (HU-RET-…) se revisan en bodega y no se tocan.
-        for unit in await runtime.rows(
-            "SELECT id, quantity_base FROM inventory_handling_units WHERE company_id = :c "
-            "AND warehouse_id = :w AND inventory_item_id = :item AND stock_status = 'quarantine' "
-            "AND closed_at IS NULL AND code NOT LIKE 'HU-RET-%'",
-            c=COMPANY_ID,
-            w=catalog.warehouse,
-            item=catalog.products[sku].item_id,
-        ):
-            await finish_unit(runtime, sku, unit.id, pallet=unit.quantity_base > pack)
-        units = await available_boxes(runtime, catalog, sku)
-        boxes = sum(1 for unit in units if unit.quantity_base == pack)
-        while boxes < count:
-            source = next((unit for unit in units if unit.quantity_base > pack), None)
-            if source is None:
-                break
-            try:
-                split = await split_into_free_location(runtime, catalog, source, pack)
-            except ApiError as error:
-                runtime.report.errors.append(f"{sku}: no se pudo fraccionar ({error})")
-                break
-            await finish_unit(runtime, sku, UUID(split["split_handling_unit_id"]), pallet=False)
-            remainder = UUID(split["remainder_handling_unit_id"])
-            await finish_unit(
-                runtime, sku, remainder, pallet=D(split["remainder_quantity_base"]) > pack
-            )
-            runtime.report.add("boxes_prepared")
-            boxes += 1
-            units = await available_boxes(runtime, catalog, sku)
-        ready[sku] = boxes
-    return ready
+        if sku not in catalog.products:
+            continue
+        ready = sum(
+            1
+            for unit in await available_boxes(runtime, catalog, sku)
+            if unit.quantity_base == PACKS[sku]
+        )
+        if ready < count:
+            missing[sku] = count - ready
+    if missing:
+        released = await produce(
+            runtime,
+            warehouse_id=catalog.warehouse,
+            boxes=missing,
+            key=f"{REF}-PROD-{first:%Y%m}",
+            day=first,
+            real_time=real_time,
+        )
+        runtime.report.add("boxes_prepared", len(released))
+    return {
+        sku: sum(
+            1
+            for unit in await available_boxes(runtime, catalog, sku)
+            if unit.quantity_base == PACKS[sku]
+        )
+        for sku in target
+        if sku in catalog.products
+    }
 
 
 # =========================================================================== sales
@@ -1009,21 +867,14 @@ async def _guarded(report: Report, step: Any) -> None:
         report.errors.append(f"{type(error).__name__}: {error}")
 
 
-async def _box_targets(runtime: Runtime, catalog: Catalog) -> dict[str, int]:
-    target = {}
-    for sku, pack in PACKS.items():
-        if sku not in catalog.products:
-            continue
-        units = await available_boxes(runtime, catalog, sku)
-        total = sum((unit.quantity_base for unit in units), D("0"))
-        target[sku] = min(MAX_BOXES, int(total / pack * STOCK_SHARE))
-    return target
+def _box_targets(catalog: Catalog) -> dict[str, int]:
+    return {sku: count for sku, count in MONTH_BOXES.items() if sku in catalog.products}
 
 
 async def _month_boxes(runtime: Runtime, catalog: Catalog, first: date) -> dict[str, int] | None:
     """Si el mes ya empezó, las cajas con que se planeó: las disponibles más las ya entregadas.
 
-    Así una nueva corrida reconstruye el mismo presupuesto y no fracciona más pallets.
+    Así una nueva corrida reconstruye el mismo presupuesto y no hornea de más.
     """
 
     prefix = f"%Ref. {REF}-{first:%Y%m}%"
@@ -1087,6 +938,21 @@ async def _super_admin(factory: Any) -> UUID:
     return actor.id
 
 
+@asynccontextmanager
+async def inprocess_runtime(report: Report | None = None) -> AsyncIterator[Runtime]:
+    """La API en proceso, como el superadministrador (para otros pasos de la siembra)."""
+
+    from app.main import create_app
+    from httpx import ASGITransport, AsyncClient
+
+    factory = _session_factory()
+    actor_id = await _super_admin(factory)
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://seed.internal"
+    ) as client:
+        yield Runtime(client, factory, actor_id, report or Report())
+
+
 async def seed() -> Report:
     if production():
         raise RuntimeError("Los datos de demostración nunca se generan en producción.")
@@ -1112,11 +978,11 @@ async def seed() -> Report:
             with on_day(first, time(7)):
                 catalog = await load_catalog(runtime)
                 boxes = await _month_boxes(runtime, catalog, first)
-                target = await _box_targets(runtime, catalog) if boxes is None else {}
+                target = _box_targets(catalog) if boxes is None else {}
             with capture_queues(runtime):
                 if boxes is None:
                     with on_day(first, time(7, 15)):
-                        boxes = await prepare_boxes(runtime, catalog, target)
+                        boxes = await prepare_boxes(runtime, catalog, first, target)
                 plan = build_plan(days, boxes, random.Random(SEED))
                 await _run_month(runtime, catalog, days, plan)
                 with on_day(days[-1], time(18)):

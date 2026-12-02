@@ -25,9 +25,14 @@ its next start:
   (``seed_grupo_lorena_price_lists``);
 * target margins, volume tiers, a customer discount and discount limits per role
   (``seed_grupo_lorena_discounts``);
+* the bakery: bread and cakes for sale with their prices, the supplies as not for sale and the
+  discount limits of the till roles (``seed_grupo_lorena_pos_catalog``);
 * the demonstration operation (``seed_grupo_lorena_operations``), which creates
   purchase and inventory documents, only with ``SEED_DEMO_OPERATIONS=true`` and
-  never when ``ENVIRONMENT=production``.
+  never when ``ENVIRONMENT=production``;
+* the demo till of the Matriz (``seed_grupo_lorena_pos``): cashier and supervisor with
+  their passwords and PIN from ``SEED_POS_*``, register, showcase and the day's bakery
+  production, only with ``SEED_DEMO_POS=true`` and never in production.
 
 A failing follow-up step is reported and retried on the next start; it never
 undoes the base bootstrap nor stops the stack.
@@ -74,6 +79,12 @@ def demo_operations_enabled() -> bool:
     """The demonstration operation creates business documents: opt-in, never in production."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
     return _flag("SEED_DEMO_OPERATIONS") and not production
+
+
+def demo_pos_enabled() -> bool:
+    """La caja de demostración de la Matriz (V6f): opcional y nunca en producción."""
+    production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
+    return _flag("SEED_DEMO_POS") and not production
 
 
 def demo_sales_enabled() -> bool:
@@ -125,6 +136,12 @@ async def _sales_discounts() -> bool:
     return await seed_discounts()
 
 
+async def _pos_catalog() -> bool:
+    from seed.seed_grupo_lorena_pos_catalog import seed as seed_pos_catalog
+
+    return await seed_pos_catalog()
+
+
 async def _operations() -> bool:
     from seed.seed_grupo_lorena_operations import seed as seed_operations
 
@@ -139,6 +156,17 @@ async def _sales_month() -> bool:
     for error in report.errors:
         print(f"[seed] ventas de demostración: {error}")
     return not report.errors
+
+
+async def _demo_pos() -> bool:
+    from seed.grupo_lorena_bakery import ProductionUnavailableError
+    from seed.seed_grupo_lorena_pos import seed as seed_pos
+
+    try:
+        return await seed_pos()
+    except ProductionUnavailableError as error:
+        print(f"[seed] caja de demostración: {error}")
+        return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,8 +187,10 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.grupo_lorena.privacy_notice", "2026-11-16-v1", _privacy_notice),
     FollowUp("seed.grupo_lorena.price_lists", "2026-11-16-v2", _price_lists),
     FollowUp("seed.grupo_lorena.sales_discounts", "2026-11-16-v1", _sales_discounts),
+    FollowUp("seed.grupo_lorena.pos_catalog", "2026-12-02-v1", _pos_catalog),
     FollowUp("seed.grupo_lorena.operations", "2026-11-14-v1", _operations, demo_operations_enabled),
     FollowUp("seed.grupo_lorena.sales_month", "2026-11-26-v1", _sales_month, demo_sales_enabled),
+    FollowUp("seed.grupo_lorena.demo_pos", "2026-12-02-v1", _demo_pos, demo_pos_enabled),
 )
 
 

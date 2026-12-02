@@ -1,28 +1,32 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/**
+ * Suite E2E de navegador (GestionaSV ERP).
+ * Por defecto apunta al servidor AWS (`http://3.138.246.163:3002`), y acepta `E2E_BASE_URL`
+ * (ej. `https://3-138-246-163.sslip.io`).
+ */
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 60000,
-  expect: {
-    timeout: 10000
-  },
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1,
-  reporter: [
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['list']
-  ],
+  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
-    baseURL: process.env.PUBLIC_API_URL ? 'http://localhost:5173' : 'http://3.138.246.163:3002',
-    trace: 'on',
-    screenshot: 'on',
-    video: 'on-first-retry',
-    viewport: { width: 1440, height: 900 }
+    baseURL:
+      process.env.E2E_BASE_URL ??
+      (process.env.PUBLIC_API_URL ? 'http://localhost:5173' : 'http://3.138.246.163:3002'),
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    locale: 'es-SV',
+    timezoneId: 'America/El_Salvador'
   },
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    }
+      name: 'escritorio',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } },
+      grepInvert: /@movil/
+    },
+    { name: 'movil', use: { ...devices['Pixel 7'] }, grep: /@movil/ }
   ]
 });

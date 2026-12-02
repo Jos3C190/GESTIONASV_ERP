@@ -84,7 +84,8 @@ La **vitrina** es la existencia suelta del mostrador. Cada sucursal tiene una, d
 - **Pasar a vitrina** (supervisor de tienda): elige unidades completas de la bodega, primero las que vencen antes.
   Al pasar, la unidad se **abre**: desde entonces se vende por pieza y ya no se usa en pedidos, entregas ni
   traslados. Si solo va una parte de la caja, fracciónala antes en la bodega. Solo aparecen productos
-  activos marcados como **vendibles**: los insumos (harina, levadura…) no entran a la vitrina ni a la caja.
+  activos marcados como **vendibles**: los insumos (harina, levadura…) no entran a la vitrina ni a la caja. Con
+  muchas unidades en la bodega la lista muestra las primeras 200; busca por nombre o código para ver otras.
 - **Existencias**: por producto, lo que se puede vender y lo vencido, con el próximo vencimiento. La caja vende
   primero lo que vence antes y nunca lo vencido.
 - **Conteo de cierre**: al terminar el día cuenta lo que queda. Lo que falta contra el sistema es **merma**: sale
@@ -153,3 +154,10 @@ el cierre del turno por su medio; en efectivo no puede pasar lo que hay en gavet
 vitrina**: entra en cuarentena a la ubicación de devoluciones (o de calidad) de la bodega, para que Inventario decida.
 Cuando el ajuste queda emitido, la devolución muestra su reintegro (RI-…) en **Mi turno** y en la revisión del
 supervisor.
+
+## 12. Datos de demostración
+
+La siembra deja el catálogo de panadería (pan y pasteles vendibles, insumos no vendibles) y los topes de descuento de
+caja. Con `SEED_DEMO_POS=true` agrega la cajera **caja.matriz**, el supervisor **supervisor.matriz** con su PIN, la
+caja CAJA-01, la vitrina y la producción del día en la vitrina. Ver el manual de datos de demostración y el recorrido
+en el manual de pruebas y demostración.
