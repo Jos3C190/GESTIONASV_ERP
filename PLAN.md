@@ -1466,7 +1466,7 @@ Pasos:
 - [x] **Paso 2: detalle del pedido**: avance (Confirmado → Entregado → Facturado → Cobrado), cobro a la vista,
   entregas y devoluciones plegadas (la devolución se abre con un botón), cantidades sin ceros sobrantes, códigos
   técnicos en «Detalles». Verificar: vitest.
-- [ ] **Paso 3: nuevo pedido** con producto buscable y resumen fijo al lado en la computadora; cotizaciones con
+- [x] **Paso 3: nuevo pedido** con producto buscable y resumen fijo al lado en la computadora; cotizaciones con
   búsqueda. Verificar: vitest.
 - [ ] **Paso 4: login** sin perder lo escrito; documentos fiscales del más reciente al más antiguo. Verificar: vitest.
 - [ ] **Paso 5: QA** (claro, oscuro, 375 px), Playwright del flujo de pedido y PR.
@@ -1477,7 +1477,7 @@ Pasos:
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: UX de Ventas, bloque 2, paso 3 (pedido nuevo y cotizaciones). Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
+- **Paso en curso**: UX de Ventas, bloque 2, paso 4 (login y documentos fiscales). Paso 3 hecho: cliente y producto buscables (`SmartSelect`), producto en su propia fila, resumen fijo al costado desde `xl`; cotizaciones con búsqueda (backend `search`) y tarjetas en el teléfono. Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
 - **Red del contenedor**: el backend no descarga de PyPI (un certificado intercepta TLS: `UnknownIssuer`). `time-machine`
   se agregó al lock desde el equipo con `uv add --native-tls --no-sync --group dev` y se instaló en el contenedor con la
   rueda Linux bajada por `pip download --platform manylinux2014_x86_64 --python-version 3.12` (`uv pip install --offline`).

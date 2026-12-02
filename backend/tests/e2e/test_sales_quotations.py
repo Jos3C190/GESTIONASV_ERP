@@ -269,3 +269,18 @@ async def test_rejection_return_cancel_settings_and_isolation(e2e_client: AsyncC
         f"{QUOTES}/{plain['id']}", headers={**seller, "X-Company-ID": str(uuid.uuid4())}
     )
     assert other.status_code in {403, 404}
+
+
+async def test_quotation_list_searches_by_code_or_customer(e2e_client: AsyncClient) -> None:
+    admin, body, _unit = await _setup(e2e_client)
+    quote = await _post(e2e_client, admin, body)
+
+    by_code = await e2e_client.get(
+        QUOTES, params={"search": quote["code"][-6:].lower()}, headers=admin
+    )
+    assert by_code.status_code == 200, by_code.text
+    assert quote["id"] in {row["id"] for row in by_code.json()["items"]}
+    by_customer = await e2e_client.get(QUOTES, params={"search": "san rafael"}, headers=admin)
+    assert quote["id"] in {row["id"] for row in by_customer.json()["items"]}
+    nothing = await e2e_client.get(QUOTES, params={"search": "no-existe-xyz"}, headers=admin)
+    assert nothing.json()["meta"]["total"] == 0

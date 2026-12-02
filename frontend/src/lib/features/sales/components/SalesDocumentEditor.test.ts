@@ -92,11 +92,16 @@ beforeEach(() => {
   });
 });
 
+/** Elige en un buscador: lo abre y toca la opción. */
+async function pick(name: string, option: RegExp) {
+  await fireEvent.focus(await screen.findByRole('combobox', { name }));
+  await fireEvent.click(screen.getByRole('option', { name: option }));
+}
+
 async function fillDraft() {
   render(SalesDocumentEditor, {});
-  const [customer, , , product] = await screen.findAllByRole('combobox');
-  await fireEvent.change(customer!, { target: { value: 'customer-1' } });
-  await fireEvent.change(product!, { target: { value: '7:' } });
+  await pick('Cliente', /Clínica San Rafael/);
+  await pick('Producto 1', /Harina fortificada/);
 }
 
 it('calcula en el servidor y muestra el total y el aviso de autorización', async () => {
@@ -167,9 +172,8 @@ it('el pedido pide fecha y lugar de entrega y calcula con la vista previa del pe
   render(SalesDocumentEditor, { kind: 'order' });
   expect(await screen.findByText('Fecha comprometida')).toBeInTheDocument();
   expect(screen.queryByText('Válida hasta')).not.toBeInTheDocument();
-  const [customer, , , , product] = screen.getAllByRole('combobox');
-  await fireEvent.change(customer!, { target: { value: 'customer-1' } });
-  await fireEvent.change(product!, { target: { value: '7:' } });
+  await pick('Cliente', /Clínica San Rafael/);
+  await pick('Producto 1', /Harina fortificada/);
   await waitFor(() => expect(salesApi.previewOrder).toHaveBeenCalled(), { timeout: 2000 });
   expect(salesApi.previewOrder.mock.calls.at(-1)![0]).toMatchObject({
     delivery_mode: 'pickup',
@@ -191,10 +195,10 @@ it('el pedido de cambio fija el cliente, avisa del cambio y envía la devolució
   });
   expect(await screen.findByText('Cambio de producto')).toBeInTheDocument();
   expect(screen.getByText('DEV-20261125-ABCD')).toBeInTheDocument();
-  const [customer, , , , product] = screen.getAllByRole('combobox');
+  const customer = screen.getByRole('combobox', { name: 'Cliente' });
   expect(customer).toBeDisabled();
-  expect(customer).toHaveValue('customer-1');
-  await fireEvent.change(product!, { target: { value: '7:' } });
+  expect(customer).toHaveValue('Clínica San Rafael');
+  await pick('Producto 1', /Harina fortificada/);
   await waitFor(() => expect(salesApi.previewOrder).toHaveBeenCalled(), { timeout: 2000 });
   expect(salesApi.previewOrder.mock.calls.at(-1)![0]).toMatchObject({
     customer_id: 'customer-1',
