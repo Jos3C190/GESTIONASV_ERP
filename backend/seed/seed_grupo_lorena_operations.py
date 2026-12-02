@@ -966,9 +966,10 @@ async def _ensure_expense_types(ctx: Context) -> None:
         await ctx.session.execute(
             text(
                 "INSERT INTO expense_types (id, company_id, name, description, is_active, "
-                "created_at, updated_at) SELECT gen_random_uuid(), :company, :name, :description, "
-                "TRUE, now(), now() WHERE NOT EXISTS (SELECT 1 FROM expense_types "
-                "WHERE company_id = :company AND lower(name) = lower(:name))"
+                "created_at, updated_at) SELECT gen_random_uuid(), CAST(:company AS uuid), "
+                "CAST(:name AS varchar), CAST(:description AS text), TRUE, now(), now() "
+                "WHERE NOT EXISTS (SELECT 1 FROM expense_types WHERE company_id = CAST(:company "
+                "AS uuid) AND lower(name) = lower(CAST(:name AS varchar)))"
             ),
             {"company": COMPANY_ID, "name": name, "description": description},
         )
@@ -1023,6 +1024,10 @@ async def _ensure_central_warehouse(ctx: Context) -> None:
     ctx.session.add(warehouse)
     await ctx.session.commit()
     ctx.report.add("warehouses")
+    # Los vehículos de flota se ligan al inventario (ubicación de tránsito) cuando hay central.
+    from seed.seed_grupo_lorena_fleet import seed as seed_fleet
+
+    await seed_fleet()
     await _refresh(ctx)
 
 
