@@ -1411,13 +1411,38 @@ Pasos:
   qa.supervisor).
 - [x] **Paso 6: documentación, QA final y PR** (manual del POS, guía de demostración, `.env.example`).
 
+## UX de Ventas y caja (decidido el 02/12/2026)
+
+El usuario pidió (02/12/2026): fotos y categorías de productos en la caja «como los POS de otros sistemas»; la caja de
+demostración en la sucursal Roosevelt (no en la Matriz); mejorar la experiencia de todas las pantallas de Ventas para
+que sean intuitivas para alguien nuevo (responsive, mobile first, visibilidad y aprovechamiento del espacio).
+
+Decisiones del usuario:
+- **Fotos libres**: fotos de Unsplash (licencia libre), referenciadas por URL como imagen externa del producto
+  (sin descargar ni subir archivos). Pan francés (Daniel Dan), semita (Prithvish Chakravarti), quesadilla (Obi),
+  cuernito (Sergio Arze), pastel de chocolate (David Holifield) y tres leches (Léo Roza).
+- **Alcance por prioridad, una PR por bloque**: 1) caja (fotos, categorías, Roosevelt); 2) flujo principal (pedidos,
+  cotizaciones, clientes, documentos fiscales); 3) el resto (cartera, devoluciones, listas, análisis, libros,
+  configuración).
+- **Azúcar Glass por bolsa**: «una unidad es una bolsa de 10 kg», como los demás productos. Su historia en la base de
+  desarrollo estaba en kg; el usuario eligió **reiniciar la base** (respaldo antes) y sembrar de nuevo.
+- **«Devolver a bodega»** en la vitrina: mover una unidad abierta de vuelta a la bodega, sin pérdida y en el kardex.
+
+### Bloque 1: caja (rama `feature/ventas-ux-caja`)
+- [x] **Paso 1: semilla.** Azúcar por bolsa (catálogo, operación y precio $22.50), fotos externas de la panadería,
+  caja de demostración en Roosevelt (`caja.roosevelt`, `supervisor.roosevelt`, BOD-SM-01, punto S001-P001).
+- [ ] **Paso 2: catálogo de caja con foto y categoría** (backend) y «Devolver a bodega» en la vitrina. Verificar: pytest.
+- [ ] **Paso 3: pantalla de venta** rediseñada (fotos, categorías, carrito; móvil con barra fija del carrito).
+  Verificar: vitest y Playwright.
+- [ ] **Paso 4: reinicio de la base y siembra completa** (con respaldo), QA en el navegador y PR.
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6f terminado; PR a develop. El POS (V6a–V6f) queda completo. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: UX de Ventas, bloque 1 (caja), paso 2. El POS (V6a–V6f) está en develop (#73–#78). V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)

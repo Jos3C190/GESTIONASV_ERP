@@ -122,6 +122,7 @@ async def _products(session: Any) -> dict[str, int]:
             found.lifecycle_status = "active"
         await session.flush()
         ids[product.sku] = found.id_product
+        await _photo(session, found.id_product, product)
     await session.execute(
         update(ProductModel)
         .where(
@@ -132,6 +133,31 @@ async def _products(session: Any) -> dict[str, int]:
         .values(can_sell=False)
     )
     return ids
+
+
+async def _photo(session: Any, product_id: int, product: Any) -> None:
+    """Foto de portada (externa, de Unsplash) si el producto aún no tiene ninguna."""
+
+    from app.infrastructure.models.product_image import ProductImageModel
+
+    if product.image_url is None:
+        return
+    has = await session.scalar(
+        select(ProductImageModel.id).where(ProductImageModel.product_id == product_id).limit(1)
+    )
+    if has is not None:
+        return
+    session.add(
+        ProductImageModel(
+            product_id=product_id,
+            source_type="external",
+            url=product.image_url,
+            alt_text=f"{product.name} (foto: {product.photo[1]} en Unsplash)"[:160],
+            position=0,
+            is_cover=True,
+        )
+    )
+    await session.flush()
 
 
 async def _inventory_items(product_ids: dict[str, int]) -> None:

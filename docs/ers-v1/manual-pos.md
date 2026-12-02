@@ -158,6 +158,6 @@ supervisor.
 ## 12. Datos de demostración
 
 La siembra deja el catálogo de panadería (pan y pasteles vendibles, insumos no vendibles) y los topes de descuento de
-caja. Con `SEED_DEMO_POS=true` agrega la cajera **caja.matriz**, el supervisor **supervisor.matriz** con su PIN, la
+caja. Con `SEED_DEMO_POS=true` agrega la cajera **caja.roosevelt**, el supervisor **supervisor.roosevelt** con su PIN, la
 caja CAJA-01, la vitrina y la producción del día en la vitrina. Ver el manual de datos de demostración y el recorrido
 en el manual de pruebas y demostración.

@@ -48,7 +48,7 @@ COUNTER_PRICES: dict[str, Decimal] = {
     "PRD-HAR-001": Decimal("42.60"),
     "PRD-LAC-002": Decimal("103.60"),
     "PRD-HAR-003": Decimal("1.45"),
-    "PRD-AZU-004": Decimal("2.25"),
+    "PRD-AZU-004": Decimal("22.50"),
     "PRD-LEV-005": Decimal("4.25"),
     "PRD-CHO-006": Decimal("12.10"),
     "PRD-REL-007": Decimal("7.10"),

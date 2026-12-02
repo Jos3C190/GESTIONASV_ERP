@@ -638,9 +638,10 @@ async def seed_catalog_data(db: AsyncSession) -> None:  # noqa: C901
             "id_sub_category": sub_map.get("Azúcar y Endulzantes", 1),
             "original_code": "AZU-GLA-10",
             "internal_code": "INT-004",
-            "purchase_unit": unit_cj,
-            "sale_unit": unit_kg,
-            "presentation": "Caja 10kg",
+            # Una bolsa de 10 kg es la unidad de compra e inventario.
+            "purchase_unit": unit_u,
+            "sale_unit": unit_u,
+            "presentation": "Bolsa 10 kg",
             "description": "Azúcar pulverizada para glaseados, rellenos y decoración de repostería.",
             "weight": 10,
             "weight_unit": "kg",
