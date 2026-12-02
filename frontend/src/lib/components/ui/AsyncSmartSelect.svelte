@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { floating } from './floating';
 
   export interface AsyncSmartOption {
     value: string;
@@ -40,6 +41,7 @@
   let error = $state<string | null>(null);
   let active = $state(0);
   let root: HTMLDivElement;
+  let anchor = $state<HTMLDivElement>();
   let requestId = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -123,7 +125,7 @@
 
 <div bind:this={root} class="relative">
   {#if label}<label for={id} class="mb-1 block text-sm font-medium text-foreground">{label}</label>{/if}
-  <div class="relative">
+  <div bind:this={anchor} class="relative">
     <input
       {id}
       role="combobox"
@@ -164,10 +166,11 @@
       onclick={() => (open ? (open = false) : openList())}>⌄</button
     >
   </div>
-  {#if open}<div
+  {#if open && anchor}<div
+      use:floating={anchor}
       id={`${id}-listbox`}
       role="listbox"
-      class="absolute z-[1200] mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-surface-elevated p-1.5 shadow-lifted"
+      class="z-[1200] max-h-64 overflow-y-auto rounded-xl border border-border bg-surface-elevated p-1.5 shadow-lifted"
     >
       {#if loading}<p class="px-3 py-5 text-center text-xs text-foreground-muted">Cargando…</p>
       {:else if error}<p class="px-3 py-5 text-center text-xs text-danger">{error}</p>

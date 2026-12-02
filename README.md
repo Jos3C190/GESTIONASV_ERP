@@ -21,18 +21,20 @@
 abastecimiento de una cadena de tiendas: compras con retaceo de costos,
 inventario por lotes y ubicaciones, traslados entre sucursales con flota propia
 y seguimiento GPS, y el ciclo de venta con facturación electrónica (DTE),
-cobros, devoluciones, libros de IVA y análisis comercial, además de la base
-administrativa (usuarios, roles, bitácora, documentos y recursos humanos).
+cobros, devoluciones, libros de IVA y análisis comercial, el punto de venta con
+caja, turnos y vitrina, además de la base administrativa (usuarios, roles,
+bitácora, documentos y recursos humanos).
 
 La empresa de demostración es **Grupo Lorena**, una cadena de panaderías de El
 Salvador con siete sucursales.
 
 | | |
 |---|---|
-| Módulos en operación | 48 de 49 entradas del menú |
-| Migraciones de base de datos | 145 |
-| Pruebas automatizadas | 2,117 de backend y 1,256 de frontend |
-| Área más reciente | Ventas y facturación electrónica (DTE) |
+| Módulos en operación | 53 de 54 entradas del menú |
+| Migraciones de base de datos | 150 |
+| Pruebas automatizadas | 2,191 de backend y 1,300 de frontend |
+| Área más reciente | Punto de venta y caja |
+| Manual de usuario | [Ventas y Compras (PDF)](docs/manual/Manual-Ventas-y-Compras-GestionaSV.pdf) |
 
 ---
 
@@ -106,7 +108,15 @@ con su propio marcador (también en bases sembradas antes de que existiera):
 |------|----------|--------|
 | Harina suave por saco de 50 lb (`PRD-HAR-001`: unidad de compra, venta e inventario = saco, sin conversión) | `seed.catalog.soft_flour_units` | Siempre; no cambia la unidad si el producto ya tiene documentos o movimientos |
 | Flota (`seed_grupo_lorena_fleet`): vehículos, conductores y documentos de demostración (tarjeta de circulación, seguro, revisión técnica, licencia) | `seed.grupo_lorena.fleet` | Siempre. Si el almacenamiento o el antivirus no responden, asigna con excepción registrada y reintenta los documentos en el siguiente arranque |
+| Emisor de DTE en modo simulado (`seed_grupo_lorena_fiscal`): perfil fiscal, actividades, un establecimiento y punto de venta por sucursal y los documentos que emite | `seed.grupo_lorena.fiscal_issuer` | Siempre |
+| Clientes de demostración y el «Consumidor final» de cada sucursal (`seed_grupo_lorena_customers`) | `seed.grupo_lorena.customers` | Siempre |
+| Aviso de privacidad publicado (`seed_grupo_lorena_privacy`) | `seed.grupo_lorena.privacy_notice` | Siempre |
+| Listas de precios «Mostrador» y «Mayoreo» (`seed_grupo_lorena_price_lists`) | `seed.grupo_lorena.price_lists` | Siempre |
+| Márgenes, descuentos por volumen y topes por rol (`seed_grupo_lorena_discounts`) | `seed.grupo_lorena.sales_discounts` | Siempre |
+| Panadería: pan y pasteles a la venta, insumos no vendibles y topes de los roles de caja (`seed_grupo_lorena_pos_catalog`) | `seed.grupo_lorena.pos_catalog` | Siempre |
 | Operación de demostración (`seed_grupo_lorena_operations`): compras, recepciones, ubicación y traslados | `seed.grupo_lorena.operations` | Solo con `SEED_DEMO_OPERATIONS=true`, nunca con `ENVIRONMENT=production` |
+| Un mes de ventas de demostración (`seed_grupo_lorena_sales`) | `seed.grupo_lorena.sales_month` | Solo con `SEED_DEMO_SALES=true`, nunca en producción |
+| Caja de demostración de la sucursal Roosevelt (`seed_grupo_lorena_pos`): cajero, supervisor con PIN, caja, vitrina y producción del día | `seed.grupo_lorena.demo_pos` | Solo con `SEED_DEMO_POS=true`, nunca en producción |
 
 Un paso complementario que falla se informa en el log y se reintenta en el
 siguiente arranque; no detiene el stack. Cada seed también puede ejecutarse a
@@ -145,18 +155,30 @@ o eliminar medios desde la aplicación.
 Los usuarios operativos de la semilla tienen contraseñas aleatorias no
 recuperables. Un administrador debe asignarles una contraseña antes de usarlos.
 
+La caja de demostración toma las contraseñas del cajero y del supervisor, y el
+PIN del supervisor, de `SEED_POS_CASHIER_PASSWORD`, `SEED_POS_SUPERVISOR_PASSWORD`
+y `SEED_POS_SUPERVISOR_PIN` en `.env`. Si se dejan vacías, la contraseña se
+genera al azar (no recuperable) y el supervisor queda sin PIN. Solo se aplican
+cuando el usuario se crea; para activarla en una base ya sembrada:
+`SEED_DEMO_POS=true` en `.env` y luego `make seed`.
+
 ### Funciones opcionales
 
 No se instalan con `make setup`.
 
 | Función | Cómo activarla | Qué necesita |
 |---------|----------------|--------------|
-| **GPS y Seguimiento** | `make setup-gps` (o `bash scripts/setup-gps.sh`) | Nada más: enciende el servidor GPS, crea su cuenta de servicio y detecta la IP de la PC |
+| **GPS y Seguimiento** | `make setup-gps` (o `bash scripts/setup-gps.sh`) | Nada más: enciende el servidor GPS (Traccar, perfil `tracking` de Compose), crea su cuenta de servicio y detecta la IP de la PC |
 | **Lectura de licencias** | `make setup-vlm` (o `bash scripts/setup-vlm.sh`); guía en [`ocr/README.md`](ocr/README.md) | GPU NVIDIA y descargar unos 3 GB una vez. Sin ella, los datos se escriben a mano |
 
 Tras `make setup-gps`, conecta un equipo desde Flota > un vehículo > pestaña GPS. Para otra IP:
 `GPS_HOST=192.168.1.50 make setup-gps`. La dirección solo sirve dentro de tu red; para llevarlo a
 un servidor, ver [`docs/gps-produccion.md`](docs/gps-produccion.md).
+
+`make up` no enciende Traccar. Si Seguimiento muestra «No se pudieron cargar las
+geocercas» o «Geocercas de sucursales pendientes de sincronizar», el servidor GPS
+está apagado: enciéndelo con `docker compose --profile tracking up -d traccar`
+(o `make setup-gps` la primera vez) y pulsa «Reintentar».
 
 ---
 
@@ -222,10 +244,10 @@ erp-system/
 │   │   ├── routes/           # una carpeta por módulo del menú
 │   │   └── lib/
 │   │       ├── api/          # cliente con interceptor refresh
-│   │       ├── components/ui/  # Button, Card, Modal, Badge, Avatar, Sidebar
+│   │       ├── components/ui/  # Button, Card, Modal, SmartSelect, Sidebar…
 │   │       ├── features/dashboard/  # KpiCard, AreaChart, DonutChart, etc.
 │   │       ├── stores/       # session, theme, permissions, search
-│   │       └── navigation.ts # menú lateral (48 módulos en operación + 1 pendiente)
+│   │       └── navigation.ts # menú lateral (53 módulos en operación + 1 pendiente)
 │   └── tests/                # vitest + testing-library
 └── nginx/                    # reverse proxy para prod
 ```
@@ -259,10 +281,10 @@ make test-frontend     # vitest
 ```
 
 Última validación completa en integración continua, sobre `develop`, el
-14 de noviembre de 2026:
+2 de diciembre de 2026:
 
-- **Backend**: 1,723 pruebas aprobadas y 2 omitidas intencionalmente.
-- **Frontend**: 1,104 pruebas aprobadas en 173 archivos.
+- **Backend**: 2,191 pruebas aprobadas y 2 omitidas intencionalmente.
+- **Frontend**: 1,300 pruebas aprobadas en 215 archivos.
 - **svelte-check**: 0 errores y 7 advertencias.
 - **ESLint, Ruff y mypy**: OK.
 - **Build de producción**: OK.
@@ -342,7 +364,9 @@ GitHub Actions: `ERP quality gate` (pruebas, lint, tipos y build) y
 | Devoluciones | ✅ Nota de crédito o retorno automático, reintegro y cambio de producto |
 | Libros de IVA | ✅ Contribuyentes, consumidor final y compras; anexos del F-07 y cierre del mes |
 | Análisis comercial | ✅ Venta, margen, devoluciones y metas por sucursal, con permiso |
-| Punto de venta y caja | 🔜 Pospuesto |
+| Punto de venta | ✅ Venta de mostrador con tiquete de 80 mm, PIN de supervisor para devoluciones y descuentos sobre el tope |
+| Caja y turnos | ✅ Apertura, cierre ciego, entradas y salidas de efectivo y depósitos |
+| Vitrina | ✅ Existencia de mostrador alimentada por la producción del día |
 
 ### Pendientes en el menú
 
@@ -364,12 +388,11 @@ no siembra datos.
 
 ## Hoja de ruta
 
-El área de Ventas quedó completa en la v2.1.0. Lo siguiente:
+El área de Ventas quedó completa en la v2.1.0 y el punto de venta con caja,
+turnos y vitrina después de ella. Lo siguiente:
 
-1. Punto de venta y caja: venta de mostrador, turnos, arqueo y existencia de
-   vitrina (pospuesto; detalle en `PLAN.md`).
-2. Módulo de Configuración.
-3. Certificación de la facturación electrónica con Hacienda.
+1. Módulo de Configuración.
+2. Certificación de la facturación electrónica con Hacienda.
 
 ---
 
@@ -389,6 +412,7 @@ El área de Ventas quedó completa en la v2.1.0. Lo siguiente:
 - `docs/module-creation-guide.md` — guía paso a paso para la creación de nuevos módulos
 - `docs/testing-strategy.md` — estrategia de testing (Pytest + Vitest)
 - `docs/troubleshooting-faq.md` — resolución de problemas y FAQ
+- `docs/manual/Manual-Ventas-y-Compras-GestionaSV.pdf` (y `.docx`) — manual de usuario con capturas: compras, abastecimiento de sucursales, ventas, cobros, caja y guion de demostración; se regenera con `docs/manual/build_manual.py`
 - `docs/ers-v1/guia-maestra.md` — guía maestra de compras e inventario
 - `docs/ers-v1/manual-ventas.md` — ciclo completo de Ventas y facturación electrónica, permisos y recorrido de demostración
 - `docs/ers-v1/manual-pos.md` — punto de venta: cajas, turnos, cierre ciego, depósitos, vitrina y roles de caja
