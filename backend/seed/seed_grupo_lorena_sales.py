@@ -31,8 +31,8 @@ import asyncio
 import os
 import random
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -1085,6 +1085,21 @@ async def _super_admin(factory: Any) -> UUID:
     if actor is None:
         raise RuntimeError("Ejecute primero seed_grupo_lorena (falta el superadmin).")
     return actor.id
+
+
+@asynccontextmanager
+async def inprocess_runtime(report: Report | None = None) -> AsyncIterator[Runtime]:
+    """La API en proceso, como el superadministrador (para otros pasos de la siembra)."""
+
+    from app.main import create_app
+    from httpx import ASGITransport, AsyncClient
+
+    factory = _session_factory()
+    actor_id = await _super_admin(factory)
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://seed.internal"
+    ) as client:
+        yield Runtime(client, factory, actor_id, report or Report())
 
 
 async def seed() -> Report:

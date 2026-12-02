@@ -25,6 +25,8 @@ its next start:
   (``seed_grupo_lorena_price_lists``);
 * target margins, volume tiers, a customer discount and discount limits per role
   (``seed_grupo_lorena_discounts``);
+* the bakery: bread and cakes for sale with their prices, the supplies as not for sale and the
+  discount limits of the till roles (``seed_grupo_lorena_pos_catalog``);
 * the demonstration operation (``seed_grupo_lorena_operations``), which creates
   purchase and inventory documents, only with ``SEED_DEMO_OPERATIONS=true`` and
   never when ``ENVIRONMENT=production``.
@@ -125,6 +127,12 @@ async def _sales_discounts() -> bool:
     return await seed_discounts()
 
 
+async def _pos_catalog() -> bool:
+    from seed.seed_grupo_lorena_pos_catalog import seed as seed_pos_catalog
+
+    return await seed_pos_catalog()
+
+
 async def _operations() -> bool:
     from seed.seed_grupo_lorena_operations import seed as seed_operations
 
@@ -159,6 +167,7 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.grupo_lorena.privacy_notice", "2026-11-16-v1", _privacy_notice),
     FollowUp("seed.grupo_lorena.price_lists", "2026-11-16-v2", _price_lists),
     FollowUp("seed.grupo_lorena.sales_discounts", "2026-11-16-v1", _sales_discounts),
+    FollowUp("seed.grupo_lorena.pos_catalog", "2026-12-02-v1", _pos_catalog),
     FollowUp("seed.grupo_lorena.operations", "2026-11-14-v1", _operations, demo_operations_enabled),
     FollowUp("seed.grupo_lorena.sales_month", "2026-11-26-v1", _sales_month, demo_sales_enabled),
 )
