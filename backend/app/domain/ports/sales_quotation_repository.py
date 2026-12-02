@@ -64,6 +64,8 @@ class QuotationFilters:
     from_date: date | None = None
     to_date: date | None = None
     today: date | None = None
+    search: str | None = None
+    """Fragmento del código de la cotización, o del nombre o código del cliente."""
 
 
 @dataclass(frozen=True, slots=True)

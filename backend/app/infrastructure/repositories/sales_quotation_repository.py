@@ -24,6 +24,7 @@ from app.infrastructure.models.employee import Employee
 from app.infrastructure.models.organization import Branch
 from app.infrastructure.models.sales import (
     SaleModel,
+    SalesCustomerModel,
     SalesIdempotencyModel,
     SalesQuotationLineModel,
     SalesQuotationModel,
@@ -309,6 +310,19 @@ class SqlAlchemySalesQuotationRepository(SalesDocumentSupport):
             conditions += [model.status == issued, model.valid_until >= filters.today]
         elif filters.status:
             conditions.append(model.status == filters.status)
+        term = (filters.search or "").strip()
+        if term:
+            pattern = f"%{term}%"
+            conditions.append(
+                model.code.ilike(pattern)
+                | model.customer_id.in_(
+                    select(SalesCustomerModel.id).where(
+                        SalesCustomerModel.company_id == company_id,
+                        SalesCustomerModel.name.ilike(pattern)
+                        | SalesCustomerModel.code.ilike(pattern),
+                    )
+                )
+            )
         total = int(
             await self._session.scalar(select(func.count()).select_from(model).where(*conditions))
             or 0

@@ -98,6 +98,13 @@ function setup() {
   return render(SalesReturnsPanel, { sale, onChanged: vi.fn() });
 }
 
+/** El formulario de devolución se abre con un botón. */
+async function setupWithForm() {
+  const view = setup();
+  await fireEvent.click(await screen.findByRole('button', { name: 'Registrar una devolución' }));
+  return view;
+}
+
 describe('SalesReturnsPanel', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -201,7 +208,7 @@ describe('SalesReturnsPanel', () => {
     const historicalReturn = returnDocument('received');
     historicalReturn.lines[0]!.base_unit_name = 'Unidad (u) (u)';
     salesApi.returnsForSale.mockResolvedValue([historicalReturn]);
-    setup();
+    await setupWithForm();
 
     expect(
       await screen.findByText(/Entregado 2\.000000 Unidad \(u\).*quedan 2\.000000 Unidad \(u\)/)
@@ -213,7 +220,7 @@ describe('SalesReturnsPanel', () => {
 
   it('crea borrador con origen y evidencia seleccionada por nombre, sin recibir ni modificar inventario', async () => {
     permissions.set(['sales_returns:manage', 'sales_returns:read', 'documents:read'], false);
-    setup();
+    await setupWithForm();
 
     await screen.findByText(/SKU-FICT-01/);
     await fireEvent.input(screen.getByLabelText('Cantidad devuelta de Producto ficticio'), {
@@ -257,6 +264,8 @@ describe('SalesReturnsPanel', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Se creó el borrador DEV-20261019-ABCDEF12'
     );
+    // El formulario se cierra y al volver a abrirlo está limpio.
+    await fireEvent.click(screen.getByRole('button', { name: 'Registrar una devolución' }));
     expect(screen.getByLabelText('Cantidad devuelta de Producto ficticio')).toHaveValue(null);
     expect(screen.getByLabelText('Motivo de devolución de Producto ficticio')).toHaveValue('');
     expect(salesApi.receiveReturn).not.toHaveBeenCalled();
@@ -272,7 +281,7 @@ describe('SalesReturnsPanel', () => {
 
   it('busca evidencia con Enter sin enviar el borrador de devolución', async () => {
     permissions.set(['sales_returns:manage', 'sales_returns:read', 'documents:read'], false);
-    setup();
+    await setupWithForm();
 
     await screen.findByText(/SKU-FICT-01/);
     await fireEvent.input(screen.getByLabelText('Cantidad devuelta de Producto ficticio'), {
@@ -449,7 +458,7 @@ describe('SalesReturnsPanel', () => {
       lot_code: 'LOT-FICT-02'
     };
     salesApi.returnableAllocations.mockResolvedValue([allocation, secondAllocation]);
-    setup();
+    await setupWithForm();
 
     await screen.findByText(/HU-00001/);
     expect(screen.getByText(/entrega ENT-00001/)).toBeInTheDocument();
@@ -535,13 +544,15 @@ describe('SalesReturnsPanel', () => {
       'No se pudo cargar el flujo de devoluciones.'
     );
     await fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
-    expect(await screen.findByText(/Producto ficticio/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Registrar una devolución' })
+    ).toBeInTheDocument();
   });
 
   it('conserva el formulario y muestra un error si no se pudo crear el borrador', async () => {
     permissions.set(['sales_returns:manage'], false);
     salesApi.createReturn.mockRejectedValueOnce(new Error('server error'));
-    setup();
+    await setupWithForm();
 
     const quantity = await screen.findByLabelText('Cantidad devuelta de Producto ficticio');
     await fireEvent.input(quantity, { target: { value: '1' } });

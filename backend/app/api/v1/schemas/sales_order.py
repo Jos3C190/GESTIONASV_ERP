@@ -90,6 +90,15 @@ class AutoDeliveryOut(BaseModel):
     message: str | None = None
 
 
+class OrderBillingOut(BaseModel):
+    """Facturación y cobro del pedido (solo en la lista)."""
+
+    document_type: str
+    document_status: str
+    control_number: str | None
+    balance: Decimal | None
+
+
 class OrderOut(BaseModel):
     id: UUID
     company_id: UUID
@@ -145,6 +154,7 @@ class OrderOut(BaseModel):
     auto_delivery: AutoDeliveryOut | None = None
     created_at: datetime | None
     updated_at: datetime | None
+    billing: OrderBillingOut | None = None
 
 
 class OrderPage(BaseModel):

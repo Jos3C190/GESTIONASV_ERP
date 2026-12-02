@@ -3,6 +3,7 @@
   import { HttpError } from '#lib/api/client.ts';
   import { salesApi } from '#lib/api/sales.ts';
   import { formatUnitLabel } from '#lib/features/sales/unit-label.ts';
+  import { formatDay, formatQuantity } from '#lib/features/sales/quotation-labels.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { confirmation } from '#lib/stores/confirmation.svelte.ts';
@@ -536,7 +537,7 @@
                 <div>
                   <p class="font-mono font-semibold text-foreground">{delivery.code}</p>
                   <p class="mt-1 text-xs text-foreground-muted">
-                    {new Date(delivery.created_at).toLocaleString()}
+                    {formatDay(delivery.created_at)}
                   </p>
                 </div>
                 <span
@@ -549,22 +550,31 @@
                   <li class="px-3 py-2">
                     <p class="font-medium text-foreground">
                       {line.product_name}
-                      <span class="font-mono text-sm"
-                        >· {line.quantity_base} {formatUnitLabel(line.base_unit_name)}</span
+                      <span class="text-sm text-foreground-muted"
+                        >· {formatQuantity(line.quantity_base)}
+                        {formatUnitLabel(line.base_unit_name)}</span
                       >
                     </p>
-                    <ul class="mt-1 space-y-1 text-xs text-foreground-muted">
-                      {#each line.allocations as allocation (allocation.id)}
-                        <li>
-                          {allocation.handling_unit_code ?? allocation.handling_unit_id} · {allocation.quantity_base}
-                          {formatUnitLabel(line.base_unit_name)}{allocation.lot_code
-                            ? ` · Lote ${allocation.lot_code}`
-                            : ''}{#if allocation.movement_id}
-                            · Movimiento <span class="font-mono">{allocation.movement_id}</span
-                            >{/if}
-                        </li>
-                      {/each}
-                    </ul>
+                    <!-- Unidades logísticas y movimientos: para bodega y auditoría, a pedido. -->
+                    <details class="mt-1 text-xs text-foreground-muted">
+                      <summary class="cursor-pointer select-none hover:text-foreground"
+                        >Unidades y movimientos</summary
+                      >
+                      <ul class="mt-1 space-y-1">
+                        {#each line.allocations as allocation (allocation.id)}
+                          <li>
+                            {allocation.handling_unit_code ?? allocation.handling_unit_id} · {formatQuantity(
+                              allocation.quantity_base
+                            )}
+                            {formatUnitLabel(line.base_unit_name)}{allocation.lot_code
+                              ? ` · Lote ${allocation.lot_code}`
+                              : ''}{#if allocation.movement_id}
+                              · Movimiento <span class="font-mono">{allocation.movement_id}</span
+                              >{/if}
+                          </li>
+                        {/each}
+                      </ul>
+                    </details>
                   </li>
                 {/each}
               </ul>
