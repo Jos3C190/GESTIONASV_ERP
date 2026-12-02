@@ -5,6 +5,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Fondo de controles: varias pantallas usan `bg-background`; es la superficie.
+        background: 'rgb(var(--surface) / <alpha-value>)',
         surface: {
           DEFAULT: 'rgb(var(--surface) / <alpha-value>)',
           elevated: 'rgb(var(--surface-elevated) / <alpha-value>)',

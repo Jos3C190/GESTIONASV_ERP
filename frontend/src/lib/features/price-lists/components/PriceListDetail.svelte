@@ -302,7 +302,7 @@
       </div>
     {:else}
       <div
-        class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 border-b border-border px-4 py-2 text-xs font-medium uppercase tracking-wide text-foreground-muted md:grid"
+        class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_17rem] gap-3 border-b border-border px-4 py-2 text-xs font-medium uppercase tracking-wide text-foreground-muted md:grid"
       >
         <span>Producto</span><span>Unidad</span><span>Precio {vatText}</span><span
           >Próximo cambio</span
@@ -311,7 +311,7 @@
       <ul class="divide-y divide-border">
         {#each rows as row (`${row.unit.product_id}-${row.unit.variant_id}-${row.unit.unit_id}`)}
           <li
-            class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-3"
+            class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_17rem] md:items-center md:gap-3"
           >
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-foreground">{row.unit.name}</p>
@@ -344,7 +344,7 @@
                 <p class="text-xs text-foreground-muted">
                   Costo {row.cost ? formatPrice(row.cost) : 'sin registrar'}
                   {#if row.margin_percent !== null && row.margin_percent !== undefined}
-                    · <span class="font-medium {marginTone(row)}"
+                    · <span class="whitespace-nowrap font-medium {marginTone(row)}"
                       >margen {Number(row.margin_percent)} %</span
                     >
                     {#if row.below_cost}<Badge variant="danger">Bajo costo</Badge>
@@ -370,7 +370,7 @@
                 —
               {/if}
             </p>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2 md:justify-end">
               {#if canManage}
                 <Button variant="secondary" size="sm" onclick={() => openEditor(row)}>
                   {row.current ? 'Cambiar' : 'Fijar precio'}

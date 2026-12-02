@@ -1421,6 +1421,12 @@ async def test_sales_delivery_partial_cost_idempotency_concurrency_and_rollback(
     )
     own_read = await e2e_client.get(f"/api/v1/sales/returns/{race_id}", headers=branch_reader)
     assert own_read.status_code == 200, own_read.text
+    own_list = await e2e_client.get("/api/v1/sales/returns", headers=branch_reader)
+    assert own_list.status_code == 200, own_list.text
+    listed = next(row for row in own_list.json() if row["id"] == race_id)
+    # La lista trae el pedido de origen y el cliente, para no abrir cada venta.
+    assert listed["sale_code"]
+    assert listed["customer_name"] == "Cliente de prueba B07"
     for private_field in (
         "inventory_value",
         "average_unit_cost",

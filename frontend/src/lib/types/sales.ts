@@ -394,6 +394,9 @@ export interface SalesReturn {
   fiscal_adjustments?: SalesReturnFiscalAdjustment[];
   /** V8b1: pedidos que cambian esta devolución por otro producto. */
   exchange_orders?: { id: string; code: string; status: string }[];
+  /** Solo en la lista: pedido de origen y cliente. */
+  sale_code?: string | null;
+  customer_name?: string | null;
 }
 
 export interface SalesReturnFiscalAdjustment {

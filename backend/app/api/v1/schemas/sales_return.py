@@ -120,6 +120,9 @@ class SalesReturnOut(BaseModel):
     lines: list[SalesReturnLineOut]
     fiscal_adjustments: list[ReturnFiscalAdjustmentOut] = Field(default_factory=list)
     exchange_orders: list[ReturnExchangeOrderOut] = Field(default_factory=list)
+    #: Solo en la lista: pedido de origen y cliente.
+    sale_code: str | None = None
+    customer_name: str | None = None
 
 
 class SalesReturnableAllocationOut(BaseModel):

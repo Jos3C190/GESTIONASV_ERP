@@ -20,6 +20,8 @@ function document(status: SalesReturn['status'], code = 'DEV-00001'): SalesRetur
     sale_id: 'sale-123',
     code,
     status,
+    sale_code: 'PED-000045',
+    customer_name: 'Clínica San Rafael',
     notes: null,
     created_by_id: 'user-1',
     received_by_id: null,
@@ -60,24 +62,21 @@ describe('SalesReturnsList', () => {
     listReturns.mockReset().mockResolvedValue([document('received')]);
   });
 
-  it('muestra estado, artículo, entrega y acceso a la venta de origen', async () => {
+  it('muestra cliente, pedido, estado, artículo y acceso a la venta de origen', async () => {
     const row = document('received');
     row.lines[0]!.base_unit_name = 'Unidad (u) (u)';
     listReturns.mockResolvedValueOnce([row]);
     render(SalesReturnsList);
 
     expect(await screen.findByText('DEV-00001')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Café de prueba · SKU-CAFE-01 · 2\.000000 Unidad \(u\)/)
-    ).toBeInTheDocument();
+    expect(screen.getByText('Clínica San Rafael')).toBeInTheDocument();
+    expect(screen.getByText('PED-000045')).toBeInTheDocument();
+    expect(screen.getByText(/Café de prueba · SKU-CAFE-01 · 2 Unidad \(u\)/)).toBeInTheDocument();
     expect(screen.queryByText(/Unidad \(u\) \(u\)/)).not.toBeInTheDocument();
-    expect(screen.getAllByText('Recibida · pendiente de revisión')).toHaveLength(2);
-    const receivedBadge = screen
-      .getAllByText('Recibida · pendiente de revisión')
-      .find((element) => element.tagName === 'SPAN') as HTMLElement;
+    const receivedBadge = screen.getByText('Recibida · pendiente de revisión');
     expect(receivedBadge).toHaveClass('border-warning/30', 'bg-warning/10', 'text-warning');
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('link', { name: 'Abrir venta y gestionar' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'DEV-00001: revisar en el pedido' })).toHaveAttribute(
       'href',
       '/sales/sale-123#sales-returns-heading'
     );
@@ -92,20 +91,33 @@ describe('SalesReturnsList', () => {
     render(SalesReturnsList);
 
     expect(await screen.findByText('DEV-00002')).toBeInTheDocument();
-    const accepted = screen
-      .getAllByText('Aceptada')
-      .find((element) => element.tagName === 'SPAN') as HTMLElement;
-    const rejected = screen
-      .getAllByText('Rechazada')
-      .find((element) => element.tagName === 'SPAN') as HTMLElement;
+    const accepted = screen.getByText('Aceptada', { selector: 'span.rounded-full' });
+    const rejected = screen.getByText('Rechazada', { selector: 'span.rounded-full' });
     expect(accepted).toHaveClass('border-success/30', 'bg-success/10', 'text-success');
     expect(rejected).toHaveClass('border-danger/30', 'bg-danger/10', 'text-danger');
 
-    fireEvent.input(screen.getByLabelText('Buscar devolución, producto o entrega'), {
+    await fireEvent.click(screen.getByRole('button', { name: /Rechazada/ }));
+    expect(screen.queryByText('DEV-00001')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: /Todas/ }));
+
+    await fireEvent.input(screen.getByLabelText('Buscar devolución, producto o entrega'), {
       target: { value: 'NO-EXISTE' }
     });
     expect(screen.getByRole('status')).toHaveTextContent('Filtros aplicados · 0 de 2 resultados');
     expect(await screen.findByText('No hay resultados para estos filtros')).toBeInTheDocument();
+  });
+
+  it('pone primero las que esperan revisión y las filtra con «Por revisar»', async () => {
+    listReturns.mockResolvedValueOnce([
+      document('accepted'),
+      { ...document('received'), id: 'return-2', code: 'DEV-00002' }
+    ]);
+    render(SalesReturnsList);
+
+    const links = await screen.findAllByRole('link', { name: /DEV-0000/ });
+    expect(links[0]).toHaveAccessibleName('DEV-00002: revisar en el pedido');
+    await fireEvent.click(screen.getByRole('button', { name: /Por revisar/ }));
+    expect(screen.getAllByRole('link', { name: /DEV-0000/ })).toHaveLength(1);
   });
 
   it('distingue una lista vacía de una falla al consultar', async () => {
