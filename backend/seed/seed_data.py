@@ -187,10 +187,10 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.grupo_lorena.privacy_notice", "2026-11-16-v1", _privacy_notice),
     FollowUp("seed.grupo_lorena.price_lists", "2026-11-16-v2", _price_lists),
     FollowUp("seed.grupo_lorena.sales_discounts", "2026-11-16-v1", _sales_discounts),
-    FollowUp("seed.grupo_lorena.pos_catalog", "2026-12-02-v1", _pos_catalog),
+    FollowUp("seed.grupo_lorena.pos_catalog", "2026-12-02-v2", _pos_catalog),
     FollowUp("seed.grupo_lorena.operations", "2026-11-14-v1", _operations, demo_operations_enabled),
     FollowUp("seed.grupo_lorena.sales_month", "2026-11-26-v1", _sales_month, demo_sales_enabled),
-    FollowUp("seed.grupo_lorena.demo_pos", "2026-12-02-v1", _demo_pos, demo_pos_enabled),
+    FollowUp("seed.grupo_lorena.demo_pos", "2026-12-02-v2", _demo_pos, demo_pos_enabled),
 )
 
 
