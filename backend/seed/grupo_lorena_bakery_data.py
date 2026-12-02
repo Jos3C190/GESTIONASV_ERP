@@ -28,6 +28,14 @@ class BakeryProduct:
     unit_weight_kg: Decimal
     unit_volume_m3: Decimal
     keywords: tuple[str, ...] = ()
+    #: Foto de Unsplash (licencia libre de Unsplash), referenciada por URL: ``(id, autor)``.
+    photo: tuple[str, str] | None = None
+
+    @property
+    def image_url(self) -> str | None:
+        if self.photo is None:
+            return None
+        return f"https://images.unsplash.com/{self.photo[0]}?auto=format&fit=crop&w=600&q=70"
 
 
 BAKERY_SUBCATEGORY = "Pan y Pasteles"
@@ -45,6 +53,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.060"),
         D("0.0004"),
         ("pan", "francés", "baguette"),
+        ("photo-1757332914512-ffaf5b521ba8", "Daniel Dan"),
     ),
     BakeryProduct(
         "PRD-PAN-102",
@@ -57,6 +66,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.120"),
         D("0.0008"),
         ("semita", "piña", "pan dulce"),
+        ("photo-1649568930341-75633a608a89", "Prithvish Chakravarti"),
     ),
     BakeryProduct(
         "PRD-PAN-103",
@@ -69,6 +79,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.150"),
         D("0.0006"),
         ("quesadilla", "pan dulce"),
+        ("photo-1574684117906-450bb1498b8a", "Obi"),
     ),
     BakeryProduct(
         "PRD-PAN-104",
@@ -81,6 +92,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("0.070"),
         D("0.0005"),
         ("cuernito", "croissant", "hojaldre"),
+        ("photo-1565182363525-f95648bbeee0", "Sergio Arze"),
     ),
     BakeryProduct(
         "PRD-PAS-105",
@@ -93,6 +105,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("1.400"),
         D("0.0090"),
         ("pastel", "chocolate"),
+        ("photo-1578985545062-69928b1d9587", "David Holifield"),
     ),
     BakeryProduct(
         "PRD-PAS-106",
@@ -105,6 +118,7 @@ BAKERY: tuple[BakeryProduct, ...] = (
         D("1.600"),
         D("0.0090"),
         ("pastel", "tres leches"),
+        ("photo-1641848421644-a1603f016f51", "Léo Roza"),
     ),
 )
 BAKERY_BY_SKU = {product.sku: product for product in BAKERY}

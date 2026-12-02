@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Un día de caja de la cajera de demostración de la Matriz (`SEED_DEMO_POS`): abre su turno si no lo
+ * Un día de caja de la cajera de demostración de Roosevelt (`SEED_DEMO_POS`): abre su turno si no lo
  * tiene, vende pan en efectivo, imprime el tiquete y devuelve la venta con el PIN del supervisor.
  *
  * Variables: E2E_POS_CASHIER_PASSWORD, E2E_POS_SUPERVISOR_PIN y, si se cambiaron,
- * E2E_POS_CASHIER_USER (caja.matriz) y E2E_POS_SUPERVISOR_NAME (Roberto Alvarado).
+ * E2E_POS_CASHIER_USER (caja.roosevelt) y E2E_POS_SUPERVISOR_NAME (Roberto Alvarado).
  */
-const cashier = process.env.E2E_POS_CASHIER_USER ?? 'caja.matriz';
+const cashier = process.env.E2E_POS_CASHIER_USER ?? 'caja.roosevelt';
 const password = process.env.E2E_POS_CASHIER_PASSWORD ?? '';
 const pin = process.env.E2E_POS_SUPERVISOR_PIN ?? '';
 const supervisorName = process.env.E2E_POS_SUPERVISOR_NAME ?? 'Roberto Alvarado';

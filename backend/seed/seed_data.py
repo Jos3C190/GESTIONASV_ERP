@@ -30,7 +30,7 @@ its next start:
 * the demonstration operation (``seed_grupo_lorena_operations``), which creates
   purchase and inventory documents, only with ``SEED_DEMO_OPERATIONS=true`` and
   never when ``ENVIRONMENT=production``;
-* the demo till of the Matriz (``seed_grupo_lorena_pos``): cashier and supervisor with
+* the demo till of the Roosevelt store (``seed_grupo_lorena_pos``): cashier and supervisor with
   their passwords and PIN from ``SEED_POS_*``, register, showcase and the day's bakery
   production, only with ``SEED_DEMO_POS=true`` and never in production.
 
@@ -82,7 +82,7 @@ def demo_operations_enabled() -> bool:
 
 
 def demo_pos_enabled() -> bool:
-    """La caja de demostración de la Matriz (V6f): opcional y nunca en producción."""
+    """La caja de demostración de la tienda Roosevelt (V6f): opcional y nunca en producción."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
     return _flag("SEED_DEMO_POS") and not production
 

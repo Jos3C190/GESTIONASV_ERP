@@ -108,6 +108,8 @@ class CatalogItemOut(BaseModel):
     base_unit: str
     next_expiry: date | None
     units: list[CatalogUnitOut]
+    image_url: str | None = None
+    category: str | None = None
 
 
 class CatalogOut(BaseModel):

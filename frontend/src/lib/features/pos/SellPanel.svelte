@@ -17,6 +17,7 @@
     Taxpayer
   } from '#lib/types/pos.ts';
   import PaymentDialog from './PaymentDialog.svelte';
+  import ProductThumb from './ProductThumb.svelte';
   import SaleDone from './SaleDone.svelte';
   import TaxpayerPicker from './TaxpayerPicker.svelte';
   import { formatMoney, idempotencyKey } from './format.ts';
@@ -61,9 +62,26 @@
   let key = $state(idempotencyKey('venta'));
   let searchInput = $state<HTMLInputElement | null>(null);
   let previewTicket = 0;
+  /** Categoría elegida en los filtros; vacío es «Todo». */
+  let category = $state('');
+  /** En el teléfono el carrito se abre como hoja desde abajo. */
+  let cartOpen = $state(false);
+  /** Líneas con el campo de descuento a la vista. */
+  let discountOpen = $state<Record<string, boolean>>({});
+
+  const categories = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const item of catalog?.items ?? []) {
+      const name = item.category ?? 'Otros';
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'));
+  });
 
   const visible = $derived.by(() => {
-    const items = catalog?.items ?? [];
+    const items = (catalog?.items ?? []).filter(
+      (item) => !category || (item.category ?? 'Otros') === category
+    );
     const term = search.trim().toLocaleLowerCase('es');
     if (!term) return items;
     return items.filter(
@@ -72,6 +90,25 @@
         item.sku.toLocaleLowerCase('es').includes(term)
     );
   });
+
+  /** Piezas de cada producto que ya van en el carrito (para la marca en la tarjeta). */
+  const inCart = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const line of cart)
+      counts.set(
+        line.item.inventory_item_id,
+        (counts.get(line.item.inventory_item_id) ?? 0) + Number(line.quantity || 0)
+      );
+    return counts;
+  });
+  const pieces = $derived(cart.reduce((sum, line) => sum + Number(line.quantity || 0), 0));
+
+  function available(item: CatalogItem): string {
+    const value = Number(item.sellable);
+    const amount = value.toLocaleString('es-SV', { maximumFractionDigits: 3 });
+    if (item.base_unit === 'u') return `${amount} ${value === 1 ? 'disponible' : 'disponibles'}`;
+    return `${amount} ${item.base_unit} disponibles`;
+  }
 
   function quantity(value: string): string {
     const number = Number(value);
@@ -140,6 +177,7 @@
 
   function remove(line: CartItem) {
     cart = cart.filter((item) => item !== line);
+    if (cart.length === 0) cartOpen = false;
   }
 
   const discountsValid = $derived(cart.every((line) => discountValid(line.discount)));
@@ -218,6 +256,8 @@
   function next() {
     done = null;
     cart = [];
+    discountOpen = {};
+    cartOpen = false;
     taxpayer = null;
     preview = null;
     key = idempotencyKey('venta');
@@ -226,24 +266,129 @@
   }
 </script>
 
+{#snippet totals()}
+  <div class="space-y-1 text-sm">
+    {#if preview}
+      <div class="flex justify-between text-foreground-muted">
+        <!-- El subtotal del servidor ya trae restado el descuento: se muestra el bruto. -->
+        <span>Subtotal</span><span class="tabular-nums" data-testid="sale-gross"
+          >{formatMoney(
+            (
+              (Math.round(Number(preview.subtotal) * 100) +
+                Math.round(Number(preview.total_discount) * 100)) /
+              100
+            ).toFixed(2)
+          )}</span
+        >
+      </div>
+      {#if Number(preview.total_discount) > 0}<div class="flex justify-between text-success">
+          <span>Descuento</span><span class="tabular-nums"
+            >−{formatMoney(preview.total_discount)}</span
+          >
+        </div>{/if}
+      {#if preview.document_type === '03'}<div class="flex justify-between text-foreground-muted">
+          <span>IVA 13 %</span><span class="tabular-nums">{formatMoney(preview.vat)}</span>
+        </div>{/if}
+      {#if Number(preview.vat_withheld) > 0}<div class="flex justify-between text-foreground-muted">
+          <span>IVA retenido</span><span class="tabular-nums"
+            >−{formatMoney(preview.vat_withheld)}</span
+          >
+        </div>{/if}
+      {#if Number(preview.vat_perceived) > 0}<div
+          class="flex justify-between text-foreground-muted"
+        >
+          <span>IVA percibido</span><span class="tabular-nums"
+            >{formatMoney(preview.vat_perceived)}</span
+          >
+        </div>{/if}
+    {/if}
+    <div class="flex items-baseline justify-between pt-1">
+      <span class="font-semibold text-foreground">Total</span>
+      <span class="text-2xl font-bold tabular-nums text-foreground" data-testid="sale-total"
+        >{preview ? formatMoney(preview.total) : '$0.00'}</span
+      >
+    </div>
+    {#if previewError}<p class="text-sm text-danger" role="alert">{previewError}</p>{/if}
+    {#if preview?.requires_authorization}
+      <p
+        class="rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-foreground"
+        data-testid="needs-supervisor"
+      >
+        El descuento pasa de tu tope: al cobrar, un supervisor lo autoriza con su PIN.
+      </p>
+    {/if}
+    <Button
+      size="lg"
+      class="mt-2 h-14 w-full text-base"
+      disabled={!preview || previewing || !discountsValid || cartLines.length === 0}
+      onclick={() => {
+        saleError = null;
+        paying = true;
+      }}
+    >
+      {preview ? `Cobrar ${formatMoney(preview.total)}` : 'Cobrar'}
+    </Button>
+  </div>
+{/snippet}
+
 {#if done}
   <SaleDone sale={done} onnext={next} />
 {:else}
-  <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-    <section class="space-y-3" aria-label="Productos">
-      <input
-        bind:this={searchInput}
-        class="h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-foreground placeholder:text-foreground-subtle focus:border-primary focus:outline-none"
-        placeholder="Buscar o escanear el código de barras"
-        aria-label="Buscar producto o escanear"
-        autocomplete="off"
-        bind:value={search}
-        onkeydown={onSearchKey}
-      />
+  <div
+    class="grid grid-cols-[minmax(0,1fr)] gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-0"
+  >
+    <section class="min-w-0 space-y-3" aria-label="Productos">
+      <div class="relative">
+        <svg
+          class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-foreground-subtle"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg
+        >
+        <input
+          bind:this={searchInput}
+          class="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-4 text-base text-foreground placeholder:text-foreground-subtle focus:border-primary focus:outline-none"
+          placeholder="Buscar por nombre o escanear el código de barras"
+          aria-label="Buscar producto o escanear"
+          autocomplete="off"
+          bind:value={search}
+          onkeydown={onSearchKey}
+        />
+      </div>
+
+      {#if categories.length > 1}
+        <div
+          class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+          role="group"
+          aria-label="Categorías"
+        >
+          {#each [['', catalog?.items.length ?? 0] as [string, number], ...categories] as [name, count] (name)}
+            <button
+              type="button"
+              aria-pressed={category === name}
+              class={[
+                'flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
+                category === name
+                  ? 'border-foreground bg-foreground text-surface'
+                  : 'border-border bg-surface text-foreground hover:bg-surface-hover'
+              ]}
+              onclick={() => (category = name)}
+            >
+              {name || 'Todo'}
+              <span class={category === name ? 'opacity-70' : 'text-foreground-subtle'}
+                >{count}</span
+              >
+            </button>
+          {/each}
+        </div>
+      {/if}
+
       {#if loading}
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]">
           {#each [1, 2, 3, 4, 5, 6] as item (item)}<div
-              class="h-24 rounded-xl skeleton"
+              class="aspect-[4/5] rounded-2xl skeleton"
             ></div>{/each}
         </div>
       {:else if error}
@@ -258,9 +403,22 @@
         </div>
       {:else if (catalog?.items.length ?? 0) === 0}
         <div
-          class="flex flex-col items-center rounded-xl border border-border bg-surface p-10 text-center"
+          class="flex flex-col items-center rounded-2xl border border-border bg-surface p-10 text-center"
         >
-          <p class="font-semibold text-foreground">La vitrina está vacía</p>
+          <span
+            class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-foreground-subtle"
+            aria-hidden="true"
+          >
+            <svg
+              class="h-6 w-6"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              ><path d="M3 9h18l-2 11H5L3 9Z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></svg
+            >
+          </span>
+          <p class="mt-3 font-semibold text-foreground">La vitrina está vacía</p>
           <p class="mt-1 max-w-sm text-sm text-foreground-muted">
             Pide al supervisor que pase productos a vitrina para poder venderlos.
           </p>
@@ -269,31 +427,52 @@
         <p
           class="rounded-xl border border-border bg-surface p-6 text-center text-sm text-foreground-muted"
         >
-          Nada coincide con «{search}». Pulsa Enter para buscar el código.
+          Nada coincide con «{search}». Pulsa Enter para buscar el código de barras.
         </p>
       {:else}
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]">
           {#each visible as item (item.inventory_item_id)}
             {@const unit = item.units[0]}
+            {@const count = inCart.get(item.inventory_item_id) ?? 0}
             <button
               type="button"
-              class="flex min-h-24 flex-col rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              class={[
+                'group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                count > 0
+                  ? 'border-primary ring-1 ring-primary'
+                  : 'border-border hover:border-foreground-subtle hover:shadow-sm'
+              ]}
+              aria-label={`Agregar ${item.name}`}
               onclick={() => add(item)}
             >
-              <span class="line-clamp-2 text-sm font-semibold text-foreground">{item.name}</span>
-              <span class="mt-auto flex items-end justify-between gap-2 pt-2">
-                <span class="text-base font-bold tabular-nums text-foreground">
-                  {unit?.list_price
-                    ? formatMoney(unit.list_price)
-                    : 'Sin precio'}{#if unit?.list_price && catalog && !catalog.prices_include_vat}<span
-                      class="text-xs font-normal text-foreground-muted"
-                    >
-                      + IVA</span
-                    >{/if}
-                </span>
-                <span class="text-xs tabular-nums text-foreground-muted"
-                  >{quantity(item.sellable)} {item.base_unit}</span
+              <ProductThumb
+                name={item.name}
+                src={item.image_url}
+                category={item.category}
+                class="aspect-[4/3] w-full text-3xl"
+              />
+              {#if count > 0}
+                <span
+                  class="absolute right-2 top-2 min-w-7 rounded-full bg-primary px-2 py-0.5 text-center text-sm font-bold tabular-nums text-primary-foreground shadow"
+                  data-testid="in-cart">{quantity(String(count))}</span
                 >
+              {/if}
+              <span class="flex flex-1 flex-col gap-1 p-3">
+                <span class="line-clamp-2 text-sm font-semibold leading-snug text-foreground"
+                  >{item.name}</span
+                >
+                <span class="mt-auto flex items-end justify-between gap-2">
+                  <span class="text-lg font-bold tabular-nums text-foreground">
+                    {unit?.list_price
+                      ? formatMoney(unit.list_price)
+                      : 'Sin precio'}{#if unit?.list_price && catalog && !catalog.prices_include_vat}<span
+                        class="text-xs font-normal text-foreground-muted"
+                      >
+                        + IVA</span
+                      >{/if}
+                  </span>
+                </span>
+                <span class="text-xs tabular-nums text-foreground-muted">{available(item)}</span>
               </span>
             </button>
           {/each}
@@ -301,185 +480,229 @@
       {/if}
     </section>
 
+    {#if cartOpen}
+      <button
+        type="button"
+        class="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
+        aria-label="Cerrar la venta"
+        onclick={() => (cartOpen = false)}
+      ></button>
+    {/if}
     <aside
-      class="flex min-w-0 flex-col rounded-xl border border-border bg-surface"
+      class={[
+        'min-w-0 flex-col border-border bg-surface',
+        'lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:rounded-2xl lg:border',
+        cartOpen
+          ? 'fixed inset-x-0 bottom-0 z-40 flex max-h-[88dvh] rounded-t-2xl border-t shadow-2xl'
+          : 'hidden'
+      ]}
       aria-label="Venta en curso"
     >
-      <div class="flex items-center justify-between gap-2 border-b border-border p-3">
+      <div class="flex justify-center pt-2 lg:hidden" aria-hidden="true">
+        <span class="h-1.5 w-10 rounded-full bg-border"></span>
+      </div>
+      <div class="flex items-center justify-between gap-2 border-b border-border p-4">
         <div class="min-w-0">
-          <p class="text-xs text-foreground-muted">{taxpayer ? 'Crédito fiscal' : 'Factura'}</p>
+          <p class="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+            {taxpayer ? 'Crédito fiscal' : 'Factura'}
+          </p>
           <p class="truncate text-sm font-semibold text-foreground">
             {taxpayer ? taxpayer.name : 'Consumidor final'}
           </p>
         </div>
-        {#if taxpayer}
-          <Button variant="ghost" size="sm" onclick={() => (taxpayer = null)}>Quitar</Button>
-        {:else}
-          <Button variant="secondary" size="sm" onclick={() => (picking = true)}
-            >Crédito fiscal</Button
+        <div class="flex shrink-0 items-center gap-1">
+          {#if taxpayer}
+            <Button variant="ghost" size="sm" onclick={() => (taxpayer = null)}>Quitar</Button>
+          {:else}
+            <Button variant="secondary" size="sm" onclick={() => (picking = true)}
+              >Crédito fiscal</Button
+            >
+          {/if}
+          <button
+            type="button"
+            class="flex h-9 w-9 items-center justify-center rounded-lg text-foreground-muted hover:bg-surface-hover lg:hidden"
+            aria-label="Seguir agregando productos"
+            onclick={() => (cartOpen = false)}
           >
-        {/if}
+            <svg
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg
+            >
+          </button>
+        </div>
       </div>
-      <ul class="max-h-[45vh] flex-1 divide-y divide-border overflow-y-auto">
+      <ul class="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
         {#each cart as line (line.key)}
           {@const priced =
             preview?.lines[cart.filter((item) => Number(item.quantity) > 0).indexOf(line)]}
-          <li class="p-3">
-            <div class="flex items-start justify-between gap-2">
-              <span class="text-sm font-medium text-foreground">{line.item.name}</span>
-              <button
-                type="button"
-                class="text-xs text-foreground-muted hover:text-danger"
-                aria-label={`Quitar ${line.item.name}`}
-                onclick={() => remove(line)}>Quitar</button
-              >
-            </div>
-            <div class="mt-2 flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                class="h-9 w-9 shrink-0 rounded-lg border border-border text-lg"
-                aria-label={`Una menos de ${line.item.name}`}
-                onclick={() => setQuantity(line, String(Math.max(0, Number(line.quantity) - 1)))}
-                >−</button
-              >
-              <input
-                class="h-9 w-14 shrink-0 rounded-lg border border-border bg-surface text-center text-sm tabular-nums"
-                inputmode="decimal"
-                aria-label={`Cantidad de ${line.item.name}`}
-                value={line.quantity}
-                oninput={(event) =>
-                  setQuantity(line, (event.currentTarget as HTMLInputElement).value)}
-              />
-              <button
-                type="button"
-                class="h-9 w-9 shrink-0 rounded-lg border border-border text-lg"
-                aria-label={`Una más de ${line.item.name}`}
-                onclick={() => setQuantity(line, String(Number(line.quantity) + 1))}>+</button
-              >
-              {#if line.item.units.length > 1}
-                <select
-                  class="h-9 min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2 text-sm"
-                  aria-label={`Unidad de ${line.item.name}`}
-                  value={String(line.unitId)}
-                  onchange={(event) =>
-                    (cart = cart.map((item) =>
-                      item === line
-                        ? {
-                            ...item,
-                            unitId: Number((event.currentTarget as HTMLSelectElement).value)
-                          }
-                        : item
-                    ))}
+          {@const showDiscount = discountOpen[line.key] || line.discount.trim() !== ''}
+          <li class="flex gap-3 p-3">
+            <ProductThumb
+              name={line.item.name}
+              src={line.item.image_url}
+              category={line.item.category}
+              class="h-12 w-12 shrink-0 rounded-lg text-lg"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-sm font-medium leading-snug text-foreground"
+                  >{line.item.name}</span
                 >
-                  {#each line.item.units as unit (unit.unit_id)}<option value={String(unit.unit_id)}
-                      >{unit.unit_name}</option
-                    >{/each}
-                </select>
+                <span class="shrink-0 text-sm font-semibold tabular-nums text-foreground"
+                  >{priced ? formatMoney(priced.line_total) : '—'}</span
+                >
+              </div>
+              <p class="text-xs tabular-nums text-foreground-muted">
+                {priced
+                  ? `${formatMoney(priced.unit_price)} c/u`
+                  : ' '}{#if priced && Number(priced.discount_percent) > 0}
+                  · <span class="text-success">−{Number(priced.discount_percent)} %</span>{/if}
+              </p>
+              <div class="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+                <div class="flex items-center rounded-lg border border-border">
+                  <button
+                    type="button"
+                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover"
+                    aria-label={`Una menos de ${line.item.name}`}
+                    onclick={() =>
+                      setQuantity(line, String(Math.max(0, Number(line.quantity) - 1)))}>−</button
+                  >
+                  <input
+                    class="h-9 w-12 border-x border-border bg-surface text-center text-sm tabular-nums"
+                    inputmode="decimal"
+                    aria-label={`Cantidad de ${line.item.name}`}
+                    value={line.quantity}
+                    oninput={(event) =>
+                      setQuantity(line, (event.currentTarget as HTMLInputElement).value)}
+                  />
+                  <button
+                    type="button"
+                    class="h-9 w-9 text-lg text-foreground hover:bg-surface-hover"
+                    aria-label={`Una más de ${line.item.name}`}
+                    onclick={() => setQuantity(line, String(Number(line.quantity) + 1))}>+</button
+                  >
+                </div>
+                {#if line.item.units.length > 1}
+                  <select
+                    class="h-9 min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2 text-sm"
+                    aria-label={`Unidad de ${line.item.name}`}
+                    value={String(line.unitId)}
+                    onchange={(event) =>
+                      (cart = cart.map((item) =>
+                        item === line
+                          ? {
+                              ...item,
+                              unitId: Number((event.currentTarget as HTMLSelectElement).value)
+                            }
+                          : item
+                      ))}
+                  >
+                    {#each line.item.units as unit (unit.unit_id)}<option
+                        value={String(unit.unit_id)}>{unit.unit_name}</option
+                      >{/each}
+                  </select>
+                {/if}
+                <span class="ml-auto flex items-center gap-1">
+                  {#if !showDiscount}
+                    <button
+                      type="button"
+                      class="h-9 rounded-lg px-2 text-xs font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                      onclick={() => (discountOpen = { ...discountOpen, [line.key]: true })}
+                      >Descuento</button
+                    >
+                  {/if}
+                  <button
+                    type="button"
+                    class="flex h-9 w-9 items-center justify-center rounded-lg text-foreground-muted hover:bg-danger/10 hover:text-danger"
+                    aria-label={`Quitar ${line.item.name}`}
+                    onclick={() => remove(line)}
+                  >
+                    <svg
+                      class="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                      ><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg
+                    >
+                  </button>
+                </span>
+              </div>
+              {#if showDiscount}
+                <label class="mt-2 flex items-center gap-2 text-xs text-foreground-muted">
+                  Descuento
+                  <input
+                    class={[
+                      'h-8 w-20 rounded-lg border bg-surface px-2 text-right text-sm tabular-nums text-foreground',
+                      discountValid(line.discount) ? 'border-border' : 'border-danger'
+                    ]}
+                    inputmode="decimal"
+                    placeholder={priced ? String(Number(priced.discount_percent)) : '0'}
+                    title="Vacío: el descuento del cliente o de la lista; escribe otro para cambiarlo."
+                    aria-label={`Descuento de ${line.item.name} en porcentaje`}
+                    aria-invalid={!discountValid(line.discount)}
+                    value={line.discount}
+                    oninput={(event) =>
+                      setDiscount(line, (event.currentTarget as HTMLInputElement).value)}
+                  />
+                  %
+                </label>
               {/if}
-              <span class="ml-auto shrink-0 text-sm font-semibold tabular-nums"
-                >{priced ? formatMoney(priced.line_total) : '—'}</span
-              >
-            </div>
-            <div class="mt-2 flex items-center justify-between gap-2 text-xs text-foreground-muted">
-              <span class="tabular-nums"
-                >{priced ? `${formatMoney(priced.unit_price)} c/u` : ''}</span
-              >
-              <label class="flex items-center gap-1.5">
-                Desc.
-                <input
-                  class={[
-                    'h-8 w-16 rounded-lg border bg-surface px-2 text-right text-sm tabular-nums text-foreground',
-                    discountValid(line.discount) ? 'border-border' : 'border-danger'
-                  ]}
-                  inputmode="decimal"
-                  placeholder={priced ? String(Number(priced.discount_percent)) : '0'}
-                  title="Vacío: el descuento del cliente o de la lista; escribe otro para cambiarlo."
-                  aria-label={`Descuento de ${line.item.name} en porcentaje`}
-                  aria-invalid={!discountValid(line.discount)}
-                  value={line.discount}
-                  oninput={(event) =>
-                    setDiscount(line, (event.currentTarget as HTMLInputElement).value)}
-                />
-                %
-              </label>
             </div>
           </li>
         {:else}
-          <li class="p-6 text-center text-sm text-foreground-muted">
-            Toca un producto o escanéalo para empezar.
+          <li class="flex flex-col items-center gap-2 p-8 text-center">
+            <span
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-foreground-subtle"
+              aria-hidden="true"
+            >
+              <svg
+                class="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                ><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path
+                  d="M2 3h3l2.5 12h12L22 7H6.2"
+                /></svg
+              >
+            </span>
+            <p class="text-sm font-medium text-foreground">Aún no hay productos</p>
+            <p class="text-sm text-foreground-muted">Toca un producto o escanéalo para empezar.</p>
           </li>
         {/each}
       </ul>
-      <div class="space-y-1 border-t border-border p-3 text-sm">
-        {#if preview}
-          <div class="flex justify-between text-foreground-muted">
-            <!-- El subtotal del servidor ya trae restado el descuento: se muestra el bruto. -->
-            <span>Subtotal</span><span class="tabular-nums" data-testid="sale-gross"
-              >{formatMoney(
-                (
-                  (Math.round(Number(preview.subtotal) * 100) +
-                    Math.round(Number(preview.total_discount) * 100)) /
-                  100
-                ).toFixed(2)
-              )}</span
-            >
-          </div>
-          {#if Number(preview.total_discount) > 0}<div
-              class="flex justify-between text-foreground-muted"
-            >
-              <span>Descuento</span><span class="tabular-nums"
-                >−{formatMoney(preview.total_discount)}</span
-              >
-            </div>{/if}
-          {#if preview.document_type === '03'}<div
-              class="flex justify-between text-foreground-muted"
-            >
-              <span>IVA</span><span class="tabular-nums">{formatMoney(preview.vat)}</span>
-            </div>{/if}
-          {#if Number(preview.vat_withheld) > 0}<div
-              class="flex justify-between text-foreground-muted"
-            >
-              <span>IVA retenido</span><span class="tabular-nums"
-                >−{formatMoney(preview.vat_withheld)}</span
-              >
-            </div>{/if}
-          {#if Number(preview.vat_perceived) > 0}<div
-              class="flex justify-between text-foreground-muted"
-            >
-              <span>IVA percibido</span><span class="tabular-nums"
-                >{formatMoney(preview.vat_perceived)}</span
-              >
-            </div>{/if}
-        {/if}
-        <div class="flex items-baseline justify-between pt-1">
-          <span class="font-semibold text-foreground">Total</span>
-          <span class="text-2xl font-bold tabular-nums text-foreground" data-testid="sale-total"
-            >{preview ? formatMoney(preview.total) : '$0.00'}</span
-          >
-        </div>
-        {#if previewError}<p class="text-sm text-danger" role="alert">{previewError}</p>{/if}
-        {#if preview?.requires_authorization}
-          <p
-            class="rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-foreground"
-            data-testid="needs-supervisor"
-          >
-            El descuento pasa de tu tope: al cobrar, un supervisor lo autoriza con su PIN.
-          </p>
-        {/if}
-        <Button
-          size="lg"
-          class="mt-2 w-full"
-          disabled={!preview || previewing || !discountsValid || cartLines.length === 0}
-          onclick={() => {
-            saleError = null;
-            paying = true;
-          }}
-        >
-          {preview ? `Cobrar ${formatMoney(preview.total)}` : 'Cobrar'}
-        </Button>
-      </div>
+      <div class="border-t border-border p-4">{@render totals()}</div>
     </aside>
   </div>
+
+  {#if !cartOpen}
+    <div
+      class="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 backdrop-blur lg:hidden"
+    >
+      <button
+        type="button"
+        class="flex h-14 w-full items-center justify-between gap-3 rounded-xl bg-primary px-4 text-primary-foreground disabled:opacity-50"
+        disabled={cart.length === 0}
+        onclick={() => (cartOpen = true)}
+      >
+        <span class="text-sm font-medium"
+          >{cart.length === 0
+            ? 'Agrega productos'
+            : `${quantity(String(pieces))} ${pieces === 1 ? 'artículo' : 'artículos'}`}</span
+        >
+        <span class="flex items-center gap-2 text-base font-bold tabular-nums"
+          >{preview ? formatMoney(preview.total) : '$0.00'}
+          <span class="text-sm font-semibold">Ver venta</span></span
+        >
+      </button>
+    </div>
+  {/if}
 
   {#if preview}
     <PaymentDialog

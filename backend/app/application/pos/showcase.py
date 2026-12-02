@@ -39,7 +39,9 @@ _TZ = ZoneInfo("America/El_Salvador")
 _ITEM_NAME = """
     COALESCE(v.name_override, p.name) AS product_name,
     COALESCE(v.sku, p.sku) AS sku,
-    u.symbol AS unit_symbol
+    u.symbol AS unit_symbol,
+    (p.can_sell AND p.is_active AND p.deleted_at IS NULL AND p.lifecycle_status = 'active')
+        AS for_sale
 """
 _ITEM_JOINS = """
     JOIN inventory_items i ON i.company_id = h.company_id AND i.id = h.inventory_item_id
@@ -113,6 +115,8 @@ class ShowcaseStock:
     expired: Decimal
     next_expiry: date | None
     units: tuple[ShowcaseUnit, ...]
+    #: Un producto que dejó de venderse (insumo, inactivo) se devuelve a la bodega.
+    for_sale: bool = True
 
 
 @dataclass(frozen=True)
@@ -350,6 +354,7 @@ class PosShowcaseService:
                     expired=expired,
                     next_expiry=min(future) if future else None,
                     units=parsed,
+                    for_sale=bool(first.for_sale),
                 )
             )
         return result
@@ -505,6 +510,108 @@ class PosShowcaseService:
                 },
             )
             return uuid.UUID(str(movement["id"])), True
+
+    # --- devolver a la bodega ----------------------------------------------------------------------
+
+    async def return_units(
+        self,
+        company_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        handling_unit_ids: Sequence[uuid.UUID],
+        actor_id: uuid.UUID,
+        idempotency_key: str,
+    ) -> tuple[uuid.UUID, bool, uuid.UUID]:
+        """Saca unidades de la vitrina a una ubicación de su bodega y las deja cerradas otra vez.
+
+        Lo que queda en la unidad vuelve a la bodega sin pérdida (un traslado en el kardex): sirve para
+        un producto que dejó de venderse o que pasó a vitrina por error. Devuelve el movimiento, si es
+        nuevo y la ubicación de destino.
+        """
+        key = f"pos-showcase-return:{_key(idempotency_key)}"
+        if not handling_unit_ids or len(set(handling_unit_ids)) != len(handling_unit_ids):
+            raise BusinessRuleError(
+                "Elige las unidades que vuelven a la bodega, sin repetirlas.",
+                code="pos_showcase_units_required",
+            )
+        showcase = await self.showcase(company_id, branch_id, lock=True)
+        existing = (
+            await self.session.execute(
+                text(
+                    "SELECT m.id, l.to_location_id FROM inventory_movements m "
+                    "JOIN inventory_movement_lines l ON l.movement_id = m.id "
+                    "WHERE m.company_id = :company AND m.idempotency_key = :key LIMIT 1"
+                ),
+                {"company": company_id, "key": key},
+            )
+        ).first()
+        if existing is not None:
+            return existing.id, False, existing.to_location_id
+        async with self.session.begin_nested():
+            units = (
+                await self.session.execute(
+                    text(
+                        "SELECT id, inventory_item_id, quantity_base FROM inventory_handling_units "
+                        "WHERE company_id = :company AND id = ANY(:ids) AND location_id = :showcase "
+                        "AND closed_at IS NULL AND stock_status = 'available' AND quantity_base > 0 "
+                        "ORDER BY id FOR UPDATE"
+                    ),
+                    {
+                        "company": company_id,
+                        "ids": list(handling_unit_ids),
+                        "showcase": showcase.location_id,
+                    },
+                )
+            ).all()
+            if len(units) != len(handling_unit_ids):
+                raise ConflictError(
+                    "Una de las unidades ya no está en la vitrina.",
+                    code="pos_showcase_unit_not_in_showcase",
+                )
+            destination = await self.session.scalar(
+                text(
+                    "SELECT l.id FROM locations l LEFT JOIN inventory_handling_units h "
+                    "ON h.location_id = l.id AND h.closed_at IS NULL AND h.quantity_base > 0 "
+                    "WHERE l.warehouse_id = :warehouse AND l.id <> :showcase AND l.storage_eligible "
+                    "AND l.is_active AND l.deleted_at IS NULL AND l.lifecycle_status = 'active' "
+                    "AND l.location_type NOT IN ('virtual', 'showcase', 'vehicle') "
+                    "GROUP BY l.id, l.code ORDER BY count(h.id), l.code LIMIT 1"
+                ),
+                {"warehouse": showcase.warehouse_id, "showcase": showcase.location_id},
+            )
+            if destination is None:
+                raise BusinessRuleError(
+                    "La bodega de la vitrina no tiene una ubicación de almacenamiento activa.",
+                    code="pos_showcase_no_storage",
+                )
+            # Se cierra antes de moverla: el motor no traslada una unidad abierta en vitrina.
+            await self.session.execute(
+                text(
+                    "UPDATE inventory_handling_units SET opened_at = NULL, opened_by_id = NULL "
+                    "WHERE company_id = :company AND id = ANY(:ids)"
+                ),
+                {"company": company_id, "ids": list(handling_unit_ids)},
+            )
+            movement = await _post_movement(
+                self.session,
+                company_id=company_id,
+                actor_id=actor_id,
+                movement_type="transfer",
+                idempotency_key=key,
+                source_reference=f"pos_showcase_return:{showcase.id}",
+                lines=[
+                    {
+                        "inventory_item_id": row.inventory_item_id,
+                        "handling_unit_id": row.id,
+                        "from_location_id": showcase.location_id,
+                        "from_stock_status": "available",
+                        "to_location_id": destination,
+                        "to_stock_status": "available",
+                        "quantity_base": Decimal(row.quantity_base),
+                    }
+                    for row in units
+                ],
+            )
+            return uuid.UUID(str(movement["id"])), True, uuid.UUID(str(destination))
 
     # --- consumo FEFO ----------------------------------------------------------------------------
 

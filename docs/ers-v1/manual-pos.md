@@ -88,6 +88,9 @@ La **vitrina** es la existencia suelta del mostrador. Cada sucursal tiene una, d
   muchas unidades en la bodega la lista muestra las primeras 200; busca por nombre o código para ver otras.
 - **Existencias**: por producto, lo que se puede vender y lo vencido, con el próximo vencimiento. La caja vende
   primero lo que vence antes y nunca lo vencido.
+- **Devolver a bodega**: en Existencias, lo que ya no se vende (marcado **No se vende**, como un insumo) o lo que
+  pasó a vitrina por error vuelve a una ubicación de la bodega sin pérdida: la unidad queda cerrada otra vez y el
+  traslado queda en el kardex y la bitácora.
 - **Conteo de cierre**: al terminar el día cuenta lo que queda. Lo que falta contra el sistema es **merma**: sale
   del inventario al costo promedio, con su motivo, y queda en el historial con su costo. Lo vencido sale primero
   como merma. Si cuentas **más** de lo que registra el sistema, el conteo se rechaza: primero pasa a vitrina lo que
@@ -95,13 +98,16 @@ La **vitrina** es la existencia suelta del mostrador. Cada sucursal tiene una, d
 
 ## 9. Vender en caja
 
-Con el turno abierto, la caja muestra **Vender** y **Mi turno** (movimientos de efectivo y cierre).
+Con el turno abierto, la caja muestra **Vender**, **Devolver** y **Mi turno** (movimientos de efectivo y cierre).
 
-1. **Productos**: toca un producto de la vitrina o escribe su nombre; con el lector de código de barras, escanea
-   y la caja lo agrega sola. Solo aparece lo que hay en la vitrina.
-2. **Carrito**: cambia la cantidad con + y − o escríbela; si el producto se vende en varias unidades, elige la
-   unidad. En **Desc.** escribe el descuento de la línea (de 0 a 100 %); vacío, aplica el del cliente o de la
-   lista, que se ve en gris. Los totales los calcula el sistema con las mismas reglas de Ventas: nunca bajo costo.
+1. **Productos**: cada producto de la vitrina aparece con su **foto** (la de portada en Productos; sin foto, su
+   inicial), su precio y lo disponible. Filtra por **categoría** con los botones de arriba, toca un producto o
+   escribe su nombre; con el lector de código de barras, escanea y la caja lo agrega sola. La tarjeta marca cuántos
+   van ya en la venta.
+2. **Carrito**: en la computadora queda a la derecha; en el teléfono, la barra de abajo («3 artículos · $4.50 · Ver
+   venta») lo abre. Cambia la cantidad con + y − o escríbela; si el producto se vende en varias unidades, elige la
+   unidad. **Descuento** abre el campo del descuento de la línea (de 0 a 100 %); vacío, aplica el del cliente o de
+   la lista, que se ve en gris. Los totales los calcula el sistema con las mismas reglas de Ventas: nunca bajo costo.
 3. **Cliente**: por omisión es **Consumidor final** y la caja emite factura. Para **crédito fiscal**, busca al
    contribuyente por NIT, NRC o nombre, o regístralo en el momento con sus datos fiscales.
 4. **Cobrar**: escribe el efectivo recibido o usa los billetes rápidos; la caja calcula el **vuelto**. Con
@@ -158,6 +164,6 @@ supervisor.
 ## 12. Datos de demostración
 
 La siembra deja el catálogo de panadería (pan y pasteles vendibles, insumos no vendibles) y los topes de descuento de
-caja. Con `SEED_DEMO_POS=true` agrega la cajera **caja.matriz**, el supervisor **supervisor.matriz** con su PIN, la
+caja. Con `SEED_DEMO_POS=true` agrega la cajera **caja.roosevelt**, el supervisor **supervisor.roosevelt** con su PIN, la
 caja CAJA-01, la vitrina y la producción del día en la vitrina. Ver el manual de datos de demostración y el recorrido
 en el manual de pruebas y demostración.

@@ -12,6 +12,7 @@ ejecutar varias veces: solo crea lo que falta.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from app.application.fiscal import FiscalSettingsUseCases
 from app.domain.entities.fiscal import (
@@ -19,6 +20,7 @@ from app.domain.entities.fiscal import (
     OperatingMode,
     PersonType,
     TaxpayerCategory,
+    dte_nrc,
     establishment_code,
 )
 from app.domain.ports.fiscal_repository import ProfileValues
@@ -58,6 +60,43 @@ ESTABLISHMENTS: tuple[EstablishmentSeed, ...] = (
 )
 
 
+#: Renta de cada actividad (gravada; industrial la fabricación, comercial la venta al detalle).
+ACTIVITY_RENTA = {PRODUCTION_ACTIVITY: (1, 4), RETAIL_ACTIVITY: (1, 3)}
+#: NRC y correo ficticios del emisor de demostración (modo simulado, sin validez fiscal).
+DEMO_NRC = "1234567"
+DEMO_EMAIL = "facturacion@example.com"
+
+
+async def _demo_issuer_facts(session: Any, fiscal: Any, company: Any, actor: Any) -> None:
+    # Datos ficticios del emisor de demostración: sin NRC válido ni correo no se factura.
+    if dte_nrc(company.nrc) is None:
+        company.nrc = DEMO_NRC
+    if not company.email:
+        company.email = DEMO_EMAIL
+    await session.flush()
+    profile = await fiscal.get_profile(COMPANY_ID)
+    if profile.configured and not getattr(profile, "dte_email", None):
+        await fiscal.update_profile(
+            COMPANY_ID,
+            ProfileValues(
+                taxpayer_category=profile.taxpayer_category,
+                person_type=profile.person_type,
+                operating_mode=profile.operating_mode,
+                dte_email=company.email,
+                dte_phone=getattr(profile, "dte_phone", None) or company.phone,
+            ),
+            actor,
+        )
+
+
+async def _activity_renta(fiscal: Any, activities: dict[str, Any]) -> None:
+    """Clasificación de renta sugerida de cada actividad (F-07): sin ella no se factura."""
+    for code, (operation, income) in ACTIVITY_RENTA.items():
+        activity = activities[code]
+        if getattr(activity, "renta_operation_type", None) is None:
+            await fiscal.set_activity_renta(COMPANY_ID, activity.id, operation, income)
+
+
 async def seed() -> bool:
     async with session_scope() as session:
         company = await session.get(Company, COMPANY_ID)
@@ -66,6 +105,8 @@ async def seed() -> bool:
             print("[seed] Fiscal: falta la empresa o el superadministrador; se reintenta después.")
             return False
         fiscal = FiscalSettingsUseCases(SqlAlchemyFiscalRepository(session))
+
+        await _demo_issuer_facts(session, fiscal, company, actor)
 
         if not (await fiscal.get_profile(COMPANY_ID)).configured:
             await fiscal.update_profile(
@@ -86,6 +127,7 @@ async def seed() -> bool:
                 activities[code] = await fiscal.add_activity(
                     COMPANY_ID, code, is_primary=code == PRODUCTION_ACTIVITY, actor_id=actor
                 )
+        await _activity_renta(fiscal, activities)
 
         branches = {
             (None if branch.is_headquarters else branch.code): branch.id

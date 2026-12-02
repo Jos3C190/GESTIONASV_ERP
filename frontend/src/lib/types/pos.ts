@@ -235,6 +235,8 @@ export interface ShowcaseStock {
   expired: string;
   next_expiry: string | null;
   units: ShowcaseUnit[];
+  /** Falso si el producto dejó de venderse: se devuelve a la bodega. */
+  for_sale?: boolean;
 }
 
 export interface ShowcaseCandidate {
@@ -292,6 +294,10 @@ export interface CatalogItem {
   base_unit: string;
   next_expiry: string | null;
   units: CatalogUnit[];
+  /** Foto de portada del producto, si tiene. */
+  image_url?: string | null;
+  /** Subcategoría (o categoría) para agrupar la cuadrícula. */
+  category?: string | null;
 }
 
 export interface CounterCatalog {

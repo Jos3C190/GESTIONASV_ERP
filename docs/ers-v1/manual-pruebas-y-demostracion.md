@@ -174,7 +174,7 @@ La aceptación integral sigue **PARCIAL** por E13 no exhaustiva, PNG P02 no expo
 
 Con `SEED_DEMO_POS=true` (ver el manual de datos de demostración):
 
-1. Entra como **caja.matriz**: ve solo la caja a pantalla completa. Abre el turno en CAJA-01 contando el fondo de
+1. Entra como **caja.roosevelt**: ve solo la caja a pantalla completa. Abre el turno en CAJA-01 contando el fondo de
    $50.00 (2 × $20 y 1 × $10).
 2. **Vender**: toca el pan o el pastel de la vitrina, cobra en efectivo con «Exacto» o con un billete rápido y mira
    el vuelto; con tarjeta, anota la autorización y los 4 últimos dígitos. Imprime el tiquete de 80 mm.
@@ -182,7 +182,7 @@ Con `SEED_DEMO_POS=true` (ver el manual de datos de demostración):
    con su PIN.
 4. **Devolver**: busca la venta por su número, «Devolver todo», motivo y PIN del supervisor. La pantalla dice cuánto
    entregar; en «Mi turno» aparece con su reintegro (RI-…) cuando el retorno queda emitido.
-5. **Contar y entregar turno** (cierre ciego). Entra como **supervisor.matriz**: en Punto de venta → Turnos de caja
+5. **Contar y entregar turno** (cierre ciego). Entra como **supervisor.roosevelt**: en Punto de venta → Turnos de caja
    revisa lo esperado contra lo contado y aprueba; imprime el cierre Z y registra el depósito.
 
 ### Pruebas automáticas

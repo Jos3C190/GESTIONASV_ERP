@@ -948,6 +948,89 @@ async def _publish_block(
     ctx.report.add("locations", int(published["create_count"]))
 
 
+#: Tipos de gasto iniciales (los de la migración 0058, que solo los da a empresas ya existentes).
+STARTER_EXPENSE_TYPES = (
+    ("Flete", "Transporte relacionado con la orden."),
+    ("Seguro", "Seguro asociado al pedido o transporte."),
+    ("Agente aduanal", "Servicio de gestión aduanera asociado a la compra."),
+    ("Manejo y descarga", "Manipulación y descarga de la mercancía."),
+    ("Almacenamiento", "Almacenamiento temporal relacionado con la orden."),
+    ("Otros", "Otro cargo documentado que corresponda a esta orden."),
+)
+
+
+async def _ensure_expense_types(ctx: Context) -> None:
+    from sqlalchemy import text
+
+    for name, description in STARTER_EXPENSE_TYPES:
+        await ctx.session.execute(
+            text(
+                "INSERT INTO expense_types (id, company_id, name, description, is_active, "
+                "created_at, updated_at) SELECT gen_random_uuid(), CAST(:company AS uuid), "
+                "CAST(:name AS varchar), CAST(:description AS text), TRUE, now(), now() "
+                "WHERE NOT EXISTS (SELECT 1 FROM expense_types WHERE company_id = CAST(:company "
+                "AS uuid) AND lower(name) = lower(CAST(:name AS varchar)))"
+            ),
+            {"company": COMPANY_ID, "name": name, "description": description},
+        )
+    await ctx.session.commit()
+
+
+async def _ensure_central_warehouse(ctx: Context) -> None:
+    """La bodega central de la Matriz, si nadie la creó todavía (base nueva).
+
+    En la base original se designó desde la aplicación; en una base nueva la crea la siembra con
+    capacidad de centro de distribución, para que la operación tenga dónde recibir y almacenar.
+    """
+    from app.infrastructure.models.organization import Branch, Warehouse, WarehouseCategory
+
+    from seed.seed_grupo_lorena import _store_warehouse_configuration
+
+    if CENTRAL_WAREHOUSE in ctx.warehouses:
+        return
+    headquarters = await ctx.session.scalar(
+        select(Branch).where(Branch.company_id == COMPANY_ID, Branch.is_headquarters.is_(True))
+    )
+    category = await ctx.session.scalar(
+        select(WarehouseCategory).where(
+            WarehouseCategory.company_id == COMPANY_ID,
+            WarehouseCategory.name == "Materia prima",
+        )
+    )
+    if headquarters is None or category is None:
+        raise RuntimeError("Falta la Matriz o la categoría de bodega «Materia prima».")
+    warehouse = Warehouse(
+        company_id=COMPANY_ID,
+        branch_id=headquarters.id,
+        code=CENTRAL_WAREHOUSE,
+        warehouse_category_id=category.id,
+    )
+    for attribute, value in {
+        **_store_warehouse_configuration(0),
+        "name": "Bodega Central",
+        "description": "Centro de distribución de Grupo Lorena: recibe compras y abastece tiendas.",
+        "physical_location": "Nave de la Matriz",
+        "is_central": True,
+        "is_active": True,
+        "area": 1200,
+        "height": 9,
+        "shelves_total": 120,
+        "certified_max_weight_kg": 400_000,
+        "operational_max_weight_kg": 350_000,
+        "certified_usable_volume_m3": 6_000,
+        "operational_usable_volume_m3": 5_000,
+    }.items():
+        setattr(warehouse, attribute, value)
+    ctx.session.add(warehouse)
+    await ctx.session.commit()
+    ctx.report.add("warehouses")
+    # Los vehículos de flota se ligan al inventario (ubicación de tránsito) cuando hay central.
+    from seed.seed_grupo_lorena_fleet import seed as seed_fleet
+
+    await seed_fleet()
+    await _refresh(ctx)
+
+
 async def _ensure_central_layout(ctx: Context) -> None:
     warehouse = ctx.central
     path = f"/warehouses/{warehouse.id}/location-code-scheme"
@@ -1009,6 +1092,20 @@ async def _ensure_store_layouts(ctx: Context) -> None:
         )
         if not seeded and (count or 0) > STORE_LAYOUT_THRESHOLD:
             continue
+        # En una base nueva la tienda aún no tiene esquema de códigos: el mismo de la central.
+        path = f"/warehouses/{warehouse.id}/location-code-scheme"
+        try:
+            await ctx.api.call(REGIONAL_WAREHOUSE_MANAGER, "GET", path)
+        except ApiError as exc:
+            if " 404 " not in str(exc):
+                raise
+            await ctx.api.call(
+                REGIONAL_WAREHOUSE_MANAGER,
+                "PUT",
+                path,
+                json={**CENTRAL_SCHEME, "name": "Bodega de tienda Z/A/R/N/P"},
+            )
+            ctx.report.add("location_schemes")
         await _publish_block(ctx, REGIONAL_WAREHOUSE_MANAGER, warehouse, STORE_SHELVES, None)
         has_cold = await ctx.session.scalar(
             select(func.count())
@@ -1867,7 +1964,9 @@ async def seed() -> None:
                     {},
                     {},
                 )
+                await _ensure_expense_types(ctx)
                 await _refresh(ctx)
+                await _ensure_central_warehouse(ctx)
                 await _ensure_import_supplier(ctx)
                 await _ensure_inventory_setup(ctx)
                 await _ensure_central_layout(ctx)
