@@ -1514,7 +1514,48 @@ Al terminar el bloque 3, crear un manual de usuario de todo Ventas y Compras «c
 con indicaciones, contextos, todo muy bien aclarado». Lo presentará **otro integrante del equipo** que no conoce el
 sistema: debe poder aprender el ERP solo con el manual. Partir de los manuales técnicos de `docs/ers-v1/` (sin
 imágenes) y de los datos de demostración de Grupo Lorena; capturas reales del sistema (Playwright), sin mencionar
-otras empresas. Formato por confirmar con el usuario.
+otras empresas.
+
+**Decisiones del usuario (02/12/2026)**:
+- Formato: **Word y PDF** (python-docx en el equipo; el PDF se exporta con Word por COM; no hay LibreOffice).
+- Incluir el recorrido completo de abastecimiento a sucursal: la sucursal solicita a la casa matriz, se aprueba,
+  la matriz prepara y despacha el traslado, la sucursal lo recibe y queda recibido y terminado.
+
+Rama `feature/manual-ventas-compras` (desde `feature/ventas-ux-resto`, porque las capturas muestran la UX del
+bloque 3; mezclar develop cuando entre la #81). Todo en `docs/manual/`.
+
+- [x] **Paso M1: recorrido**: se recorrieron en vivo las pantallas reales de compras, traslados y ventas.
+- [x] **Paso M2: capturas** (78 PNG en `docs/manual/img/`, 1536×864 a 1.25×, dos a 390 px), revisadas en hojas de
+  contacto. Se hicieron con un ejecutor de pasos de Playwright fuera del repositorio. Para tenerlas se hicieron
+  operaciones reales en la base de desarrollo (quedan como datos de demostración):
+  - Traslado **TR-20261202-2504772E**: harina suave de la SCR-00015 (Usulután) de Bodega Central a Usulután;
+    despachado con VEH-HQ-03, recibido en SEC-02 y liberado a disponible. Antes se canceló TR-20261202-4651CE9F
+    (azúcar: la unidad de 40 u exigía fraccionarse).
+  - Producción del día en Bodega Central (`GLMANUAL-PROD-20261202`, 48 semitas y 4 tres leches) con la función
+    `produce` de la semilla, porque la central no tenía pan disponible.
+  - Venta a Cafetería El Trigal: COT-20261202-97ADADFC → PED-20261202-4689B375 (crédito autorizado,
+    DTE-03 …088 simulado), cobro RC-000113 de lo vencido, devolución DEV-20261202-01B6884D con nota de crédito.
+    Se cancelaron dos pedidos de prueba (casa matriz sin pan y Roosevelt, cuyo pan está en la vitrina).
+  - Caja: venta VC-000005 de la cajera de demostración.
+- [x] **Paso M3: generador**: `docs/manual/build_manual.py` (python-docx: portada, índice, estilos, tablas,
+  recuadros de consejo y aviso, imágenes con pie) lee `docs/manual/contenido.md`; `docs/manual/exportar_pdf.ps1`
+  (Word COM: actualiza índice y exporta PDF). Regenerar: `python docs/manual/build_manual.py` y luego el .ps1.
+  Verificar: abre en Word, índice actualizado y PDF sin cortes.
+- [x] **Paso M4: capítulos de introducción, compras y traslados** (proveedores, solicitud, cotización, orden,
+  recepción, retaceo, inventario; solicitud de sucursal → traslado → recepción → cerrado).
+- [x] **Paso M5: capítulos de ventas** (clientes, precios y descuentos, cotización, pedido, entrega, factura,
+  cobros y cartera, devoluciones y cambios, caja, libros de IVA, análisis) y guion de demostración y glosario.
+- [ ] **Paso M6: revisión** del PDF página por página, commit y PR a develop. Revisado: 67 páginas, sin páginas
+  en blanco, textos de botones verificados contra el código y rutas del menú según `navigation.ts`. Falta la PR
+  (espera a que #81 entre a develop).
+  - Instrucción del usuario (02/12): verificar que el manual no diga nada falso y probar lo necesario. Hecho:
+    cada afirmación se contrastó con el código (botones, estados, reglas), los manuales `docs/ers-v1/manual-*.md`
+    y la base (roles reales: no hay rol de vendedor). Corregido: flujo de compras (botones reales, recepción con
+    factura del proveedor, confirmar/verificar, retaceo calcular/verificar/aplicar/cerrar), roles, estados de
+    traslado (recepción parcial, discrepancia, incidencia) y rutas entre sucursales, producción por ajuste con
+    soporte, condición de pago desde el cliente, entrega automática por la opción de configuración, factura sin
+    «condición», promociones y precio faltante, nota de crédito o evento de retorno, cambio tras aceptar, PIN de
+    caja, pestañas de configuración fiscal y libros de IVA, análisis.
 
 ## Estado actual
 
@@ -1522,7 +1563,8 @@ otras empresas. Formato por confirmar con el usuario.
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: bloque 3 de UX de Ventas terminado; PR #81 a develop con auto-merge (CI esperando: GitHub Actions caído el 02/12). Después: manual de Ventas y Compras (ver arriba). Paso 5 hecho: ver su casilla. Paso 4 hecho: ver su casilla. Paso 3 hecho: ver la casilla del paso 3. Paso 2 hecho: `COUNTER_PRODUCTS` (panadería + `DRINKS`) en `grupo_lorena_bakery_data.py`; cada producto con su subcategoría (Pan salado, Pan dulce, Pasteles, Bebidas); la antigua «Pan y Pasteles» se da de baja al quedar vacía; bebidas comprables con existencia inicial por ajuste de entrada (`GLPOS-BEB-INICIAL`, `OPENING_DRINKS`). Ojo: `seed_data` solo mira si existe la marca en `app_meta`, no su versión; para volver a correr un paso hay que borrar su marca. Base actual ya aplicada (chips Todo 9 · Bebidas 3 · Pan dulce 3 · Pan salado 1 · Pasteles 2). Paso 1 hecho: `maxFor`/`usedBase` en `SellPanel.svelte` topan en `sellable`; «−» en 1 o escribir 0 quita la línea; el servidor ya rechazaba (`pos_showcase_stock_insufficient`). Bloque 2 en develop (#80). Paso 5: Playwright `sales-orders.spec.ts` (variables E2E_SALES_USER y E2E_SALES_PASSWORD) y arreglo de `scopedPath`, que no enviaba `search`. Vite en Docker no ve cambios: reiniciar `frontend` y abrir las rutas antes de probar. Paso 4 hecho: el login deshabilita «Iniciar sesión» hasta hidratar y usa `method="post"` (antes Enter enviaba el formulario nativo por GET: recargaba y dejaba la contraseña en la URL); documentos fiscales ordenados por fecha de emisión; entregas con unidades y movimientos plegados. Ojo: Python en Windows escribe CRLF; convertir con `sed -i "s/$//"`. Paso 3 hecho: cliente y producto buscables (`SmartSelect`), producto en su propia fila, resumen fijo al costado desde `xl`; cotizaciones con búsqueda (backend `search`) y tarjetas en el teléfono. Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
+- **Paso en curso**: manual de Ventas y Compras, paso M6 (PR pendiente hasta que #81 entre; el Security gate de #81 falló por CVE-2026-140240 en `tar` 8.0.0 y se sube el override a 8.0.2 en esa rama) (ver «Siguiente: manual…» arriba). Bloque 3 terminado; PR #81 a develop con auto-merge (CI esperando: GitHub Actions caído el 02/12). Paso 5 hecho: ver su casilla. Paso 4 hecho: ver su casilla. Paso 3 hecho: ver la casilla del paso 3. Paso 2 hecho: `COUNTER_PRODUCTS` (panadería + `DRINKS`) en `grupo_lorena_bakery_data.py`; cada producto con su subcategoría (Pan salado, Pan dulce, Pasteles, Bebidas); la antigua «Pan y Pasteles» se da de baja al quedar vacía; bebidas comprables con existencia inicial por ajuste de entrada (`GLPOS-BEB-INICIAL`, `OPENING_DRINKS`). Ojo: `seed_data` solo mira si existe la marca en `app_meta`, no su versión; para volver a correr un paso hay que borrar su marca. Base actual ya aplicada (chips Todo 9 · Bebidas 3 · Pan dulce 3 · Pan salado 1 · Pasteles 2). Paso 1 hecho: `maxFor`/`usedBase` en `SellPanel.svelte` topan en `sellable`; «−» en 1 o escribir 0 quita la línea; el servidor ya rechazaba (`pos_showcase_stock_insufficient`). Bloque 2 en develop (#80). Paso 5: Playwright `sales-orders.spec.ts` (variables E2E_SALES_USER y E2E_SALES_PASSWORD) y arreglo de `scopedPath`, que no enviaba `search`. Vite en Docker no ve cambios: reiniciar `frontend` y abrir las rutas antes de probar. Paso 4 hecho: el login deshabilita «Iniciar sesión» hasta hidratar y usa `method="post"` (antes Enter enviaba el formulario nativo por GET: recargaba y dejaba la contraseña en la URL); documentos fiscales ordenados por fecha de emisión; entregas con unidades y movimientos plegados. Ojo: Python en Windows escribe CRLF; convertir con `sed -i "s/
+$//"`. Paso 3 hecho: cliente y producto buscables (`SmartSelect`), producto en su propia fila, resumen fijo al costado desde `xl`; cotizaciones con búsqueda (backend `search`) y tarjetas en el teléfono. Pasos 1 y 2 hechos: lista con búsqueda, documento y cobro (`billing.py`, `SalesList.svelte`); detalle con avance, siguiente paso, acciones arriba y devolución a pedido (`SaleDetail.svelte`, `SalesReturnsPanel.svelte`). Bloque 1 en la PR #79 (auto-merge). Hallazgo pendiente (paso 4): el login borra lo escrito antes de hidratar.
 - **Pedido del usuario para el bloque 3 (02/12/2026)**: en la caja, el botón «−» deja bajar una línea del carrito a 0 y la fila se queda (sin precio, con el descuento abierto). Al llegar a 0, con «−» o escribiendo 0, la línea debe salir del carrito (`frontend/src/lib/features/pos/SellPanel.svelte`, `setQuantity` y el botón «−» cerca de la línea 572). Agregar la prueba en `sell.test.ts`.
 - **Pedido del usuario para el bloque 3 (02/12/2026)**: la caja deja sumar más que lo disponible (pastel de chocolate: 3 en el carrito con 2 disponibles). Topar en lo disponible del catálogo (en la unidad base, contando todas las líneas del mismo producto): deshabilitar «+» y la tarjeta al llegar al tope y avisar «Solo quedan N». Si se escribe una cantidad mayor, ajustarla al máximo. El servidor debe rechazarlo igual al cobrar; verificar que lo hace. Prueba en `sell.test.ts`.
 - **Para el bloque 3 (02/12/2026)**: los chips de categoría de la caja ya existen (bloque 1), pero solo se muestran con más de una categoría, y la semilla pone los 6 productos en «Pan y Pasteles». Repartir en subcategorías: Pan salado (pan francés), Pan dulce (semita, quesadilla, cuernito) y Pasteles (chocolate, tres leches), en `grupo_lorena_bakery_data.py` y la siembra del catálogo del POS; también actualizar la base actual.
