@@ -47,6 +47,42 @@ interface DemoContext {
   ccfCustomerLabel: string;
 }
 
+interface ValuationOverview {
+  items: Array<{
+    inventory_item_id: string;
+    sku: string | null;
+    product_name: string;
+    base_unit: string;
+  }>;
+  balances: Array<{
+    inventory_item_id: string;
+    quantity_base: string | number;
+    average_unit_cost: string | number;
+  }>;
+  physical_stock: Array<{
+    inventory_item_id: string;
+    warehouse_id: string;
+    location_id: string;
+    stock_status: string;
+    quantity_base: string | number;
+  }>;
+}
+
+interface WarehouseOption {
+  id: string;
+  branch_id: string;
+  name: string;
+  operational_status: string;
+}
+
+interface ValuationStockRow {
+  sku: string;
+  warehouse_id: string;
+  branch_id: string;
+  quantity_on_hand: number;
+  average_cost: number;
+}
+
 function todayElSalvador(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/El_Salvador',
@@ -67,7 +103,10 @@ async function loginAndSelectCompany(page: Page) {
     await page.goto(`${BASE_URL}/companies`, { waitUntil: 'networkidle' });
   }
 
-  const companyBtn = page.locator('article button').filter({ hasText: /Grupo Lorena/i }).first();
+  const companyBtn = page
+    .locator('article button')
+    .filter({ hasText: /Grupo Lorena/i })
+    .first();
   if (await companyBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await companyBtn.click();
     await page.waitForURL(/\/dashboard/, { timeout: 15_000 }).catch(() => {});
@@ -77,9 +116,7 @@ async function loginAndSelectCompany(page: Page) {
 async function selectOperationalBranchAll(page: Page) {
   const scopeSelect = page.getByLabel('Sucursal operativa');
   if (await scopeSelect.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    const hasAll = await scopeSelect
-      .locator('option', { hasText: 'Todas las sucursales' })
-      .count();
+    const hasAll = await scopeSelect.locator('option', { hasText: 'Todas las sucursales' }).count();
     if (hasAll > 0) {
       await scopeSelect.selectOption({ label: 'Todas las sucursales' });
     }
@@ -91,7 +128,9 @@ async function apiGet<T>(page: Page, path: string): Promise<T> {
     () => sessionStorage.getItem('erp_access_token') ?? localStorage.getItem('erp_access_token')
   );
   if (!token) {
-    throw new Error('No se encontró erp_access_token en sessionStorage ni localStorage tras el login.');
+    throw new Error(
+      'No se encontró erp_access_token en sessionStorage ni localStorage tras el login.'
+    );
   }
   const res = await page.request.get(`${API_URL}${path}`, {
     headers: {
@@ -105,37 +144,72 @@ async function apiGet<T>(page: Page, path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+function availableValuationRows(
+  valuation: ValuationOverview,
+  warehouses: WarehouseOption[]
+): ValuationStockRow[] {
+  const items = new Map(valuation.items.map((item) => [item.inventory_item_id, item]));
+  const balances = new Map(
+    valuation.balances.map((balance) => [balance.inventory_item_id, balance])
+  );
+  const warehousesById = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse]));
+  const quantities = new Map<
+    string,
+    { inventoryItemId: string; warehouseId: string; quantity: number }
+  >();
+
+  for (const row of valuation.physical_stock) {
+    if (row.stock_status !== 'available') continue;
+    const warehouse = warehousesById.get(row.warehouse_id);
+    if (!warehouse || warehouse.operational_status !== 'active') continue;
+
+    const key = `${row.inventory_item_id}:${row.warehouse_id}`;
+    const current = quantities.get(key);
+    quantities.set(key, {
+      inventoryItemId: row.inventory_item_id,
+      warehouseId: row.warehouse_id,
+      quantity: (current?.quantity ?? 0) + Number(row.quantity_base)
+    });
+  }
+
+  return [...quantities.values()].flatMap((row) => {
+    const item = items.get(row.inventoryItemId);
+    const balance = balances.get(row.inventoryItemId);
+    const warehouse = warehousesById.get(row.warehouseId);
+    if (!item?.sku || !balance || !warehouse) return [];
+    return [
+      {
+        sku: item.sku,
+        warehouse_id: row.warehouseId,
+        branch_id: warehouse.branch_id,
+        quantity_on_hand: row.quantity,
+        average_cost: Number(balance.average_unit_cost)
+      }
+    ];
+  });
+}
+
 async function getProductStockInValuation(
   page: Page,
   productSku: string,
   branchId?: string
 ): Promise<{ qty: number; cost: number }> {
-  const res = await apiGet<{
-    items: Array<{
-      product_sku?: string;
-      sku?: string;
-      branch_id?: string;
-      quantity_on_hand?: string | number;
-      physical_quantity?: string | number;
-      quantity?: string | number;
-      average_cost?: string | number;
-      unit_cost?: string | number;
-    }>;
-  }>(page, '/api/v1/inventory/valuation?limit=200');
-
-  const matches = (res.items ?? []).filter((row) => {
-    const sku = row.product_sku ?? row.sku ?? '';
-    const sameSku = sku === productSku;
-    const sameBranch = !branchId || !row.branch_id || row.branch_id === branchId;
-    return sameSku && sameBranch;
-  });
-
-  if (matches.length === 0) return { qty: 0, cost: 0 };
-  const totalQty = matches.reduce(
-    (acc, row) => acc + Number(row.quantity_on_hand ?? row.physical_quantity ?? row.quantity ?? 0),
-    0
+  const [valuation, warehousesRes] = await Promise.all([
+    apiGet<ValuationOverview>(page, '/api/v1/inventory/valuation'),
+    apiGet<WarehouseOption[] | { items: WarehouseOption[] }>(
+      page,
+      `/api/v1/warehouses?company_id=${COMPANY_ID}&limit=100`
+    )
+  ]);
+  const warehouses = Array.isArray(warehousesRes) ? warehousesRes : warehousesRes.items;
+  const matches = availableValuationRows(valuation, warehouses).filter(
+    (row) => row.sku === productSku && (!branchId || row.branch_id === branchId)
   );
-  const avgCost = Number(matches[0].average_cost ?? matches[0].unit_cost ?? 0);
+
+  const firstMatch = matches[0];
+  if (!firstMatch) return { qty: 0, cost: 0 };
+  const totalQty = matches.reduce((acc, row) => acc + row.quantity_on_hand, 0);
+  const avgCost = firstMatch.average_cost;
   return { qty: totalQty, cost: avgCost };
 }
 
@@ -148,7 +222,14 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
       ),
       apiGet<
         | Array<{ id: string; branch_id: string; name: string; operational_status: string }>
-        | { items: Array<{ id: string; branch_id: string; name: string; operational_status: string }> }
+        | {
+            items: Array<{
+              id: string;
+              branch_id: string;
+              name: string;
+              operational_status: string;
+            }>;
+          }
       >(page, `/api/v1/warehouses?company_id=${COMPANY_ID}&limit=100`),
       apiGet<
         Array<{
@@ -160,19 +241,10 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
         }>
       >(page, '/api/v1/sales/catalog'),
       apiGet<{
-        items: Array<{
-          product_id?: number;
-          product_sku?: string;
-          sku?: string;
-          warehouse_id?: string;
-          branch_id?: string;
-          quantity_on_hand?: string | number;
-          physical_quantity?: string | number;
-          quantity?: string | number;
-          average_cost?: string | number;
-          unit_cost?: string | number;
-        }>;
-      }>(page, '/api/v1/inventory/valuation?limit=200'),
+        items: ValuationOverview['items'];
+        balances: ValuationOverview['balances'];
+        physical_stock: ValuationOverview['physical_stock'];
+      }>(page, '/api/v1/inventory/valuation'),
       apiGet<{
         items: Array<{
           id: string;
@@ -197,22 +269,22 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
     ]);
 
   const warehouses = Array.isArray(warehousesRes) ? warehousesRes : (warehousesRes.items ?? []);
-  const valuationRows = valuation.items ?? [];
+  const valuationRows = availableValuationRows(valuation, warehouses);
   const customers = customersRes.items ?? [];
 
   const missing: string[] = [];
 
   // Producto vendible con stock > 0 y costo > 0 en Kardex
   const valuedMatch = valuationRows.find((v) => {
-    const qty = Number(v.quantity_on_hand ?? v.physical_quantity ?? v.quantity ?? 0);
-    const cost = Number(v.average_cost ?? v.unit_cost ?? 0);
-    const sku = v.product_sku ?? v.sku;
-    return qty >= 3 && cost > 0 && catalog.some((c) => c.sku === sku && c.units.length > 0);
+    return (
+      v.quantity_on_hand >= 3 &&
+      v.average_cost > 0 &&
+      catalog.some((item) => item.sku === v.sku && item.units.length > 0)
+    );
   });
 
-  const catItem = valuedMatch
-    ? catalog.find((c) => c.sku === (valuedMatch.product_sku ?? valuedMatch.sku))
-    : catalog[0];
+  const catItem = valuedMatch ? catalog.find((item) => item.sku === valuedMatch.sku) : catalog[0];
+  const sellableUnit = catItem?.units[0];
 
   if (catalog.length === 0) {
     missing.push(
@@ -221,6 +293,10 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
   } else if (!valuedMatch) {
     missing.push(
       'Sin existencias ni costo en Kardex (/inventory/valuation = 0 o < 3 unidades): registra Compra/Retaceo o Saldo Inicial en bodega activa.'
+    );
+  } else if (!sellableUnit) {
+    missing.push(
+      `El producto vendible ${valuedMatch.sku} no tiene una unidad de venta configurada.`
     );
   }
 
@@ -260,17 +336,25 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
     );
   }
 
-  if (missing.length > 0 || !valuedMatch || !catItem || !duiCustomer || !ccfCustomer) {
+  if (
+    missing.length > 0 ||
+    !valuedMatch ||
+    !catItem ||
+    !sellableUnit ||
+    !duiCustomer ||
+    !ccfCustomer
+  ) {
     throw new Error(
       `Prerrequisitos incompletos en el servidor (${BASE_URL}) para pruebas E2E de inicio a fin:\n- ${missing.join('\n- ')}`
     );
   }
 
   const wh =
-    warehouses.find((w) => w.id === valuedMatch.warehouse_id) ??
+    warehouses.find((warehouse) => warehouse.id === valuedMatch.warehouse_id) ??
     warehouses.find((w) => w.operational_status === 'active');
   const branchObj =
-    branches.find((b) => b.id === (wh?.branch_id ?? valuedMatch.branch_id)) ?? branches[0];
+    branches.find((branch) => branch.id === (wh?.branch_id ?? valuedMatch.branch_id)) ??
+    branches[0];
 
   if (!wh || !branchObj) {
     throw new Error('No se encontró una sucursal con bodega activa asociada al stock.');
@@ -284,9 +368,9 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
     productSku: catItem.sku,
     productName: catItem.name,
     variantId: catItem.variant_id,
-    unitId: catItem.units[0].unit_id,
-    stockQty: Number(valuedMatch.quantity_on_hand ?? valuedMatch.physical_quantity ?? 0),
-    avgCost: Number(valuedMatch.average_cost ?? valuedMatch.unit_cost ?? 0),
+    unitId: sellableUnit.unit_id,
+    stockQty: valuedMatch.quantity_on_hand,
+    avgCost: valuedMatch.average_cost,
     duiCustomerId: duiCustomer.id,
     duiCustomerLabel: `${duiCustomer.code} · ${duiCustomer.name}`,
     ccfCustomerId: ccfCustomer.id,
@@ -299,9 +383,13 @@ async function fillSalesEditor(
   ctx: DemoContext,
   opts: { customerLabel: string; documentType?: '' | '01' | '03'; isOrder?: boolean }
 ) {
-  await page.locator('label').filter({ hasText: /^Cliente/ }).locator('select').selectOption({
-    label: opts.customerLabel
-  });
+  await page
+    .locator('label')
+    .filter({ hasText: /^Cliente/ })
+    .locator('select')
+    .selectOption({
+      label: opts.customerLabel
+    });
   await page
     .locator('label')
     .filter({ hasText: /^Sucursal/ })
@@ -339,11 +427,18 @@ async function fillSalesEditor(
     .filter({ hasText: /^Unidad/ })
     .locator('select')
     .selectOption(String(ctx.unitId));
-  await page.locator('label').filter({ hasText: /^Cantidad/ }).locator('input').fill('1');
+  await page
+    .locator('label')
+    .filter({ hasText: /^Cantidad/ })
+    .locator('input')
+    .fill('1');
 }
 
 async function emitAndVerifyPdf(page: Page) {
-  const posSelect = page.locator('label').filter({ hasText: /^Punto de venta/ }).locator('select');
+  const posSelect = page
+    .locator('label')
+    .filter({ hasText: /^Punto de venta/ })
+    .locator('select');
   if (await posSelect.isVisible({ timeout: 2_000 }).catch(() => false)) {
     const firstValidValue = await posSelect
       .locator('option')
@@ -447,24 +542,36 @@ test.describe('Cómputo III — Auditoría @readonly (Segura contra Producción)
       '/sales/new'
     ]) {
       await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
-      await expect(page.locator('body')).not.toContainText(/Internal Server Error|Application error/i);
+      await expect(page.locator('body')).not.toContainText(
+        /Internal Server Error|Application error/i
+      );
     }
 
-    const [catalog, valuation, customers, priceLists, establishments, docTypes] = await Promise.all([
-      apiGet<unknown[]>(page, '/api/v1/sales/catalog'),
-      apiGet<{ items: unknown[] }>(page, '/api/v1/inventory/valuation?limit=20'),
-      apiGet<{ total?: number; items: unknown[] }>(page, '/api/v1/customers?size=20'),
-      apiGet<unknown[]>(page, '/api/v1/price-lists'),
-      apiGet<unknown[]>(page, '/api/v1/fiscal/establishments'),
-      apiGet<Array<{ document_type: string; is_enabled: boolean }>>(
-        page,
-        '/api/v1/fiscal/document-types'
-      )
-    ]);
+    const [catalog, valuation, customers, priceLists, establishments, docTypes, warehousesRes] =
+      await Promise.all([
+        apiGet<unknown[]>(page, '/api/v1/sales/catalog'),
+        apiGet<ValuationOverview>(page, '/api/v1/inventory/valuation'),
+        apiGet<{ total?: number; items: unknown[] }>(page, '/api/v1/customers?size=20'),
+        apiGet<unknown[]>(page, '/api/v1/price-lists'),
+        apiGet<unknown[]>(page, '/api/v1/fiscal/establishments'),
+        apiGet<Array<{ document_type: string; is_enabled: boolean }>>(
+          page,
+          '/api/v1/fiscal/document-types'
+        ),
+        apiGet<WarehouseOption[] | { items: WarehouseOption[] }>(
+          page,
+          `/api/v1/warehouses?company_id=${COMPANY_ID}&limit=100`
+        )
+      ]);
 
     const enabledDocs = docTypes.filter((d) => d.is_enabled).map((d) => d.document_type);
+    const warehouses = Array.isArray(warehousesRes) ? warehousesRes : warehousesRes.items;
+    const valuationRows = availableValuationRows(valuation, warehouses);
+    const valuedRows = valuationRows.filter(
+      (row) => row.quantity_on_hand > 0 && row.average_cost > 0
+    );
     console.log(
-      `[Auditoría BD Viva ${BASE_URL}] Catálogo vendible: ${catalog.length} | Stock/Valoración: ${valuation.items.length} | Listas precios: ${priceLists.length} | Clientes: ${customers.total ?? customers.items.length} | Establecimientos: ${establishments.length} | DTE habilitados: ${enabledDocs.join(',') || 'ninguno'}`
+      `[Auditoría BD Viva ${BASE_URL}] Catálogo vendible: ${catalog.length} | Stock físico disponible: ${valuation.physical_stock.filter((row) => row.stock_status === 'available').length} | SKU con costo: ${valuedRows.length} | Listas precios: ${priceLists.length} | Clientes: ${customers.total ?? customers.items.length} | Establecimientos: ${establishments.length} | DTE habilitados: ${enabledDocs.join(',') || 'ninguno'}`
     );
   });
 });
@@ -524,12 +631,16 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     if (await manualPriceInput.isVisible().catch(() => false)) {
       await manualPriceInput.fill('0.01');
     } else {
-      await page.locator('label').filter({ hasText: /^Descuento \(%\)/ }).locator('input').fill('99');
+      await page
+        .locator('label')
+        .filter({ hasText: /^Descuento \(%\)/ })
+        .locator('input')
+        .fill('99');
     }
 
-    await expect(
-      page.getByText(/Hay líneas por debajo del costo del kardex/i)
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Hay líneas por debajo del costo del kardex/i)).toBeVisible({
+      timeout: 10_000
+    });
     await expect(page.getByRole('button', { name: /Guardar borrador/i })).toBeDisabled();
   });
 
