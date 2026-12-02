@@ -76,15 +76,19 @@ def force_seed_enabled() -> bool:
 
 
 def demo_operations_enabled() -> bool:
-    """The demonstration operation creates business documents: opt-in, never in production."""
+    """Allow production only for the explicit one-time live QA opt-in."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
-    return _flag("SEED_DEMO_OPERATIONS") and not production
+    return _flag("SEED_DEMO_OPERATIONS") and (
+        not production or _flag("ALLOW_PRODUCTION_DEMO_SEEDS")
+    )
 
 
 def demo_pos_enabled() -> bool:
-    """La caja de demostración de la tienda Roosevelt (V6f): opcional y nunca en producción."""
+    """Roosevelt till is opt-in; production requires the one-time live QA flag."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
-    return _flag("SEED_DEMO_POS") and not production
+    return _flag("SEED_DEMO_POS") and (
+        not production or _flag("ALLOW_PRODUCTION_DEMO_SEEDS")
+    )
 
 
 def demo_sales_enabled() -> bool:

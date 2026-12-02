@@ -44,6 +44,9 @@ redis_password = existing_or_new("REDIS_PASSWORD", lambda: secrets.token_hex(32)
 access_key = existing_or_new("OBJECT_STORAGE_ACCESS_KEY", lambda: "rfs" + secrets.token_hex(8))
 secret_key = existing_or_new("OBJECT_STORAGE_SECRET_KEY", lambda: secrets.token_hex(20))
 dte_key = existing_or_new("DTE_SERVICE_API_KEY", lambda: secrets.token_urlsafe(36))
+cashier_password = existing_or_new("SEED_POS_CASHIER_PASSWORD", lambda: secrets.token_urlsafe(32))
+supervisor_password = existing_or_new("SEED_POS_SUPERVISOR_PASSWORD", lambda: secrets.token_urlsafe(32))
+supervisor_pin = existing_or_new("SEED_POS_SUPERVISOR_PIN", lambda: f"{secrets.randbelow(1_000_000):06d}")
 existing_dte_keys = [key.strip() for key in current.get("MS_API_KEYS", "").split(",") if key.strip()]
 if dte_key not in existing_dte_keys:
     existing_dte_keys.append(dte_key)
@@ -65,6 +68,11 @@ updates = {
     "DTE_MODE": "simulated",
     "DTE_SIMULATION_ACKNOWLEDGED": "true",
     "DTE_ALLOWED_DOCUMENT_TYPES": "01,03,04,05,06",
+    "SEED_POS_CASHIER_PASSWORD": cashier_password,
+    "SEED_POS_SUPERVISOR_PASSWORD": supervisor_password,
+    "SEED_POS_SUPERVISOR_PIN": supervisor_pin,
+    "CLAMAV_HOST": "127.0.0.1",
+    "CLAMAV_PORT": "3310",
     "MS_API_KEYS": ",".join(existing_dte_keys),
     "MS_API_KEY_SCOPES": ";".join(
         ["issue,read,invalidate,contingency,simulate,issuers"] * len(existing_dte_keys)
@@ -115,7 +123,7 @@ export OBJECT_STORAGE_ACCESS_KEY="$RUSTFS_ACCESS_KEY" OBJECT_STORAGE_SECRET_KEY=
 export OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=erp-documents
 export DTE_SERVICE_URL=http://127.0.0.1:3101 DTE_SERVICE_API_KEY="$DTE_API_KEY"
 
-mkdir -p "$HOME/erp-redis-data" "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs" "$DTE_DIR/data"
+mkdir -p "$HOME/erp-redis-data" "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs" "$HOME/erp-clamav-data" "$DTE_DIR/data"
 sudo chown -R 10001:10001 "$HOME/erp-rustfs-data" "$HOME/erp-rustfs-logs"
 
 if ! sudo docker ps -a --format '{{.Names}}' | grep -Fxq erp-redis; then
@@ -140,6 +148,16 @@ else
   sudo docker start erp-rustfs >/dev/null || true
 fi
 
+if ! sudo docker ps -a --format '{{.Names}}' | grep -Fxq erp-clamav; then
+  sudo docker run -d --name erp-clamav --restart unless-stopped \
+    -p 127.0.0.1:3310:3310 -v "$HOME/erp-clamav-data:/var/lib/clamav" \
+    --env CLAMD_CONF_StreamMaxLength=110M --env CLAMD_CONF_MaxFileSize=110M \
+    --env CLAMD_CONF_MaxScanSize=300M --env FRESHCLAM_CHECKS=4 \
+    clamav/clamav:stable >/dev/null
+else
+  sudo docker start erp-clamav >/dev/null || true
+fi
+
 for attempt in $(seq 1 30); do
   if curl -fsS --max-time 2 http://127.0.0.1:9000/health >/dev/null; then break; fi
   if [ "$attempt" -eq 30 ]; then echo 'RustFS did not become healthy.' >&2; exit 1; fi
@@ -149,6 +167,11 @@ for attempt in $(seq 1 30); do
   if sudo docker exec erp-redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping 2>/dev/null | grep -q PONG; then break; fi
   if [ "$attempt" -eq 30 ]; then echo 'Redis did not become healthy.' >&2; exit 1; fi
   sleep 2
+done
+for attempt in $(seq 1 180); do
+  if timeout 2 bash -c ':</dev/tcp/127.0.0.1/3310' 2>/dev/null; then break; fi
+  if [ "$attempt" -eq 180 ]; then echo 'ClamAV did not become ready on port 3310.' >&2; sudo docker logs --tail 30 erp-clamav; exit 1; fi
+  sleep 5
 done
 
 cd "$DTE_DIR"

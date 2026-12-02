@@ -79,7 +79,16 @@ SUPERVISOR = Person(
 
 
 def production() -> bool:
-    return os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
+    is_production = (
+        os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
+    )
+    allow_qa = os.environ.get("ALLOW_PRODUCTION_DEMO_SEEDS", "").strip().casefold() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    return is_production and not allow_qa
 
 
 def configured_secret(name: str) -> str | None:
@@ -103,6 +112,12 @@ async def _person(
         select(User).where(func.lower(User.username) == person.username.casefold())
     )
     if user is not None:
+        password = configured_secret(person.password_env)
+        reset_credentials = os.environ.get(
+            "SEED_POS_RESET_DEMO_CREDENTIALS", ""
+        ).strip().casefold() in {"1", "true", "yes", "on"}
+        if password and reset_credentials:
+            user.password_hash = hash_password(password)
         return user, False
     role = await session.scalar(
         select(Role).where(Role.name == person.role, Role.deleted_at.is_(None))
@@ -199,7 +214,13 @@ async def _set_pin(runtime: Any, user: Any) -> bool:
     pin = configured_secret("SEED_POS_SUPERVISOR_PIN")
     if password is None or pin is None:
         return False
-    if await runtime.rows("SELECT 1 FROM pos_supervisor_pins WHERE user_id = :u", u=user.id):
+    pin_exists = bool(
+        await runtime.rows("SELECT 1 FROM pos_supervisor_pins WHERE user_id = :u", u=user.id)
+    )
+    reset_credentials = os.environ.get(
+        "SEED_POS_RESET_DEMO_CREDENTIALS", ""
+    ).strip().casefold() in {"1", "true", "yes", "on"}
+    if pin_exists and not reset_credentials:
         return False
     token = JwtTokenService().issue_access_token(
         user_id=user.id, username=user.username, is_superuser=False

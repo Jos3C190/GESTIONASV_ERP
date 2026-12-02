@@ -141,7 +141,32 @@ jobs:
           script: |
             cd /home/ec2-user/GESTIONASV_ERP/backend
             source .venv/bin/activate
-            ENVIRONMENT=production FORCE_SEED=false SEED_DEMO_OPERATIONS=false SEED_DEMO_POS=false SEED_DEMO_SALES=false python -m seed.seed_data
+            python - <<'PY'
+            import os
+            from pathlib import Path
+
+            # Read only the demo credentials from the server-only environment file;
+            # never print them or pass them through the workflow log.
+            for line in Path('../.env').read_text(encoding='utf-8').splitlines():
+                key, separator, value = line.partition('=')
+                if separator and key in {
+                    'SEED_POS_CASHIER_PASSWORD',
+                    'SEED_POS_SUPERVISOR_PASSWORD',
+                    'SEED_POS_SUPERVISOR_PIN',
+                }:
+                    os.environ[key] = value.strip().strip('"\'')
+            os.environ.update({
+                'ENVIRONMENT': 'production',
+                'FORCE_SEED': 'false',
+                'SEED_DEMO_OPERATIONS': 'true',
+                'SEED_DEMO_POS': 'true',
+                'SEED_DEMO_SALES': 'false',
+                'ALLOW_PRODUCTION_DEMO_SEEDS': 'true',
+                'SEED_POS_RESET_DEMO_CREDENTIALS': 'true',
+            })
+            from seed.seed_data import main
+            main()
+            PY
 
       - name: Set up Node for live Playwright QA
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
