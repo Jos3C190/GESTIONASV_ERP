@@ -1360,13 +1360,42 @@ Pasos:
   la ubicación de calidad; 375 px sin desplazamiento horizontal.
 - [x] **Paso 4: documentación, QA y PR.** `docs/api.md`, `database-schema.md` §57 y `manual-pos.md` §11.
 
+### V6f — Cierre del POS (rama `feature/pos-v6f-cierre`)
+
+Decisiones del usuario (01/12/2026):
+- **A la semilla**: el catálogo de panadería en un paso siempre activo; la caja de demostración en un paso opcional
+  `SEED_DEMO_POS` (nunca en producción, una nueva corrida no duplica).
+- **Claves por variables de entorno** `SEED_POS_CASHIER_PASSWORD`, `SEED_POS_SUPERVISOR_PASSWORD` y
+  `SEED_POS_SUPERVISOR_PIN` (sin valores reales en `.env.example`); si faltan, clave aleatoria y el administrador la
+  restablece desde Usuarios. Al terminar, entregar al usuario las credenciales y el PIN usados en desarrollo.
+- **Los 12 insumos quedan no vendibles**, aunque el mes de ventas de demostración (V9b) los vendía: V9b pasa a vender
+  pan y pasteles, que entran por ajustes de entrada (con comprobante) en la bodega central.
+- **Pruebas de navegador con Playwright** además de vitest y pytest.
+
+Pasos:
+- [x] **Paso 0: plan y rama.**
+- [ ] **Paso 1: catálogo de panadería** (`seed/grupo_lorena_bakery.py` y paso `seed.grupo_lorena.pos_catalog`):
+  6 productos elaborados (unidad, vendibles, no comprables), artículo de inventario, precios de Mostrador y Mayoreo,
+  insumos no vendibles y topes de CAJERO (3 %) y SUPERVISOR_TIENDA (10 % / 5 %). Verificar: corrida en desarrollo y
+  repetida; prueba unitaria de los datos.
+- [ ] **Paso 2: producción por ajuste de entrada** (función compartida: ajuste con comprobante, aprobar, aplicar,
+  etiquetar y liberar) y V9b vendiendo panadería. Verificar: prueba unitaria del plan; corrida corta de V9b en una
+  base de prueba.
+- [ ] **Paso 3: caja de demostración `SEED_DEMO_POS`**: cajero y supervisor (Matriz), PIN, caja, vitrina y la
+  producción del día abierta en la vitrina. Verificar: corrida en desarrollo y repetida.
+- [ ] **Paso 4: prueba integral** (pytest e2e): turno → ventas → devolución → conteo → aprobación → depósito y libro de
+  IVA.
+- [ ] **Paso 5: Playwright**: configuración y prueba del cajero (vender, tiquete, devolver con PIN) contra el entorno
+  local con las credenciales por variables de entorno.
+- [ ] **Paso 6: documentación, QA final y PR** (manual del POS, guía de demostración, `.env.example`).
+
 ## Estado actual
 
 - **Decisión del usuario (01/12/2026)**: entrega del proyecto el 02/12 o el 03/12. No se hace módulo de producción
   (recetas u órdenes): los elaborados entran por ajuste de entrada. El POS no lo pidió el ingeniero: terminarlo
   funcional y simple, sin agregar complejidad. Los productos no vendibles (`can_sell`) no entran a la vitrina ni
   aparecen en caja (corregido en la PR #75).
-- **Paso en curso**: V6e terminado; PR a develop. Sigue V6f (datos de demostración, manual, prueba integral y QA). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
+- **Paso en curso**: V6f, paso 1. V6e en develop (#77, 01/12/2026; el CI de develop falló una vez por una descarga de Maven Central y pasó al reintentar). V6d en develop (#76, 01/12/2026). V6c en develop (#75, 01/12/2026). V6b en develop (#74, 27/11/2026). V6a en develop (#73, 26/11/2026). V9 completo en develop
   (#69–#71) y versión v2.1.0 publicada (26/11/2026). El plan del POS (V6a–V6f) está arriba, con las decisiones del usuario.
   créditos fiscales—, cobros, 5 devoluciones, 1 cambio y la meta); 328 salidas de kardex en octubre; la segunda corrida
   no crea nada. Verificado en el navegador: análisis de octubre ($9,767.19 sin IVA, margen 32.68 %, devoluciones 1.96 %)
