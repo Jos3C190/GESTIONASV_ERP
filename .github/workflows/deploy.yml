@@ -47,6 +47,27 @@ jobs:
             export DEPLOY_BRANCH="feature/ai-bedrock-guardrails"
             bash /home/ec2-user/GESTIONASV_ERP/scripts/deploy.sh
 
+      - name: Diagnosticar prerrequisitos de servicios en EC2 (solo lectura)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ec2-user/GESTIONASV_ERP
+            echo '=== PM2 processes ==='
+            pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s)) console.log(`${p.name}: ${p.pm2_env.status}`)})'
+            echo '=== Docker containers ==='
+            if command -v docker >/dev/null 2>&1; then docker ps --format '{{.Names}}: {{.Status}}'; else echo 'docker: unavailable'; fi
+            echo '=== Required environment keys (values hidden) ==='
+            for key in REDIS_PASSWORD REDIS_ENABLED REDIS_URL OBJECT_STORAGE_ACCESS_KEY OBJECT_STORAGE_SECRET_KEY OBJECT_STORAGE_ENABLED OBJECT_STORAGE_INTERNAL_ENDPOINT DTE_SERVICE_API_KEY DTE_SERVICE_URL; do
+              if grep -Eq "^${key}=.+$" .env 2>/dev/null; then echo "${key}: configured"; else echo "${key}: missing"; fi
+            done
+            echo '=== Listening service ports ==='
+            if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3002|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
+            echo '=== Backend health ==='
+            curl -fsS --max-time 8 http://127.0.0.1:8000/health/ready || true
+
       # One-time production QA is opt-in via a specially tagged commit message.
       - name: Seed idempotent production QA prerequisites
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
