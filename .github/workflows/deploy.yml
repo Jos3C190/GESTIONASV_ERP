@@ -93,6 +93,18 @@ jobs:
           print(f"::notice title=EC2 service diagnosis::{summary}")
           PY
 
+      - name: Configurar Redis, RustFS y DTE simulado en EC2
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            cd /home/ec2-user/GESTIONASV_ERP
+            bash scripts/configure-ec2-qa-services.sh
+
       # One-time production QA is opt-in via a specially tagged commit message.
       - name: Seed idempotent production QA prerequisites
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
