@@ -483,7 +483,7 @@
     {#if cartOpen}
       <button
         type="button"
-        class="fixed inset-0 z-30 bg-black/40 lg:hidden"
+        class="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
         aria-label="Cerrar la venta"
         onclick={() => (cartOpen = false)}
       ></button>

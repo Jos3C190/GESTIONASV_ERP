@@ -60,6 +60,8 @@ ESTABLISHMENTS: tuple[EstablishmentSeed, ...] = (
 )
 
 
+#: Renta de cada actividad (gravada; industrial la fabricación, comercial la venta al detalle).
+ACTIVITY_RENTA = {PRODUCTION_ACTIVITY: (1, 4), RETAIL_ACTIVITY: (1, 3)}
 #: NRC y correo ficticios del emisor de demostración (modo simulado, sin validez fiscal).
 DEMO_NRC = "1234567"
 DEMO_EMAIL = "facturacion@example.com"
@@ -85,6 +87,14 @@ async def _demo_issuer_facts(session: Any, fiscal: Any, company: Any, actor: Any
             ),
             actor,
         )
+
+
+async def _activity_renta(fiscal: Any, activities: dict[str, Any]) -> None:
+    """Clasificación de renta sugerida de cada actividad (F-07): sin ella no se factura."""
+    for code, (operation, income) in ACTIVITY_RENTA.items():
+        activity = activities[code]
+        if getattr(activity, "renta_operation_type", None) is None:
+            await fiscal.set_activity_renta(COMPANY_ID, activity.id, operation, income)
 
 
 async def seed() -> bool:
@@ -117,6 +127,7 @@ async def seed() -> bool:
                 activities[code] = await fiscal.add_activity(
                     COMPANY_ID, code, is_primary=code == PRODUCTION_ACTIVITY, actor_id=actor
                 )
+        await _activity_renta(fiscal, activities)
 
         branches = {
             (None if branch.is_headquarters else branch.code): branch.id
