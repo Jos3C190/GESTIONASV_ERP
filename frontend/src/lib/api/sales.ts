@@ -26,6 +26,8 @@ function scopedPath(path: string, filters: SalesFilters = {}): string {
   if (filters.status) query.set('status', filters.status);
   if (filters.from_date) query.set('from_date', filters.from_date);
   if (filters.to_date) query.set('to_date', filters.to_date);
+  const search = filters.search?.trim();
+  if (search) query.set('search', search);
   query.set('page', String(filters.page ?? 1));
   query.set('size', String(filters.size ?? 20));
   const encoded = query.toString();

@@ -371,6 +371,7 @@ async def list_quotations(
     status: str | None = Query(default=None, pattern=_STATUS_PATTERN),
     from_date: date | None = None,
     to_date: date | None = None,
+    search: str | None = Query(default=None, max_length=80),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
 ) -> QuotationPage:
@@ -389,6 +390,7 @@ async def list_quotations(
         from_date=from_date,
         to_date=to_date,
         today=today_in_el_salvador(),
+        search=search,
     )
     rows, total = await use_cases.page(company_id, filters, page, size)
     visible = await costs_visible_for(checker, current.id, company_id)

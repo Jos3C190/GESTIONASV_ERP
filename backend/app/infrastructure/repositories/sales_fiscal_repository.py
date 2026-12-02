@@ -266,8 +266,14 @@ class SqlAlchemySalesFiscalRepository:
         )
         rows = (
             await self._session.execute(
+                # Del más reciente al más antiguo por fecha de emisión: lo creado después puede
+                # haberse emitido antes (contingencias, documentos con fecha de la venta).
                 statement.order_by(
-                    SalesFiscalDocumentModel.created_at.desc(), SalesFiscalDocumentModel.id
+                    func.coalesce(
+                        SalesFiscalDocumentModel.issued_at, SalesFiscalDocumentModel.created_at
+                    ).desc(),
+                    SalesFiscalDocumentModel.created_at.desc(),
+                    SalesFiscalDocumentModel.id,
                 )
                 .offset((page - 1) * size)
                 .limit(size)

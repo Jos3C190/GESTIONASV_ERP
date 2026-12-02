@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { session } from '#lib/stores/session.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
@@ -15,6 +16,10 @@
   let errors = $state<{ login?: string; password?: string; form?: string }>({});
   let submitting = $state(false);
   let showPassword = $state(false);
+  // Antes de hidratar, Enter enviaba el formulario nativo: recargaba la página (se perdía lo escrito)
+  // y ponía la contraseña en la URL. El botón espera a que la página esté lista; lo escrito se conserva.
+  let ready = $state(false);
+  onMount(() => (ready = true));
 
   function validate(): boolean {
     const result = loginSchema.safeParse({ login: loginValue, password: passwordValue });
@@ -101,7 +106,7 @@
       <h2 class="text-2xl font-bold tracking-tight text-foreground">Bienvenido</h2>
       <p class="mt-1.5 text-sm text-foreground-muted">Ingrese sus credenciales para continuar</p>
 
-      <form class="mt-8 space-y-5" onsubmit={handleSubmit} novalidate>
+      <form class="mt-8 space-y-5" method="post" onsubmit={handleSubmit} novalidate>
         {#if errors.form}
           <div class="animate-fade-scale rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
             {errors.form}
@@ -136,7 +141,7 @@
           {#if errors.password}<p class="mt-1 text-xs text-danger">{errors.password}</p>{/if}
         </div>
 
-        <button type="submit" disabled={submitting}
+        <button type="submit" disabled={submitting || !ready}
           class="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-2.5 text-sm font-medium text-surface shadow-soft transition-all duration-150 hover:bg-foreground-muted active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none focus-visible:shadow-glow">
           {#if submitting}
             <svg class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="60" stroke-dashoffset="20" /></svg>

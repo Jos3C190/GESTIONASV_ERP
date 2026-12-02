@@ -23,6 +23,8 @@
   let decisionReasons = $state<Record<string, string>>({});
   let decisionConditions = $state<Record<string, SalesReturnCondition>>({});
   let notes = $state('');
+  // El formulario se abre a pedido: la mayoría de las veces solo se consulta lo ya devuelto.
+  let formOpen = $state(false);
   type EvidenceDocument = Awaited<ReturnType<typeof api.documents.list>>['items'][number];
   let selectedEvidenceDocuments = $state<EvidenceDocument[]>([]);
   const selectedEvidenceIds = $derived(selectedEvidenceDocuments.map((document) => document.id));
@@ -285,6 +287,7 @@
       }
       notes = '';
       selectedEvidenceDocuments = [];
+      formOpen = false;
       notice = `Se creó el borrador ${created.code}. La cantidad quedó reservada; el inventario no cambia hasta aceptar producto revisado.`;
       await load();
     } catch (cause) {
@@ -485,7 +488,15 @@
         <div class="skeleton h-16 rounded"></div>
       </div>
     {:else}
-      {#if canManage}
+      {#if canManage && !formOpen}
+        {#if allocations.some((row) => Number(row.quantity_returnable_base) > 0)}
+          <button
+            type="button"
+            class="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-hover"
+            onclick={() => (formOpen = true)}>Registrar una devolución</button
+          >
+        {/if}
+      {:else if canManage}
         <form
           class="space-y-4 rounded-lg border border-border bg-surface-muted/40 p-4"
           onsubmit={createDraft}
@@ -730,6 +741,11 @@
                 disabled={busy ||
                   !allocations.some((row) => Number(row.quantity_returnable_base) > 0)}
                 >{busy ? 'Guardando…' : 'Crear borrador'}</button
+              >
+              <button
+                type="button"
+                class="rounded-md border border-border px-4 py-2.5 text-sm text-foreground"
+                onclick={() => (formOpen = false)}>Cerrar</button
               >
             </div>
           {/if}

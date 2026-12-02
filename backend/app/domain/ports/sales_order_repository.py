@@ -73,6 +73,8 @@ class OrderFilters:
     status: str | None = None
     from_date: date | None = None
     to_date: date | None = None
+    #: Código del pedido, nombre o código del cliente (contiene, sin distinguir mayúsculas).
+    search: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
