@@ -122,6 +122,7 @@ async def _products(session: Any) -> dict[str, int]:
             found.lifecycle_status = "active"
         await session.flush()
         ids[product.sku] = found.id_product
+        await _photo(session, found.id_product, product)
     await session.execute(
         update(ProductModel)
         .where(
@@ -132,6 +133,31 @@ async def _products(session: Any) -> dict[str, int]:
         .values(can_sell=False)
     )
     return ids
+
+
+async def _photo(session: Any, product_id: int, product: Any) -> None:
+    """Foto de portada (externa, de Unsplash) si el producto aún no tiene ninguna."""
+
+    from app.infrastructure.models.product_image import ProductImageModel
+
+    if product.image_url is None:
+        return
+    has = await session.scalar(
+        select(ProductImageModel.id).where(ProductImageModel.product_id == product_id).limit(1)
+    )
+    if has is not None:
+        return
+    session.add(
+        ProductImageModel(
+            product_id=product_id,
+            source_type="external",
+            url=product.image_url,
+            alt_text=f"{product.name} (foto: {product.photo[1]} en Unsplash)"[:160],
+            position=0,
+            is_cover=True,
+        )
+    )
+    await session.flush()
 
 
 async def _inventory_items(product_ids: dict[str, int]) -> None:
@@ -168,6 +194,34 @@ async def _inventory_items(product_ids: dict[str, int]) -> None:
                 "/inventory/items",
                 json={"product_id": product_id, "base_unit_id": unit_id},
             )
+
+
+async def _valuation_opening() -> None:
+    """Saldo inicial de la valuación aprobado (vacío) en una base nueva, sin existencias.
+
+    Sin él, ningún ajuste ni recepción con costo se puede aplicar. Si ya hay existencias sin saldo
+    inicial, se deja para que lo apruebe una persona con los costos reales.
+    """
+    from seed.seed_grupo_lorena_sales import inprocess_runtime
+
+    async with inprocess_runtime() as runtime:
+        overview = await runtime.call("GET", "/inventory/valuation")
+        if overview.get("setting") is not None:
+            return
+        if overview.get("physical_stock"):
+            print("[seed] Panadería: hay existencias sin saldo inicial; apruébelo en Valuación.")
+            return
+        await runtime.call(
+            "POST",
+            "/inventory/valuation/opening",
+            json={
+                "currency": "USD",
+                "reference": "Apertura de la valuación (base nueva, sin existencias)",
+                "snapshot_fingerprint": overview["snapshot_fingerprint"],
+                "approved": True,
+                "lines": [],
+            },
+        )
 
 
 async def _prices(session: Any, actor: uuid.UUID) -> None:
@@ -224,6 +278,7 @@ async def seed() -> bool:
             return False
         product_ids = await _products(session)
     await _inventory_items(product_ids)
+    await _valuation_opening()
     async with session_scope() as session:
         await _prices(session, actor)
         await _role_policies(session, actor)

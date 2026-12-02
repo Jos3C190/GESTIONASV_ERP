@@ -74,14 +74,14 @@ SUPERVISOR_TIENDA (10 % por línea y 5 % global).
 
 ## Caja de demostración (`SEED_DEMO_POS`)
 
-`seed_grupo_lorena_pos` (opcional, nunca en producción) deja lista la caja de la Matriz:
+`seed_grupo_lorena_pos` (opcional, nunca en producción) deja lista la caja de la Pastelería Lorena Roosevelt (LOR-SM-01):
 
-- **Carla Méndez** (`caja.matriz`, rol CAJERO) y **Roberto Alvarado** (`supervisor.matriz`, rol
+- **Carla Méndez** (`caja.roosevelt`, rol CAJERO) y **Roberto Alvarado** (`supervisor.roosevelt`, rol
   SUPERVISOR_TIENDA), con su ficha de empleado. Sus contraseñas salen de `SEED_POS_CASHIER_PASSWORD` y
   `SEED_POS_SUPERVISOR_PASSWORD`, y el PIN del supervisor de `SEED_POS_SUPERVISOR_PIN` (6 dígitos, sin repetidos
   ni seguidos). Si faltan, la persona recibe una clave aleatoria que nadie conoce: el administrador la restablece
   desde Usuarios y el supervisor define su PIN en la caja. Una persona ya creada no cambia su clave.
-- La caja **CAJA-01** sobre el punto de venta fiscal libre de la Matriz y la **vitrina** en BOD-CENTRAL-01.
+- La caja **CAJA-01** sobre el punto de venta fiscal libre de Roosevelt y la **vitrina** en su bodega de tienda BOD-SM-01.
 - La **producción del día** (pan y pasteles por ajuste de entrada) pasada a la vitrina para vender.
 
 Para hornear otro día, dentro del contenedor del backend (con las mismas variables):

@@ -171,6 +171,33 @@
     }
   }
 
+  /** Producto con la confirmación de «Devolver a bodega» abierta. */
+  let confirmReturn = $state<string | null>(null);
+  let returning = $state(false);
+
+  async function returnToWarehouse(item: ShowcaseStock) {
+    if (!branchId) return;
+    returning = true;
+    actionError = null;
+    try {
+      const result = await posShowcaseApi.returnToWarehouse(
+        branchId,
+        item.units.map((unit) => unit.handling_unit_id),
+        item.for_sale === false
+          ? 'El producto ya no se vende en caja.'
+          : 'Devuelto de la vitrina a la bodega.',
+        idempotencyKey('vitrina-devolver')
+      );
+      stock = result.stock;
+      notice = `${item.product_name} volvió a la bodega sin pérdida.`;
+      confirmReturn = null;
+    } catch (err) {
+      actionError = err instanceof Error ? err.message : 'No se pudo devolver a la bodega.';
+    } finally {
+      returning = false;
+    }
+  }
+
   async function saveCount() {
     if (!branchId || !countValid) return;
     saving = true;
@@ -357,15 +384,18 @@
                 ><th class="px-4 py-2">Producto</th><th class="px-4 py-2 text-right">Para vender</th
                 ><th class="px-4 py-2 text-right">Vencido</th><th class="px-4 py-2"
                   >Próximo vencimiento</th
-                ><th class="px-4 py-2 text-right">Unidades abiertas</th></tr
+                ><th class="px-4 py-2 text-right">Unidades abiertas</th>{#if canOperate}<th
+                    class="px-4 py-2 text-right"><span class="sr-only">Acciones</span></th
+                  >{/if}</tr
               >
             </thead>
             <tbody class="divide-y divide-border">
               {#each stock as item (item.inventory_item_id)}
                 <tr>
                   <td class="px-4 py-2"
-                    >{item.product_name}<span class="block text-xs text-foreground-muted"
-                      >{item.sku}</span
+                    >{item.product_name}{#if item.for_sale === false}
+                      <Badge variant="warning">No se vende</Badge>{/if}<span
+                      class="block text-xs text-foreground-muted">{item.sku}</span
                     ></td
                   >
                   <td class="px-4 py-2 text-right font-semibold tabular-nums"
@@ -378,6 +408,34 @@
                   </td>
                   <td class="px-4 py-2 tabular-nums">{formatDate(item.next_expiry)}</td>
                   <td class="px-4 py-2 text-right tabular-nums">{item.units.length}</td>
+                  {#if canOperate}
+                    <td class="px-4 py-2 text-right">
+                      {#if confirmReturn === item.inventory_item_id}
+                        <span class="inline-flex items-center gap-2">
+                          <span class="text-xs text-foreground-muted"
+                            >¿Devolver todo a la bodega?</span
+                          >
+                          <Button
+                            size="sm"
+                            variant={item.for_sale === false ? 'primary' : 'secondary'}
+                            disabled={returning}
+                            onclick={() => returnToWarehouse(item)}
+                            >{returning ? 'Devolviendo…' : 'Sí, devolver'}</Button
+                          >
+                          <Button size="sm" variant="ghost" onclick={() => (confirmReturn = null)}
+                            >No</Button
+                          >
+                        </span>
+                      {:else}
+                        <Button
+                          size="sm"
+                          variant={item.for_sale === false ? 'primary' : 'ghost'}
+                          onclick={() => (confirmReturn = item.inventory_item_id)}
+                          >Devolver a bodega</Button
+                        >
+                      {/if}
+                    </td>
+                  {/if}
                 </tr>
               {/each}
             </tbody>

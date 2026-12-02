@@ -44,6 +44,8 @@ _TRANSIENT_CODES = frozenset({"IDEMPOTENCY_IN_PROGRESS", "ISSUER_MODE_UNAVAILABL
 #: Códigos 5xx que no se corrigen reintentando (configuración del firmador).
 _PERMANENT_CODES = frozenset({"FIRMADOR_CONFIGURATION_ERROR"})
 _SERVER_ERROR = 500
+#: Límite de peticiones del servicio: pasa solo, se reintenta.
+_TOO_MANY_REQUESTS = 429
 _NOT_FOUND = 404
 _UNPROCESSABLE = 422
 
@@ -136,7 +138,9 @@ class HttpDteServiceClient:
         if detail:
             message = f"{message}: {str(detail)[:500]}"
         transient = code not in _PERMANENT_CODES and (
-            response.status_code >= _SERVER_ERROR or code in _TRANSIENT_CODES
+            response.status_code >= _SERVER_ERROR
+            or response.status_code == _TOO_MANY_REQUESTS
+            or code in _TRANSIENT_CODES
         )
         return DteServiceError(message, code=code, transient=transient, status=response.status_code)
 

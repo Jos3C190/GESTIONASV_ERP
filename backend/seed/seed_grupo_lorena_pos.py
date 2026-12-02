@@ -1,12 +1,12 @@
-"""Caja de demostración de Grupo Lorena en la Matriz (bloque V6f).
+"""Caja de demostración de Grupo Lorena en la Pastelería Lorena Roosevelt (bloque V6f).
 
 Paso opcional de la siembra (``SEED_DEMO_POS=true``, nunca en producción):
 
-* Una cajera (rol CAJERO) y un supervisor de tienda (rol SUPERVISOR_TIENDA) de la Matriz, con su ficha
+* Una cajera (rol CAJERO) y un supervisor de tienda (rol SUPERVISOR_TIENDA) de Roosevelt, con su ficha
   de empleado. Sus contraseñas salen de ``SEED_POS_CASHIER_PASSWORD`` y ``SEED_POS_SUPERVISOR_PASSWORD``;
   si faltan, una clave aleatoria que nadie conoce y el administrador la restablece desde Usuarios. El PIN
   del supervisor sale de ``SEED_POS_SUPERVISOR_PIN`` (solo si también está su contraseña).
-* La caja de mostrador de la Matriz y su vitrina en la bodega central.
+* La caja de mostrador de la tienda y su vitrina en la bodega de la tienda.
 * La producción del día (pan y pasteles por ajuste de entrada) abierta en la vitrina para vender.
 
 Una nueva corrida no duplica nada: las personas solo reciben clave al crearse, y la producción del día se
@@ -28,9 +28,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 
 from seed.grupo_lorena_media import COMPANY_ID
-from seed.grupo_lorena_operations_data import CENTRAL_WAREHOUSE
 
 TZ = ZoneInfo("America/El_Salvador")
+#: La tienda de la demostración: Pastelería Lorena Roosevelt y su bodega de tienda.
+BRANCH_CODE = "LOR-SM-01"
+WAREHOUSE_CODE = "BOD-SM-01"
 REGISTER_CODE = "CAJA-01"
 #: Bandejas o cajas que se hornean cada día para la vitrina.
 DAILY_BOXES: dict[str, int] = {
@@ -55,7 +57,7 @@ class Person:
 
 
 CASHIER = Person(
-    "caja.matriz",
+    "caja.roosevelt",
     "CAJERO",
     "Carla",
     "Méndez",
@@ -64,7 +66,7 @@ CASHIER = Person(
     "SEED_POS_CASHIER_PASSWORD",
 )
 SUPERVISOR = Person(
-    "supervisor.matriz",
+    "supervisor.roosevelt",
     "SUPERVISOR_TIENDA",
     "Roberto",
     "Alvarado",
@@ -226,7 +228,7 @@ async def _register(runtime: Any, branch_id: UUID) -> None:
         b=branch_id,
     )
     if not points:
-        raise RuntimeError("La Matriz no tiene un punto de venta fiscal libre para la caja.")
+        raise RuntimeError("La tienda no tiene un punto de venta fiscal libre para la caja.")
     await runtime.call(
         "POST",
         "/pos/registers",
@@ -298,22 +300,24 @@ async def seed() -> bool:
     report = Report()
     today = datetime.now(TZ).date()
     async with inprocess_runtime(report) as runtime:
-        [hq] = await runtime.rows(
-            "SELECT id FROM branches WHERE company_id = :c AND is_headquarters", c=COMPANY_ID
+        [store] = await runtime.rows(
+            "SELECT id FROM branches WHERE company_id = :c AND code = :code",
+            c=COMPANY_ID,
+            code=BRANCH_CODE,
         )
         [warehouse] = await runtime.rows(
             "SELECT id FROM warehouses WHERE company_id = :c AND code = :code",
             c=COMPANY_ID,
-            code=CENTRAL_WAREHOUSE,
+            code=WAREHOUSE_CODE,
         )
         async with session_scope() as session:
-            await _person(session, CASHIER, hq.id, runtime.actor_id)
-            supervisor, _ = await _person(session, SUPERVISOR, hq.id, runtime.actor_id)
+            await _person(session, CASHIER, store.id, runtime.actor_id)
+            supervisor, _ = await _person(session, SUPERVISOR, store.id, runtime.actor_id)
         if await _set_pin(runtime, supervisor):
             report.add("supervisor_pin")
-        await _register(runtime, hq.id)
-        await _showcase(runtime, hq.id, warehouse.id)
-        await _daily_production(runtime, hq.id, warehouse.id, today)
+        await _register(runtime, store.id)
+        await _showcase(runtime, store.id, warehouse.id)
+        await _daily_production(runtime, store.id, warehouse.id, today)
     print(f"[seed] Caja de demostración: {dict(report.created)}")
     return True
 

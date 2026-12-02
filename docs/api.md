@@ -2634,6 +2634,7 @@ opened and are sold or written off by the piece.
 | GET | `/pos/showcases/{branch_id}/stock` | same as the list | Per product: `quantity`, `sellable` (not expired), `expired`, `next_expiry` and the opened units. |
 | GET | `/pos/showcases/{branch_id}/candidates?search=` | `pos:showcase` | Whole, available, unexpired, unopened units of the showcase warehouse, not in a draft delivery, FEFO; the list stops at 200 (search narrows it). Opening checks exactly the requested units, without that limit. |
 | POST | `/pos/showcases/{branch_id}/open` | `pos:showcase` | `handling_unit_ids`, `idempotency_key`. Moves whole units into the showcase (`transfer`) and opens them. `POS_SHOWCASE_OPEN_UNITS`. |
+| POST | `/pos/showcases/{branch_id}/return` | `pos:showcase` | `handling_unit_ids`, `reason`, `idempotency_key`. Closes the showcase units again and moves what is left to the least busy storage location of the warehouse (`transfer`, no loss). `POS_SHOWCASE_RETURN_UNITS`; errors `pos_showcase_unit_not_in_showcase`, `pos_showcase_no_storage`. The stock rows carry `for_sale` (false for a product no longer sold). |
 | GET | `/pos/showcases/{branch_id}/counts` | `pos:showcase` | Closing counts, newest first. |
 | POST | `/pos/showcases/{branch_id}/counts` | `pos:showcase` | `lines` (`inventory_item_id`, `counted_quantity`, `reason`), `notes`, `idempotency_key`. The difference is waste, posted as `adjustment_out` from the showcase units (expired first) at average cost; `waste_cost` is returned. Counting more than the system holds is refused. `POS_SHOWCASE_COUNT`. |
 
@@ -2656,7 +2657,7 @@ sale needs `pos:supervise` or `pos:reports`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/pos/catalog?search=` | Products with sellable stock in the branch showcase, their sellable units and the default list price (`prices_include_vat`). `search` matches name, SKU or a product identifier (barcode). |
+| GET | `/pos/catalog?search=` | Products with sellable stock in the branch showcase, their sellable units and the default list price (`prices_include_vat`). `search` matches name, SKU or a product identifier (barcode). Each item carries `image_url` (cover photo, if any) and `category` (subcategory or category) for the grid. |
 | POST | `/pos/sales/preview` | `lines` (`product_id`, `variant_id`, `unit_id`, `quantity`, `discount_percent`) and `customer_id` (`null` = consumer final). Same pricing engine as Sales: lines, subtotal, discount, VAT, withheld, perceived, `total`, `requires_authorization`. |
 | POST | `/pos/sales` | Preview fields plus `payments` (`cash` with the amount handed over; `card` with `reference` = authorization and `card_last4`; `transfer` with `reference`), `approval` (`supervisor_id`, `pin`) and `idempotency_key`. In one savepoint: order (`channel = pos`, cash, confirmed, pickup today), confirmed delivery from the showcase (FEFO, by the piece, average cost), invoice 01 (generic consumer final) or CCF 03 (active taxpayer) at the register's point of sale, the POS sale and its payments. Audited as `POS_SALE`; the fiscal document is queued after commit. A replay returns `200`. |
 | GET | `/pos/sales/{id}` | The sale with its document status; if the document is already valid and the sale unsettled, it registers the receipt first. |

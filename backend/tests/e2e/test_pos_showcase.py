@@ -226,3 +226,89 @@ async def test_showcase_rejects_products_not_for_sale(e2e_client: AsyncClient) -
     )
     assert refused.status_code == 409
     assert refused.json()["code"] == "pos_showcase_unit_unavailable"
+
+
+async def test_showcase_returns_units_to_the_warehouse(e2e_client: AsyncClient) -> None:
+    """Un producto que dejó de venderse vuelve de la vitrina a la bodega, sin pérdida."""
+    from app.infrastructure.models.inventory import InventoryHandlingUnitModel
+    from app.infrastructure.models.product_image import ProductImageModel
+    from sqlalchemy import select
+
+    admin, body, unit_key = await _setup(e2e_client)
+    item_id = str(await _stock(admin, body, "5"))
+    branch_id = str(body["branch_id"])
+    [warehouse] = (
+        await e2e_client.get(
+            f"{SHOWCASES}/warehouse-options", params={"branch_id": branch_id}, headers=admin
+        )
+    ).json()[:1]
+    assert (
+        await e2e_client.post(
+            SHOWCASES,
+            json={"branch_id": branch_id, "warehouse_id": warehouse["id"]},
+            headers=admin,
+        )
+    ).status_code == 201
+    candidates = (await e2e_client.get(f"{SHOWCASES}/{branch_id}/candidates", headers=admin)).json()
+    unit = next(item for item in candidates if item["inventory_item_id"] == item_id)
+    opened = await e2e_client.post(
+        f"{SHOWCASES}/{branch_id}/open",
+        json={"handling_unit_ids": [unit["handling_unit_id"]], "idempotency_key": _key()},
+        headers=admin,
+    )
+    assert opened.status_code == 201, opened.text
+
+    # La caja muestra la foto de portada y la categoría del producto.
+    async with async_session_factory() as session:
+        session.add(
+            ProductImageModel(
+                product_id=int(unit_key["product_id"]),
+                source_type="external",
+                url="https://images.example.com/pan.jpg",
+                alt_text="Pan",
+                position=0,
+                is_cover=True,
+            )
+        )
+        await session.execute(
+            update(ProductModel)
+            .where(ProductModel.id_product == int(unit_key["product_id"]))
+            .values(can_sell=False)
+        )
+        await session.commit()
+    stock = (await e2e_client.get(f"{SHOWCASES}/{branch_id}/stock", headers=admin)).json()
+    [row] = [item for item in stock if item["inventory_item_id"] == item_id]
+    assert row["for_sale"] is False  # ya no se vende: toca devolverlo
+
+    key = _key()
+    refused = await e2e_client.post(
+        f"{SHOWCASES}/{branch_id}/return",
+        json={
+            "handling_unit_ids": [str(uuid.uuid4())],
+            "reason": "Ya no se vende",
+            "idempotency_key": key,
+        },
+        headers=admin,
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "pos_showcase_unit_not_in_showcase"
+    body_in = {
+        "handling_unit_ids": [unit["handling_unit_id"]],
+        "reason": "Insumo: ya no se vende",
+        "idempotency_key": _key(),
+    }
+    returned = await e2e_client.post(f"{SHOWCASES}/{branch_id}/return", json=body_in, headers=admin)
+    assert returned.status_code == 201, returned.text
+    assert item_id not in {item["inventory_item_id"] for item in returned.json()["stock"]}
+    replay = await e2e_client.post(f"{SHOWCASES}/{branch_id}/return", json=body_in, headers=admin)
+    assert replay.status_code == 200
+    async with async_session_factory() as session:
+        moved = await session.scalar(
+            select(InventoryHandlingUnitModel).where(
+                InventoryHandlingUnitModel.id == uuid.UUID(unit["handling_unit_id"])
+            )
+        )
+    assert moved is not None
+    assert moved.opened_at is None
+    assert str(moved.location_id) == returned.json()["location_id"]
+    assert Decimal(moved.quantity_base) == Decimal(unit["quantity"])

@@ -123,6 +123,9 @@ it('el descuento por línea va al servidor, se valida y avisa si necesita superv
   posSalesApi.preview.mockResolvedValue(preview('0.15'));
   render(SellPanel, { shift: SHIFT });
   await fireEvent.click(await screen.findByRole('button', { name: /Pan francés/ }));
+  // El descuento se abre a pedido para no recargar la línea.
+  expect(screen.queryByLabelText('Descuento de Pan francés en porcentaje')).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Descuento' }));
   const discount = await screen.findByLabelText('Descuento de Pan francés en porcentaje');
 
   await fireEvent.input(discount, { target: { value: '150' } });
@@ -242,4 +245,39 @@ it('un descuento sobre el tope exige al supervisor y su PIN antes de cobrar', as
     supervisor_id: 'u-sup',
     pin: '482915'
   });
+});
+
+it('muestra la foto, filtra por categoría y marca lo que ya va en el carrito', async () => {
+  const CAKE: CatalogItem = {
+    ...BREAD,
+    inventory_item_id: 'i2',
+    product_id: 8,
+    sku: 'PAS-001',
+    name: 'Pastel de chocolate',
+    image_url: 'https://images.example.com/pastel.jpg',
+    category: 'Pasteles'
+  };
+  posSalesApi.catalog.mockResolvedValue({
+    prices_include_vat: true,
+    items: [{ ...BREAD, category: 'Pan' }, CAKE]
+  });
+  posSalesApi.preview.mockResolvedValue(preview('0.15'));
+  const { container } = render(SellPanel, { shift: SHIFT });
+
+  const cake = await screen.findByRole('button', { name: 'Agregar Pastel de chocolate' });
+  expect(cake.querySelector('img')?.getAttribute('src')).toBe(CAKE.image_url);
+  // Sin foto, la tarjeta muestra la inicial.
+  expect(screen.getByRole('button', { name: 'Agregar Pan francés' }).textContent).toContain('P');
+
+  await fireEvent.click(screen.getByRole('button', { name: /^Pasteles/ }));
+  expect(screen.queryByRole('button', { name: 'Agregar Pan francés' })).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: /^Todo/ }));
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Agregar Pan francés' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Agregar Pan francés' }));
+  expect(screen.getByTestId('in-cart').textContent).toBe('2');
+  // En el teléfono, la barra fija resume la venta y abre el carrito.
+  const bar = await screen.findByRole('button', { name: /2 artículos/ });
+  await fireEvent.click(bar);
+  expect(container.querySelector('aside')?.className).toContain('fixed');
 });

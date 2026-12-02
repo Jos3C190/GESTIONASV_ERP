@@ -72,6 +72,8 @@ async def test_register_issuer_uses_put_without_issuer_header() -> None:
             True,
         ),
         (503, {"error": "Caído"}, "dte_service_http_503", True),
+        # El límite de peticiones pasa solo: se reintenta, no deja el documento fallido.
+        (429, {"error": "Límite de peticiones"}, "dte_service_http_429", True),
         (
             502,
             {"error": "Firma", "code": "FIRMADOR_CONFIGURATION_ERROR", "codigoGeneracion": "X"},

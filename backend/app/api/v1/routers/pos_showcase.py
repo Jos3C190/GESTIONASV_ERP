@@ -97,6 +97,7 @@ class ShowcaseStockOut(BaseModel):
     expired: Decimal
     next_expiry: date | None
     units: list[ShowcaseUnitOut]
+    for_sale: bool
 
 
 class CandidateOut(BaseModel):
@@ -119,6 +120,18 @@ class OpenUnitsIn(BaseModel):
 
 class OpenUnitsOut(BaseModel):
     movement_id: uuid.UUID
+    stock: list[ShowcaseStockOut]
+
+
+class ReturnUnitsIn(BaseModel):
+    handling_unit_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=5, max_length=200)
+    idempotency_key: str = Field(min_length=8, max_length=120)
+
+
+class ReturnUnitsOut(BaseModel):
+    movement_id: uuid.UUID
+    location_id: uuid.UUID
     stock: list[ShowcaseStockOut]
 
 
@@ -355,6 +368,55 @@ async def open_units(
         response.status_code = status.HTTP_200_OK
     return OpenUnitsOut(
         movement_id=movement_id,
+        stock=[_stock(item) for item in await service.stock(company_id, branch_id)],
+    )
+
+
+@router.post(
+    "/{branch_id:uuid}/return",
+    response_model=ReturnUnitsOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Devolver unidades de la vitrina a la bodega, sin pérdida (idempotente por llave)",
+    dependencies=_SHOWCASE,
+)
+async def return_units(
+    branch_id: uuid.UUID,
+    body: ReturnUnitsIn,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    current: CurrentUser,
+    company_id: CompanyId,
+    service: Service,
+    audit: Audit,
+) -> ReturnUnitsOut:
+    await resolve_branch_scope(session, current, company_id, branch_id)
+    movement_id, created, location_id = await service.return_units(
+        company_id, branch_id, body.handling_unit_ids, current.id, body.idempotency_key
+    )
+    showcase = await service.showcase(company_id, branch_id)
+    if created:
+        await _audit(
+            audit,
+            request,
+            action="POS_SHOWCASE_RETURN_UNITS",
+            actor=current.id,
+            company_id=company_id,
+            branch_id=branch_id,
+            resource_type="pos_showcase",
+            resource_id=showcase.id,
+            after={
+                "movement_id": str(movement_id),
+                "location_id": str(location_id),
+                "handling_unit_ids": [str(item) for item in body.handling_unit_ids],
+                "reason": " ".join(body.reason.split()),
+            },
+        )
+    else:
+        response.status_code = status.HTTP_200_OK
+    return ReturnUnitsOut(
+        movement_id=movement_id,
+        location_id=location_id,
         stock=[_stock(item) for item in await service.stock(company_id, branch_id)],
     )
 

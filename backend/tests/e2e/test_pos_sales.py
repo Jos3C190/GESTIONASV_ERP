@@ -115,6 +115,8 @@ async def test_cash_sale_issues_invoice_settles_and_counts(e2e_client: AsyncClie
     [item] = [entry for entry in catalog["items"] if entry["inventory_item_id"] == till["item_id"]]
     assert D(item["sellable"]) == D("10")
     assert D(item["units"][0]["list_price"]) == D("10.00")
+    assert item["image_url"] is None  # sin foto, la caja dibuja la inicial
+    assert item["category"]  # la categoría (o subcategoría) agrupa la cuadrícula
 
     cart = [{**line, "quantity": "3"}]
     preview = (

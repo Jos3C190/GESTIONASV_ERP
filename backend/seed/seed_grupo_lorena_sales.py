@@ -605,6 +605,25 @@ def order_body(catalog: Catalog, plan: OrderPlan, customer: Any, notes: str) -> 
     }
 
 
+async def _invoice(runtime: Runtime, order_id: str) -> None:
+    """Factura el pedido; al volver a facturar (el primer documento falló) el crédito se revisa otra vez."""
+    try:
+        await runtime.call("POST", f"/sales/{order_id}/invoice", json={})
+    except ApiError as error:
+        if "sales_credit_authorization_required" not in str(error):
+            raise
+        current = await runtime.call("GET", f"/sales/{order_id}")
+        await runtime.call(
+            "POST",
+            f"/sales/{order_id}/authorize-credit",
+            json={
+                "expected_version": current["version"],
+                "note": "Cliente con buen historial de pago (demostración)",
+            },
+        )
+        await runtime.call("POST", f"/sales/{order_id}/invoice", json={})
+
+
 async def run_order(runtime: Runtime, catalog: Catalog, plan: OrderPlan) -> UUID | None:
     customer = customer_for(catalog, plan.customer)
     found = await existing_order(runtime, plan.ref)
@@ -639,7 +658,7 @@ async def run_order(runtime: Runtime, catalog: Catalog, plan: OrderPlan) -> UUID
     if (order.get("auto_delivery") or {}).get("pending_products"):
         runtime.report.add("orders_pending_delivery")
     if await active_document(runtime, UUID(order["id"])) is None:
-        await runtime.call("POST", f"/sales/{order['id']}/invoice", json={})
+        await _invoice(runtime, order["id"])
         runtime.report.add("invoices")
     await runtime.process_queue()
     document = await active_document(runtime, UUID(order["id"]))
