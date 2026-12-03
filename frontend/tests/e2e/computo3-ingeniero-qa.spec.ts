@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SYSTEM_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -27,8 +28,44 @@ const API_URL = (
 const LOGIN_USER = process.env.E2E_USER ?? 'superadmin';
 const LOGIN_PASS = process.env.E2E_PASS ?? 'Admin2026Seguro!';
 const RUN_MUTATING = process.env.RUN_MUTATING_E2E === '1';
+const EVIDENCE_DIR =
+  process.env.PLAYWRIGHT_EVIDENCE_DIR ??
+  path.resolve(process.cwd(), '../../reuniones-docs-erp/flows');
+const EVIDENCE_DTE_MODE = process.env.PLAYWRIGHT_EVIDENCE_DTE_MODE ?? 'no indicado';
+const FLOW_EVIDENCE = new Map<string, { title: string; description: string }>();
 
 const COMPANY_ID = '0a7303f6-64a5-428c-a829-c2b09966fefd';
+
+async function captureFlowEvidence(
+  page: Page,
+  imageName: string,
+  title: string,
+  description: string
+): Promise<void> {
+  await fs.promises.mkdir(EVIDENCE_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE_DIR, imageName), fullPage: true });
+  FLOW_EVIDENCE.set(imageName, { title, description });
+
+  const captures = [...FLOW_EVIDENCE.entries()]
+    .map(
+      ([file, flow]) =>
+        `### ${flow.title}\n\n${flow.description}\n\n![${flow.title}](${file})`
+    )
+    .join('\n\n');
+  const readme = [
+    '# Evidencia Playwright — Flujos del ingeniero',
+    '',
+    `- Ejecución: ${new Date().toLocaleString('es-SV', { timeZone: 'America/El_Salvador' })} (El Salvador)`,
+    `- Servidor: ${BASE_URL}`,
+    `- Modo DTE informado: ${EVIDENCE_DTE_MODE}`,
+    '- Capturas tomadas por Playwright al terminar cada flujo.',
+    '- Acceso SSH: [guía del servidor](../ACCESO_SERVIDOR.md).',
+    '',
+    captures,
+    ''
+  ].join('\n');
+  await fs.promises.writeFile(path.join(EVIDENCE_DIR, 'README.md'), readme, 'utf8');
+}
 
 interface DemoContext {
   branchId: string;
@@ -272,10 +309,75 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
   const valuationRows = availableValuationRows(valuation, warehouses);
   const customers = customersRes.items ?? [];
 
+  // Valuation also includes showcase stock. Orders can reserve only closed, regular storage
+  // handling units, so choose a SKU from the same availability rules used by sales orders.
+  const pickableStock = (
+    await Promise.all(
+      warehouses
+        .filter((warehouse) => warehouse.operational_status === 'active')
+        .map(async (warehouse) => {
+          const [locationsRes, units] = await Promise.all([
+            apiGet<{
+              items: Array<{
+                id: string;
+                location_type: string;
+                storage_eligible: boolean;
+                lifecycle_status: string;
+                is_active: boolean;
+              }>;
+            }>(page, `/api/v1/warehouses/${warehouse.id}/locations?size=200&is_active=true`),
+            apiGet<
+              Array<{
+                inventory_item_id: string;
+                location_id: string;
+                product_sku: string | null;
+                quantity_base: number | string;
+                expiry_date: string | null;
+                stock_status: string;
+                closed_at: string | null;
+              }>
+            >(page, `/api/v1/inventory/warehouses/${warehouse.id}/handling-units?stock_status=available`)
+          ]);
+          const eligibleLocations = new Set(
+            locationsRes.items
+              .filter(
+                (location) =>
+                  location.is_active &&
+                  location.lifecycle_status === 'active' &&
+                  location.storage_eligible &&
+                  location.location_type !== 'virtual' &&
+                  location.location_type !== 'showcase'
+              )
+              .map((location) => location.id)
+          );
+          return units
+            .filter(
+              (unit) =>
+                unit.stock_status === 'available' &&
+                unit.closed_at === null &&
+                eligibleLocations.has(unit.location_id) &&
+                (!unit.expiry_date || unit.expiry_date >= todayElSalvador()) &&
+                Boolean(unit.product_sku)
+            )
+            .map((unit) => ({
+              sku: unit.product_sku!,
+              warehouse_id: warehouse.id,
+              branch_id: warehouse.branch_id,
+              location_id: unit.location_id,
+              quantity_on_hand: Number(unit.quantity_base),
+              average_cost:
+                valuationRows.find(
+                  (row) => row.sku === unit.product_sku && row.branch_id === warehouse.branch_id
+                )?.average_cost ?? 0
+            }));
+        })
+    )
+  ).flat();
+
   const missing: string[] = [];
 
-  // Producto vendible con stock > 0 y costo > 0 en Kardex
-  const valuedMatch = valuationRows.find((v) => {
+  // Producto vendible con stock apartable en bodega regular y costo > 0 en Kardex.
+  const valuedMatch = pickableStock.find((v) => {
     return (
       v.quantity_on_hand >= 3 &&
       v.average_cost > 0 &&
@@ -350,8 +452,7 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
   }
 
   const wh =
-    warehouses.find((warehouse) => warehouse.id === valuedMatch.warehouse_id) ??
-    warehouses.find((w) => w.operational_status === 'active');
+    warehouses.find((warehouse) => warehouse.id === valuedMatch.warehouse_id);
   const branchObj =
     branches.find((branch) => branch.id === (wh?.branch_id ?? valuedMatch.branch_id)) ??
     branches[0];
@@ -381,15 +482,17 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
 async function fillSalesEditor(
   page: Page,
   ctx: DemoContext,
-  opts: { customerLabel: string; documentType?: '' | '01' | '03'; isOrder?: boolean }
+  opts: {
+    customerLabel: string;
+    documentType?: '' | '01' | '03';
+    isOrder?: boolean;
+    quantity?: string;
+  }
 ) {
-  await page
-    .locator('label')
-    .filter({ hasText: /^Cliente/ })
-    .locator('select')
-    .selectOption({
-      label: opts.customerLabel
-    });
+  const customerPicker = page.getByRole('combobox', { name: 'Cliente' });
+  await customerPicker.focus();
+  const customerName = opts.customerLabel.split(' · ').slice(1).join(' · ');
+  await page.getByRole('option').filter({ hasText: customerName }).click();
   await page
     .locator('label')
     .filter({ hasText: /^Sucursal/ })
@@ -417,11 +520,9 @@ async function fillSalesEditor(
       .selectOption('pickup');
   }
 
-  await page
-    .locator('label')
-    .filter({ hasText: /^Producto/ })
-    .locator('select')
-    .selectOption(`${ctx.productId}:${ctx.variantId ?? ''}`);
+  const productPicker = page.getByRole('combobox', { name: 'Producto 1' });
+  await productPicker.focus();
+  await page.getByRole('option').filter({ hasText: ctx.productSku }).click();
   await page
     .locator('label')
     .filter({ hasText: /^Unidad/ })
@@ -431,7 +532,7 @@ async function fillSalesEditor(
     .locator('label')
     .filter({ hasText: /^Cantidad/ })
     .locator('input')
-    .fill('1');
+    .fill(opts.quantity ?? '1');
 }
 
 async function emitAndVerifyPdf(page: Page) {
@@ -454,7 +555,9 @@ async function emitAndVerifyPdf(page: Page) {
   await expect(verPdfBtn).toBeVisible({ timeout: 30_000 });
 
   const pdfUrlPromise = page.waitForResponse(
-    (res) => res.url().includes('/pdf-url') && res.request().method() === 'GET'
+    (res) =>
+      /\/sales\/fiscal-documents\/[^/]+\/pdf(?:\?|$)/.test(res.url()) &&
+      res.request().method() === 'GET'
   );
   const popupPromise = page.waitForEvent('popup', { timeout: 10_000 }).catch(() => null);
   await verPdfBtn.click();
@@ -604,13 +707,22 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await expect(page.locator('body')).not.toContainText(/Internal Server Error/i);
 
     await page.goto(`${BASE_URL}/inventory/kardex`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Valoración' }).click();
-    await expect(page.locator('body')).toContainText(ctx.productSku);
+    await page.getByRole('tab', { name: 'Conciliación' }).click();
+    const valuedProduct = page.getByRole('row').filter({ hasText: ctx.productSku });
+    await expect(valuedProduct).toBeVisible();
+    await valuedProduct.getByRole('button', { name: /Ver Kardex/ }).click();
+    await expect(page.locator('h3')).toContainText(ctx.productName);
 
     await page.getByRole('tab', { name: 'Movimientos físicos' }).click();
     await expect(
       page.locator('table button', { hasText: /^(Editar|Eliminar|Borrar)$/i })
     ).toHaveCount(0);
+    await captureFlowEvidence(
+      page,
+      '01-retaceo-kardex.png',
+      'Flujo 1 — Retaceo y Kardex',
+      'Verifica el acceso a retaceos, consulta del Kardex del producto demo y ausencia de acciones de edición en movimientos físicos.'
+    );
   });
 
   test('2. Flujo 2: Lista de precios global y bloqueo total de venta bajo costo @e2e', async ({
@@ -619,7 +731,8 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await loginAndSelectCompany(page);
 
     await page.goto(`${BASE_URL}/sales/price-lists`, { waitUntil: 'networkidle' });
-    await expect(page.locator('table, section')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Listas de precios' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Mostrador' })).toBeVisible();
 
     await page.goto(`${BASE_URL}/sales/new`, { waitUntil: 'networkidle' });
     await fillSalesEditor(page, ctx, { customerLabel: ctx.duiCustomerLabel, isOrder: true });
@@ -642,6 +755,12 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
       timeout: 10_000
     });
     await expect(page.getByRole('button', { name: /Guardar borrador/i })).toBeDisabled();
+    await captureFlowEvidence(
+      page,
+      '02-lista-precios-bajo-costo.png',
+      'Flujo 2 — Lista de precios y bloqueo bajo costo',
+      'Muestra la lista global Mostrador y la prevención de un borrador con precio por debajo del costo del Kardex.'
+    );
   });
 
   test('3. Flujo 3: Promoción por sucursal bloquea Descuento manual y Descuento global @e2e', async ({
@@ -698,6 +817,12 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
       await expect(
         page.getByText(/Hay productos en promoción: el documento no admite descuento global/i)
       ).toBeVisible();
+      await captureFlowEvidence(
+        page,
+        '03-promocion-descuentos.png',
+        'Flujo 3 — Promoción y descuentos',
+        'Comprueba que una promoción por sucursal bloquea el descuento manual de línea y el descuento global.'
+      );
     } finally {
       if (createdByTest) {
         await page.goto(`${BASE_URL}/sales/promotions`, { waitUntil: 'networkidle' });
@@ -726,7 +851,9 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await fillSalesEditor(page, ctx, {
       customerLabel: ctx.duiCustomerLabel,
       documentType: '01',
-      isOrder: false
+      isOrder: false,
+      // Autoentrega opera con unidades logísticas completas. La caja de demo contiene 24 piezas.
+      quantity: String(ctx.stockQty)
     });
     await page.getByRole('button', { name: /Guardar borrador/i }).click();
     await page.waitForURL(/\/sales\/quotations\/[0-9a-f-]+$/, { timeout: 15_000 });
@@ -750,6 +877,7 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await page.waitForURL(/\/sales\/[0-9a-f-]+$/, { timeout: 15_000 });
 
     await page.getByRole('button', { name: /Confirmar y apartar/i }).click();
+    await page.locator('details').filter({ hasText: 'Detalles e historial' }).locator('summary').click();
     await expect(page.getByText(/Confirmado por/i)).toBeVisible({ timeout: 15_000 });
 
     const afterOrder = await getProductStockInValuation(page, ctx.productSku, ctx.branchId);
@@ -758,6 +886,12 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     // 5.1 Facturar este mismo pedido como Consumidor Final (DTE 01) + PDF válido
     await expect(page.getByText(/IVA incluido/i)).toBeVisible();
     await emitAndVerifyPdf(page);
+    await captureFlowEvidence(
+      page,
+      '04-cotizacion-pedido-dte01-pdf.png',
+      'Flujo 4 — Cotización, pedido y DTE 01',
+      'Registra la cotización sin rebaja de existencias, su conversión y confirmación de pedido, emisión simulada DTE 01 y acceso al PDF.'
+    );
   });
 
   test('5. Flujo 5: Crédito Fiscal DTE 03 (Empresa NIT/NRC con IVA 13% desglosado) + PDF con QR @e2e', async ({
@@ -768,15 +902,24 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await fillSalesEditor(page, ctx, {
       customerLabel: ctx.ccfCustomerLabel,
       documentType: '03',
-      isOrder: true
+      isOrder: true,
+      // El pedido CCF también se entrega por la caja logística completa de la demo.
+      quantity: String(ctx.stockQty)
     });
     await page.getByRole('button', { name: /Guardar borrador/i }).click();
     await page.waitForURL(/\/sales\/[0-9a-f-]+$/, { timeout: 15_000 });
 
     await page.getByRole('button', { name: /Confirmar y apartar/i }).click();
+    await page.locator('details').filter({ hasText: 'Detalles e historial' }).locator('summary').click();
     await expect(page.getByText(/Confirmado por/i)).toBeVisible({ timeout: 15_000 });
 
     await expect(page.getByText('IVA 13 %')).toBeVisible();
     await emitAndVerifyPdf(page);
+    await captureFlowEvidence(
+      page,
+      '05-credito-fiscal-dte03-pdf.png',
+      'Flujo 5 — Crédito fiscal DTE 03',
+      'Muestra el pedido empresarial con IVA desglosado, emisión simulada de crédito fiscal DTE 03 y verificación del PDF con QR.'
+    );
   });
 });
