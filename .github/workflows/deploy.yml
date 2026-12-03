@@ -29,7 +29,7 @@ jobs:
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
         uses: appleboy/ssh-action@v1.2.1
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           capture_stdout: true
@@ -57,7 +57,7 @@ jobs:
         id: ec2_disk
         uses: appleboy/ssh-action@v1.2.1
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           capture_stdout: true
@@ -112,7 +112,7 @@ jobs:
         id: deploy_ec2
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           capture_stdout: true
@@ -149,7 +149,7 @@ jobs:
         id: ec2_diagnosis
         uses: appleboy/ssh-action@v1.2.1
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           capture_stdout: true
@@ -196,7 +196,7 @@ jobs:
         id: configure_qa_services
         uses: appleboy/ssh-action@v1.2.1
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           command_timeout: 20m
@@ -233,7 +233,7 @@ jobs:
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST == '3.138.246.163' && '18.222.233.238' || secrets.EC2_HOST || vars.EC2_HOST || '18.222.233.238' }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
