@@ -5,7 +5,7 @@ REPO="${HOME}/GESTIONASV_ERP"
 BACKEND="${REPO}/backend"
 DTE_DIR="${REPO}/dte-service"
 ENV_FILE="${REPO}/.env"
-PUBLIC_ORIGIN="https://3-138-246-163.sslip.io"
+PUBLIC_ORIGIN="https://18-222-233-238.sslip.io"
 
 cd "$REPO"
 test -f "$ENV_FILE"
@@ -225,6 +225,32 @@ with urllib.request.urlopen(request, timeout=15) as response:
         raise SystemExit(f"Caddy rejected storage route (HTTP {response.status}).")
 print("Caddy HTTPS route configured for signed object URLs.")
 PY
+
+# The admin API route above is ephemeral. Persist the same route in Caddyfile so
+# signed PDF/object URLs keep working after Caddy or EC2 restarts.
+CADDYFILE_TMP="$(mktemp)"
+sudo cat /etc/caddy/Caddyfile > "$CADDYFILE_TMP"
+python3 - "$CADDYFILE_TMP" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+config = path.read_text(encoding="utf-8")
+if "handle /erp-documents/*" not in config:
+    config = config.replace(
+        "\thandle /api/* {",
+        "\thandle /erp-documents/* {\n"
+        "\t\treverse_proxy 127.0.0.1:9000\n"
+        "\t}\n\n"
+        "\thandle /api/* {",
+    )
+path.write_text(config, encoding="utf-8")
+PY
+sudo install -o root -g root -m 644 "$CADDYFILE_TMP" /etc/caddy/Caddyfile
+rm -f "$CADDYFILE_TMP"
+sudo caddy fmt --overwrite /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
 
 cd "$BACKEND"
 source .venv/bin/activate

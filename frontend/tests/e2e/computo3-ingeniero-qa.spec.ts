@@ -11,7 +11,7 @@ if (fs.existsSync(SYSTEM_CHROME) && !process.env.CI) {
  * Suite Oficial de Verificación Cómputo III — 5 Flujos del Ingeniero (UNIVO)
  *
  * Nunca apunta a localhost salvo que se indique explícitamente en E2E_BASE_URL.
- * Por defecto prueba directo contra el servidor AWS EC2: http://3.138.246.163:3002
+ * Por defecto prueba directo contra el servidor AWS EC2: https://18-222-233-238.sslip.io
  *
  * Modos de ejecución:
  * 1) @readonly (segura contra producción en cualquier momento):
@@ -20,7 +20,7 @@ if (fs.existsSync(SYSTEM_CHROME) && !process.env.CI) {
  *    RUN_MUTATING_E2E=1 npx playwright test tests/e2e/computo3-ingeniero-qa.spec.ts --reporter=list
  */
 
-const BASE_URL = (process.env.E2E_BASE_URL ?? 'http://3.138.246.163:3002').replace(/\/$/, '');
+const BASE_URL = (process.env.E2E_BASE_URL ?? 'https://18-222-233-238.sslip.io').replace(/\/$/, '');
 const API_URL = (
   process.env.E2E_API_URL ??
   (BASE_URL.includes(':3002') ? BASE_URL.replace(':3002', ':8000') : BASE_URL)

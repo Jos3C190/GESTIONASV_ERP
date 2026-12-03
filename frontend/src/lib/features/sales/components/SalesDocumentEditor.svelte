@@ -311,7 +311,11 @@
             : await salesApi.createQuotation(quote, idempotencyKey(quote));
       }
       sessionStorage.removeItem(`sales-${kind}-create-pending`);
-      await goto(`${listPath}/${saved.id}`);
+      // On live orders, reload after the successful write. The editor also runs a
+      // debounced preview request; on slower servers it can race SvelteKit's client
+      // navigation and leave the form stuck on "Guardando…" after the API created it.
+      if (isOrder) window.location.assign(`${listPath}/${saved.id}`);
+      else await goto(`${listPath}/${saved.id}`);
     } catch (cause) {
       error = message(cause, `No se pudo guardar el ${noun}.`);
     } finally {
