@@ -287,8 +287,12 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
           id: string;
           code: string;
           name: string;
+          customer_type?: string | null;
           document_type?: string | null;
+          document_number?: string | null;
           nrc?: string | null;
+          activity_code?: string | null;
+          tax_credit_missing?: boolean;
           receivable_documents?: string[];
         }>;
       }>(page, '/api/v1/customers?size=100'),
@@ -404,12 +408,20 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
 
   const duiCustomer = customers.find(
     (c) =>
-      c.receivable_documents?.includes('01') ||
-      c.document_type === '13' ||
-      (!c.nrc && c.document_type !== '36')
+      c.customer_type === 'final_consumer' &&
+      c.document_type === '13' &&
+      Boolean(c.document_number?.trim()) &&
+      c.receivable_documents?.includes('01')
   );
   const ccfCustomer = customers.find(
-    (c) => c.receivable_documents?.includes('03') || (Boolean(c.nrc) && c.document_type === '36')
+    (c) =>
+      c.customer_type === 'taxpayer' &&
+      c.document_type === '36' &&
+      Boolean(c.document_number?.trim()) &&
+      Boolean(c.nrc?.trim()) &&
+      Boolean(c.activity_code?.trim()) &&
+      c.tax_credit_missing !== true &&
+      c.receivable_documents?.includes('03')
   );
 
   if (!duiCustomer) {
@@ -419,6 +431,9 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
     missing.push(
       'Falta al menos 1 cliente Empresa Contribuyente con NIT + NRC + giro (DTE 03) en /customers/new.'
     );
+  }
+  if (duiCustomer && ccfCustomer && duiCustomer.id === ccfCustomer.id) {
+    missing.push('El cliente Consumidor Final DUI y la Empresa CCF deben ser registros distintos.');
   }
 
   const activePos = establishments.some(
@@ -444,7 +459,8 @@ async function discoverDemoContext(page: Page): Promise<DemoContext> {
     !catItem ||
     !sellableUnit ||
     !duiCustomer ||
-    !ccfCustomer
+    !ccfCustomer ||
+    duiCustomer.id === ccfCustomer.id
   ) {
     throw new Error(
       `Prerrequisitos incompletos en el servidor (${BASE_URL}) para pruebas E2E de inicio a fin:\n- ${missing.join('\n- ')}`
@@ -712,17 +728,19 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await expect(valuedProduct).toBeVisible();
     await valuedProduct.getByRole('button', { name: /Ver Kardex/ }).click();
     await expect(page.locator('h3')).toContainText(ctx.productName);
+    await expect(page.getByText('Consultando movimientos de costo…')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText('Saldo a la fecha final')).toBeVisible();
+    await captureFlowEvidence(
+      page,
+      '01-retaceo-kardex.png',
+      'Flujo 1 — Retaceo y Kardex',
+      'Captura el Kardex del producto con costo promedio y saldo visibles. La pestaña Movimientos físicos se revisa aparte para confirmar que no ofrece acciones de edición o borrado.'
+    );
 
     await page.getByRole('tab', { name: 'Movimientos físicos' }).click();
     await expect(
       page.locator('table button', { hasText: /^(Editar|Eliminar|Borrar)$/i })
     ).toHaveCount(0);
-    await captureFlowEvidence(
-      page,
-      '01-retaceo-kardex.png',
-      'Flujo 1 — Retaceo y Kardex',
-      'Verifica el acceso a retaceos, consulta del Kardex del producto demo y ausencia de acciones de edición en movimientos físicos.'
-    );
   });
 
   test('2. Flujo 2: Lista de precios global y bloqueo total de venta bajo costo @e2e', async ({
@@ -894,7 +912,7 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     );
   });
 
-  test('5. Flujo 5: Crédito Fiscal DTE 03 (Empresa NIT/NRC con IVA 13% desglosado) + PDF con QR @e2e', async ({
+  test('5. Flujo 5: Crédito Fiscal DTE 03 (Empresa NIT/NRC con IVA 13% desglosado) + PDF simulado @e2e', async ({
     page
   }) => {
     await loginAndSelectCompany(page);
@@ -918,8 +936,8 @@ test.describe.serial('Cómputo III — Suite E2E Completa de los 5 Flujos del In
     await captureFlowEvidence(
       page,
       '05-credito-fiscal-dte03-pdf.png',
-      'Flujo 5 — Crédito fiscal DTE 03',
-      'Muestra el pedido empresarial con IVA desglosado, emisión simulada de crédito fiscal DTE 03 y verificación del PDF con QR.'
+      'Flujo 5 — Crédito fiscal DTE 03 simulado',
+      'Muestra el pedido de empresa contribuyente con IVA desglosado, emisión simulada de DTE 03 y respuesta PDF válida. En modo simulado no se genera QR ni se valida ante Hacienda.'
     );
   });
 });
