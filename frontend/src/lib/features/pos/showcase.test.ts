@@ -168,3 +168,18 @@ it('devuelve a la bodega un producto que ya no se vende', async () => {
     await screen.findByText('Azúcar Glass volvió a la bodega sin pérdida.')
   ).toBeInTheDocument();
 });
+
+it('sin unidades en la bodega, pasar a vitrina busca una sola vez y lo dice', async () => {
+  permissions.set(['pos:showcase'], false);
+  posShowcaseApi.list.mockResolvedValue([SHOWCASE]);
+  posShowcaseApi.stock.mockResolvedValue([stock()]);
+  posShowcaseApi.candidates.mockResolvedValue([]);
+  render(ShowcasePage);
+
+  await fireEvent.click(await screen.findByRole('tab', { name: 'Pasar a vitrina' }));
+  expect(
+    await screen.findByText('No hay unidades completas disponibles en la bodega.')
+  ).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(posShowcaseApi.candidates).toHaveBeenCalledTimes(1);
+});

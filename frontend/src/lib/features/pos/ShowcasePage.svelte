@@ -3,6 +3,7 @@
    * Vitrina de la sucursal: existencias por producto con vencimientos, pasar unidades completas de la
    * bodega a la vitrina y el conteo de cierre que registra la merma.
    */
+  import { untrack } from 'svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { HttpError } from '#lib/api/client.ts';
@@ -36,6 +37,9 @@
   let candidates = $state<ShowcaseCandidate[]>([]);
   let chosen = $state<string[]>([]);
   let loadingCandidates = $state(false);
+  // Se buscan una sola vez al abrir la pestaña: si la bodega no tiene unidades, la lista vacía no
+  // debe volver a disparar la búsqueda.
+  let candidatesLoaded = $state(false);
   let opening = $state(false);
   let openKey = $state(idempotencyKey('vitrina'));
 
@@ -93,6 +97,8 @@
     error = null;
     showcase = null;
     stock = [];
+    candidates = [];
+    candidatesLoaded = false;
     if (!branchId) {
       loading = false;
       return;
@@ -144,11 +150,14 @@
       actionError = err instanceof Error ? err.message : 'No se pudieron cargar las unidades.';
     } finally {
       loadingCandidates = false;
+      candidatesLoaded = true;
     }
   }
 
   $effect(() => {
-    if (tab === 'open' && showcase && candidates.length === 0) void findCandidates();
+    if (tab === 'open' && showcase && !candidatesLoaded && !loadingCandidates) {
+      untrack(() => void findCandidates());
+    }
   });
 
   async function openUnits() {

@@ -38,3 +38,16 @@ export function hasOnlyPosModules(permissions: PermissionReader): boolean {
     granted.every((item) => item.route === '/pos' || item.route.startsWith('/pos/'))
   );
 }
+
+/**
+ * Pantalla de inicio de quien no usa el Dashboard: la caja para el personal de tienda y el
+ * inventario para el bodeguero. `null` deja el Dashboard. Se decide antes de dibujar la ruta para
+ * que el Dashboard no aparezca ni un instante.
+ */
+export function workspaceHome(permissions: PermissionReader): '/pos' | '/inventory' | null {
+  if (isPosWorkspace(permissions) || hasOnlyPosModules(permissions)) return '/pos';
+  if (!permissions.isSuperuser && permissions.hasPermission('inventory:warehouse_receipts')) {
+    return '/inventory';
+  }
+  return null;
+}

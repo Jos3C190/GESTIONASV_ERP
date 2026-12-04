@@ -1571,6 +1571,28 @@ Rama `feature/selector-sin-recorte`.
   02/12), POS terminado, pasos de la semilla con sus marcadores, variables `SEED_POS_*`, manual en PDF y aviso
   de que `make up` no enciende Traccar (perfil `tracking`).
 
+## Corrección: el cajero ve el Dashboard un instante antes de la caja (04/12/2026)
+
+Pedido del usuario: «cuando el cajero entra al panel por un momento ve el dashboard luego me mueve al POS».
+Causa: el envío a `/pos` (o a `/inventory` del bodeguero) era un `$effect` de `routes/(app)/+layout.svelte`
+que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dashboard`.
+
+- [x] Paso D1: `workspaceHome()` en `frontend/src/lib/features/pos/workspace.ts` decide el inicio por permisos;
+  `routes/(app)/+layout.ts` redirige `/dashboard` antes de dibujar y el layout no dibuja la página mientras
+  la redirección está pendiente. Prueba en `pos.test.ts`; verificar en el navegador con `caja.roosevelt`.
+- [x] Paso D2: al recargar la caja se veía el menú del ERP (el HTML del servidor se dibuja sin permisos).
+  `routes/(app)/+layout.svelte` muestra solo un esqueleto neutro hasta cargar el contexto.
+- [x] Paso D3: «Pasar a vitrina» se quedaba cargando: con la bodega sin unidades, la lista vacía volvía
+  a disparar la búsqueda sin fin. `ShowcasePage.svelte` busca una vez por pestaña (`candidatesLoaded`).
+- Nota (04/12): una venta quedó «Emitiendo documento» porque Redis no arrancaba (AOF dañado, 816
+  reinicios del `dte-worker`). Se respaldó en el volumen (`/data/aof-backup-20261204`) y se reparó con
+  `redis-check-aof --fix` (557 bytes finales); el documento se emitió solo al volver el worker.
+
+- Datos locales (04/12, pedido del usuario): ubicaciones BEB-A01-R01-N01/N02-P01..P04 en la bodega de
+  Roosevelt; compra SCR-00019 → COT-00017 → OC-00013 → COM-00011 (+ RET-00011 sin costos) en Bodega Central,
+  12 paquetes de 6 bebidas y traslado TR-20261204-E47439FC a Roosevelt, liberados: aparecen en «Pasar a vitrina».
+  Lo recibido por traslado queda en cuarentena hasta liberarlo (movimiento putaway quarantine→available).
+
 ## Estado actual
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
