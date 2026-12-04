@@ -1582,6 +1582,8 @@ que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dash
   la redirección está pendiente. Prueba en `pos.test.ts`; verificar en el navegador con `caja.roosevelt`.
 - [x] Paso D2: al recargar la caja se veía el menú del ERP (el HTML del servidor se dibuja sin permisos).
   `routes/(app)/+layout.svelte` muestra solo un esqueleto neutro hasta cargar el contexto.
+- [x] Paso D3: «Pasar a vitrina» se quedaba cargando: con la bodega sin unidades, la lista vacía volvía
+  a disparar la búsqueda sin fin. `ShowcasePage.svelte` busca una vez por pestaña (`candidatesLoaded`).
 - Nota (04/12): una venta quedó «Emitiendo documento» porque Redis no arrancaba (AOF dañado, 816
   reinicios del `dte-worker`). Se respaldó en el volumen (`/data/aof-backup-20261204`) y se reparó con
   `redis-check-aof --fix` (557 bytes finales); el documento se emitió solo al volver el worker.
