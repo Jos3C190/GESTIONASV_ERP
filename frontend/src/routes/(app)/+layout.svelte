@@ -17,7 +17,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { clearPrivateQueryCache } from '#lib/services/query-client.ts';
   import { restoreAppContext } from '#lib/auth/restore-app-context.ts';
-  import { hasOnlyPosModules, isPosWorkspace } from '#lib/features/pos/workspace.ts';
+  import { isPosWorkspace, workspaceHome } from '#lib/features/pos/workspace.ts';
 
   interface Props {
     children: Snippet;
@@ -39,20 +39,17 @@
   // Un cajero que solo tiene el punto de venta trabaja en la caja, sin el menú del ERP; quien solo
   // tiene módulos del punto de venta (supervisor de tienda) entra a la caja con su menú.
   let posWorkspace = $derived(isPosWorkspace(permissions));
-  let posHome = $derived(posWorkspace || hasOnlyPosModules(permissions));
+  let home = $derived(workspaceHome(permissions));
   let operationalWorkspace = $derived(
     posWorkspace ||
       (!permissions.isSuperuser && permissions.hasPermission('inventory:warehouse_receipts'))
   );
+  // Respaldo de la redirección de `+layout.ts`: mientras sigue pendiente no se dibuja el Dashboard.
+  let leavingDashboard = $derived(home !== null && page.url.pathname === '/dashboard');
 
   $effect(() => {
-    if (
-      !contextLoading &&
-      !contextError &&
-      (operationalWorkspace || posHome) &&
-      page.url.pathname === '/dashboard'
-    ) {
-      void goto(posHome ? '/pos' : '/inventory', { replaceState: true });
+    if (!contextLoading && !contextError && leavingDashboard && home) {
+      void goto(home, { replaceState: true });
     }
   });
 
@@ -269,7 +266,7 @@
       <div class="flex flex-1 items-center gap-2">
         {#if operationalWorkspace}
           <a
-            href={posWorkspace ? '/pos' : '/inventory'}
+            href={home ?? '/inventory'}
             class="rounded-md px-2 py-1 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >{posWorkspace ? 'Caja' : 'Bodega'}</a
           >
@@ -378,7 +375,7 @@
       data-app-scroll-container
       data-navbar-title={title && !operationalWorkspace ? '' : undefined}
     >
-      {#if contextLoading}
+      {#if contextLoading || leavingDashboard}
         <div class="app-page" aria-label="Cargando contexto operativo">
           <div class="h-24 rounded-xl border border-border skeleton"></div>
         </div>

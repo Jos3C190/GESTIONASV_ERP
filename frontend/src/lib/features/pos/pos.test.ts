@@ -39,7 +39,7 @@ import type { PosRegister, PosShift, PosShiftDetail } from '#lib/types/pos.ts';
 import PosWorkspace from './PosWorkspace.svelte';
 import ShiftReview from './ShiftReview.svelte';
 import { centsToAmount, countTotalCents, emptyCount, toCents } from './format.ts';
-import { hasOnlyPosModules, isPosWorkspace } from './workspace.ts';
+import { hasOnlyPosModules, isPosWorkspace, workspaceHome } from './workspace.ts';
 
 const CASHIER = [
   'pos:sell',
@@ -158,6 +158,19 @@ describe('quién trabaja en la caja a pantalla completa', () => {
     expect(hasOnlyPosModules(permissions)).toBe(false);
     permissions.set([], true);
     expect(isPosWorkspace(permissions)).toBe(false);
+  });
+
+  it('el inicio se decide por permisos: caja, bodega o Dashboard', () => {
+    permissions.set(CASHIER, false);
+    expect(workspaceHome(permissions)).toBe('/pos');
+    permissions.set(SUPERVISOR, false);
+    expect(workspaceHome(permissions)).toBe('/pos');
+    permissions.set(['inventory:warehouse_receipts'], false);
+    expect(workspaceHome(permissions)).toBe('/inventory');
+    permissions.set([...CASHIER, 'sales:read'], false);
+    expect(workspaceHome(permissions)).toBeNull();
+    permissions.set([], true);
+    expect(workspaceHome(permissions)).toBeNull();
   });
 });
 

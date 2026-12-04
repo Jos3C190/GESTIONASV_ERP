@@ -1571,6 +1571,16 @@ Rama `feature/selector-sin-recorte`.
   02/12), POS terminado, pasos de la semilla con sus marcadores, variables `SEED_POS_*`, manual en PDF y aviso
   de que `make up` no enciende Traccar (perfil `tracking`).
 
+## Corrección: el cajero ve el Dashboard un instante antes de la caja (04/12/2026)
+
+Pedido del usuario: «cuando el cajero entra al panel por un momento ve el dashboard luego me mueve al POS».
+Causa: el envío a `/pos` (o a `/inventory` del bodeguero) era un `$effect` de `routes/(app)/+layout.svelte`
+que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dashboard`.
+
+- [x] Paso D1: `workspaceHome()` en `frontend/src/lib/features/pos/workspace.ts` decide el inicio por permisos;
+  `routes/(app)/+layout.ts` redirige `/dashboard` antes de dibujar y el layout no dibuja la página mientras
+  la redirección está pendiente. Prueba en `pos.test.ts`; verificar en el navegador con `caja.roosevelt`.
+
 ## Estado actual
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
