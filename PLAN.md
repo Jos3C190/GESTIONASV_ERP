@@ -1588,6 +1588,11 @@ que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dash
   reinicios del `dte-worker`). Se respaldó en el volumen (`/data/aof-backup-20261204`) y se reparó con
   `redis-check-aof --fix` (557 bytes finales); el documento se emitió solo al volver el worker.
 
+- Datos locales (04/12, pedido del usuario): ubicaciones BEB-A01-R01-N01/N02-P01..P04 en la bodega de
+  Roosevelt; compra SCR-00019 → COT-00017 → OC-00013 → COM-00011 (+ RET-00011 sin costos) en Bodega Central,
+  12 paquetes de 6 bebidas y traslado TR-20261204-E47439FC a Roosevelt, liberados: aparecen en «Pasar a vitrina».
+  Lo recibido por traslado queda en cuarentena hasta liberarlo (movimiento putaway quarantine→available).
+
 ## Estado actual
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
