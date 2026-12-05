@@ -1584,6 +1584,9 @@ que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dash
   `routes/(app)/+layout.svelte` muestra solo un esqueleto neutro hasta cargar el contexto.
 - [x] Paso D3: «Pasar a vitrina» se quedaba cargando: con la bodega sin unidades, la lista vacía volvía
   a disparar la búsqueda sin fin. `ShowcasePage.svelte` busca una vez por pestaña (`candidatesLoaded`).
+- [x] Paso D4: el recibo de cobro (`sales-receivables/ReceiptForm.svelte`) tenía campos sin texto: encabezados
+  Forma/Monto/Referencia, ayudas y placeholders (monto, «No aplica al efectivo», «Monto a aplicar»). Prueba en
+  `ReceiptForm.test.ts`.
 - Nota (04/12): una venta quedó «Emitiendo documento» porque Redis no arrancaba (AOF dañado, 816
   reinicios del `dte-worker`). Se respaldó en el volumen (`/data/aof-backup-20261204`) y se reparó con
   `redis-check-aof --fix` (557 bytes finales); el documento se emitió solo al volver el worker.

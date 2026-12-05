@@ -32,7 +32,7 @@
   } = $props();
 
   const inputClass =
-    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
+    'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-foreground-muted disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-60';
 
   const key = `rc-${crypto.randomUUID()}`;
   // El documento a cobrar se toma al abrir el formulario; cambiarlo después no reinicia lo escrito.
@@ -136,6 +136,15 @@
 
   <fieldset class="space-y-2">
     <legend class="text-sm font-medium text-foreground">Formas de pago</legend>
+    <p class="text-xs text-foreground-muted">
+      Cómo pagó el cliente y cuánto. Si combinó varias, agrega una línea por cada una.
+    </p>
+    <div
+      class="hidden gap-2 text-xs font-medium text-foreground-muted sm:grid sm:grid-cols-[10rem_8rem_1fr_auto]"
+      aria-hidden="true"
+    >
+      <span>Forma</span><span>Monto</span><span>Referencia</span>
+    </div>
     {#each payments as payment, index (index)}
       <div class="grid gap-2 sm:grid-cols-[10rem_8rem_1fr_auto]">
         <select
@@ -153,12 +162,15 @@
           min="0.01"
           step="0.01"
           aria-label="Monto del pago {index + 1}"
+          placeholder="$0.00"
           bind:value={payment.amount}
         />
         <input
           class={inputClass}
           aria-label="Referencia del pago {index + 1}"
-          placeholder={REFERENCE_HINTS[payment.method]}
+          placeholder={payment.method === 'cash'
+            ? 'No aplica al efectivo'
+            : REFERENCE_HINTS[payment.method]}
           disabled={payment.method === 'cash'}
           bind:value={payment.reference}
         />
@@ -188,6 +200,10 @@
         <legend class="text-sm font-medium text-foreground">Aplicar a documentos</legend>
         <Button variant="ghost" size="sm" onclick={distribute}>Aplicar a los más antiguos</Button>
       </div>
+      <p class="text-xs text-foreground-muted">
+        Escribe cuánto del cobro va a cada documento, usa «Saldar» para cubrir su saldo completo o
+        «Aplicar a los más antiguos» para repartirlo solo.
+      </p>
       <ul class="divide-y divide-border rounded-lg border border-border bg-surface">
         {#each open as item (item.id)}
           <li class="flex flex-wrap items-center gap-3 p-3 text-sm">
@@ -206,6 +222,7 @@
               min="0"
               step="0.01"
               aria-label="Monto aplicado a {item.control_number}"
+              placeholder="Monto a aplicar"
               value={amounts[item.id] ?? ''}
               oninput={(event) => (amounts = { ...amounts, [item.id]: event.currentTarget.value })}
             />
