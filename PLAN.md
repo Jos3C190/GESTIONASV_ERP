@@ -1607,7 +1607,7 @@ lista las sucursales autorizadas, que para el superadmin son todas. Rama `featur
 - [x] Paso P1: migración 0150 `sales_branch_promotions.general_list_only`; entidad, repositorio, esquemas y
   `SalesDiscountUseCases.evaluate`: con la opción, la promoción solo aplica si el precio sale de la lista
   predeterminada; el veto al descuento global se evalúa con las promociones que sí aplican. Pruebas pytest.
-- [ ] Paso P2: `PromotionsPage.svelte`: casilla «Solo lista general», etiqueta en la tabla; con una sucursal de
+- [x] Paso P2: `PromotionsPage.svelte`: casilla «Solo lista general», etiqueta en la tabla; con una sucursal de
   trabajo elegida, el formulario y la lista se limitan a ella. Prueba vitest.
 
 ## Estado actual
