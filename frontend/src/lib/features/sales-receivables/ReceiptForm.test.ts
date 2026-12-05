@@ -103,3 +103,23 @@ it('no deja aplicar más que el saldo del documento', async () => {
   expect(screen.getByText(/pasa de su saldo/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Registrar cobro' })).toBeDisabled();
 });
+
+it('explica qué va en cada campo del cobro', () => {
+  render(ReceiptForm, {
+    customerId: 'cust-1',
+    documents: [document()],
+    onDone: vi.fn(),
+    onCancel: vi.fn()
+  });
+
+  expect(screen.getByLabelText('Monto del pago 1')).toHaveAttribute('placeholder', '$0.00');
+  expect(screen.getByLabelText('Referencia del pago 1')).toHaveAttribute(
+    'placeholder',
+    'No aplica al efectivo'
+  );
+  expect(screen.getByLabelText('Monto aplicado a DTE-03-M001P001-000000000000001')).toHaveAttribute(
+    'placeholder',
+    'Monto a aplicar'
+  );
+  expect(screen.getByText(/Cómo pagó el cliente y cuánto/)).toBeInTheDocument();
+});
