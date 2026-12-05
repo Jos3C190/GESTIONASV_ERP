@@ -12,7 +12,10 @@ vi.mock('#lib/api/sales-promotions.ts', () => ({ salesPromotionsApi }));
 vi.mock('#lib/stores/branch.svelte.ts', () => ({
   branch: {
     id: 'branch-1',
-    branches: [{ id: 'branch-1', name: 'Centro', code: 'C', is_active: true }]
+    branches: [
+      { id: 'branch-1', name: 'Centro', code: 'C', is_active: true },
+      { id: 'branch-2', name: 'Norte', code: 'N', is_active: true }
+    ]
   }
 }));
 
@@ -27,6 +30,7 @@ const PROMO = {
   valid_from: '2026-11-24',
   valid_to: null,
   notes: null,
+  general_list_only: false,
   status: 'current' as const
 };
 
@@ -74,7 +78,8 @@ it('crea una promoción con sucursal, producto y porcentaje', async () => {
     discount_percent: '10',
     valid_from: null,
     valid_to: null,
-    notes: null
+    notes: null,
+    general_list_only: false
   });
   expect(await screen.findByText(/Se creó la promoción del 10/)).toBeInTheDocument();
 });
@@ -85,4 +90,31 @@ it('sin permiso no ofrece crear ni terminar', async () => {
   expect(await screen.findByText('Harina fortificada')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Nueva promoción' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Terminar' })).not.toBeInTheDocument();
+});
+
+it('con una sucursal de trabajo solo ofrece esa y puede limitarse a la lista general', async () => {
+  salesPromotionsApi.list.mockResolvedValue([]);
+  salesPromotionsApi.create.mockResolvedValue({ ...PROMO, general_list_only: true });
+  render(PromotionsPage);
+  await waitFor(() =>
+    expect(salesPromotionsApi.list).toHaveBeenCalledWith({
+      branch_id: 'branch-1',
+      include_ended: false
+    })
+  );
+  await fireEvent.click(await screen.findByRole('button', { name: 'Nueva promoción' }));
+  const branchSelect = screen.getByLabelText('Sucursal');
+  expect(branchSelect).toBeDisabled();
+  expect(screen.queryByRole('option', { name: 'Norte' })).not.toBeInTheDocument();
+
+  await waitFor(() => expect(screen.getAllByRole('option', { name: /PRD-007/ })).toHaveLength(1));
+  await fireEvent.change(screen.getByLabelText('Producto'), { target: { value: '7' } });
+  await fireEvent.input(screen.getByLabelText('Descuento de la promoción (%)'), {
+    target: { value: '10' }
+  });
+  await fireEvent.click(screen.getByRole('checkbox', { name: /Solo para la lista general/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Crear promoción' }));
+  expect(salesPromotionsApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({ branch_id: 'branch-1', general_list_only: true })
+  );
 });

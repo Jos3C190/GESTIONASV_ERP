@@ -23,7 +23,11 @@
     'mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground';
 
   const canManage = $derived(permissions.hasPermission('sales_promotions:manage'));
-  const branches = $derived(branch.branches.filter((item) => item.is_active));
+  // Con una sucursal de trabajo elegida, la pantalla se limita a ella; con «Todas las sucursales»
+  // ofrece las autorizadas. El servidor valida igual la sucursal de cada promoción.
+  const branches = $derived(
+    branch.branches.filter((item) => item.is_active && (!branch.id || item.id === branch.id))
+  );
 
   let promotions = $state<SalesPromotion[]>([]);
   let products = $state<{ id: number; label: string }[]>([]);
@@ -42,12 +46,16 @@
   let draftFrom = $state('');
   let draftTo = $state('');
   let draftNotes = $state('');
+  let draftGeneralOnly = $state(false);
 
   async function load() {
     loading = true;
     loadError = null;
     try {
-      promotions = await salesPromotionsApi.list({ include_ended: includeEnded });
+      promotions = await salesPromotionsApi.list({
+        branch_id: branch.id ?? null,
+        include_ended: includeEnded
+      });
     } catch (cause) {
       loadError =
         cause instanceof HttpError ? cause.message : 'No se pudieron cargar las promociones.';
@@ -99,7 +107,8 @@
         discount_percent: draftPercent,
         valid_from: draftFrom || null,
         valid_to: draftTo || null,
-        notes: draftNotes.trim() || null
+        notes: draftNotes.trim() || null,
+        general_list_only: draftGeneralOnly
       });
       notice = `Se creó la promoción del ${formatPercent(created.discount_percent)} para ${created.product_name} en ${created.branch_name}.`;
       formOpen = false;
@@ -108,6 +117,7 @@
       draftFrom = '';
       draftTo = '';
       draftNotes = '';
+      draftGeneralOnly = false;
       await load();
     } catch (cause) {
       formError = cause instanceof HttpError ? cause.message : 'No se pudo crear la promoción.';
@@ -175,6 +185,7 @@
           <select
             class={inputClass}
             value={draftBranch}
+            disabled={branches.length === 1}
             onchange={(e) => (draftBranch = e.currentTarget.value)}
           >
             {#each branches as item (item.id)}
@@ -235,6 +246,21 @@
           />
         </label>
       </div>
+      <label class="flex items-start gap-2 text-sm text-foreground">
+        <input
+          class="mt-0.5"
+          type="checkbox"
+          checked={draftGeneralOnly}
+          onchange={(e) => (draftGeneralOnly = e.currentTarget.checked)}
+        />
+        <span>
+          Solo para la lista general
+          <span class="block text-xs text-foreground-muted">
+            Rebaja el precio de la lista predeterminada (vitrina, consumidor final). Los clientes
+            con lista propia, como los de mayoreo, pagan su precio sin la promoción.
+          </span>
+        </span>
+      </label>
       <div class="flex flex-wrap gap-2">
         <Button type="submit" disabled={!ready || saving}
           >{saving ? 'Guardando…' : 'Crear promoción'}</Button
@@ -308,9 +334,12 @@
                   >
                 </td>
                 <td class="px-4 py-3 text-foreground">{item.branch_name}</td>
-                <td class="px-4 py-3 text-right font-mono"
-                  >{formatPercent(item.discount_percent)}</td
-                >
+                <td class="px-4 py-3 text-right">
+                  <span class="font-mono">{formatPercent(item.discount_percent)}</span>
+                  <span class="block text-xs text-foreground-muted"
+                    >{item.general_list_only ? 'Solo lista general' : 'Todas las listas'}</span
+                  >
+                </td>
                 <td class="px-4 py-3 text-foreground-muted">
                   {formatDay(item.valid_from)} — {item.valid_to
                     ? formatDay(item.valid_to)

@@ -287,6 +287,7 @@ class SqlAlchemySalesDiscountRepository:
         valid_to: date | None,
         notes: str | None,
         actor_id: uuid.UUID,
+        general_list_only: bool = False,
     ) -> uuid.UUID:
         row = SalesBranchPromotionModel(
             company_id=company_id,
@@ -296,6 +297,7 @@ class SqlAlchemySalesDiscountRepository:
             valid_from=valid_from,
             valid_to=valid_to,
             notes=notes,
+            general_list_only=general_list_only,
             created_by=actor_id,
         )
         self._session.add(row)
@@ -332,6 +334,7 @@ def _promotion(
         valid_to=row.valid_to,
         notes=row.notes,
         ended=row.ended_at is not None,
+        general_list_only=row.general_list_only,
         branch_name=branch_name,
         product_name=product_name,
         product_sku=product_sku,

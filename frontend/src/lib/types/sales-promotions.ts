@@ -13,6 +13,8 @@ export interface SalesPromotion {
   valid_from: string;
   valid_to: string | null;
   notes: string | null;
+  /** Solo rebaja la lista predeterminada: los clientes con lista propia no la reciben. */
+  general_list_only: boolean;
   status: PromotionStatus;
 }
 
@@ -23,4 +25,5 @@ export interface PromotionInput {
   valid_from?: string | null;
   valid_to?: string | null;
   notes?: string | null;
+  general_list_only?: boolean;
 }

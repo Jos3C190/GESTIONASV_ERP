@@ -104,6 +104,7 @@ class SalesDiscountRepository(Protocol):
         valid_to: date | None,
         notes: str | None,
         actor_id: uuid.UUID,
+        general_list_only: bool = False,
     ) -> uuid.UUID: ...
 
     async def end_promotion(self, promotion_id: uuid.UUID, actor_id: uuid.UUID) -> None: ...
