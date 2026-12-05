@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -53,6 +54,16 @@ def test_promotion_rules(percent: str, start: date, end: date | None, code: str)
     with pytest.raises(BusinessRuleError) as error:
         require_promotion(D(percent), start, end, TODAY)
     assert error.value.code == code
+
+
+def test_general_list_only_promotion_skips_customers_with_own_list() -> None:
+    open_to_all = promo(date(2026, 12, 1), None)
+    assert open_to_all.applies_to(default_list=True)
+    assert open_to_all.applies_to(default_list=False)
+
+    general_only = replace(open_to_all, general_list_only=True)
+    assert general_only.applies_to(default_list=True)
+    assert not general_only.applies_to(default_list=False)
 
 
 def test_one_promotion_per_product_and_branch_per_day() -> None:

@@ -1596,6 +1596,20 @@ que corre después de dibujar `/dashboard`. Rama `feature/caja-sin-destello-dash
   12 paquetes de 6 bebidas y traslado TR-20261204-E47439FC a Roosevelt, liberados: aparecen en «Pasar a vitrina».
   Lo recibido por traslado queda en cuarentena hasta liberarlo (movimiento putaway quarantine→available).
 
+## Promociones: solo lista general y sucursal de trabajo (04/12/2026)
+
+Pedido del usuario: que una promoción pueda aplicarse solo a la venta de vitrina/lista general sin tocar a los
+clientes de mayoreo con lista propia («¿Lo agrego? Si»), y revisar si alguien de una sola sucursal puede crear
+promociones para otras (el selector mostraba todas al trabajar en El Tránsito).
+Hallazgo: el backend ya valida la sucursal (`resolve_branch_scope` al crear, terminar y listar); el selector
+lista las sucursales autorizadas, que para el superadmin son todas. Rama `feature/promocion-solo-lista-general`.
+
+- [x] Paso P1: migración 0150 `sales_branch_promotions.general_list_only`; entidad, repositorio, esquemas y
+  `SalesDiscountUseCases.evaluate`: con la opción, la promoción solo aplica si el precio sale de la lista
+  predeterminada; el veto al descuento global se evalúa con las promociones que sí aplican. Pruebas pytest.
+- [ ] Paso P2: `PromotionsPage.svelte`: casilla «Solo lista general», etiqueta en la tabla; con una sucursal de
+  trabajo elegida, el formulario y la lista se limitan a ella. Prueba vitest.
+
 ## Estado actual
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor

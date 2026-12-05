@@ -10,6 +10,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from tests.e2e.test_sales_discounts import BASE, _key, _new_list
 from tests.e2e.test_sales_orders import ORDER_SELLER, _create, _order_act, _order_body, _stock
 from tests.e2e.test_sales_quotations import _setup, _with_policy
 
@@ -153,3 +154,55 @@ async def test_confirming_delivers_whole_units_and_reports_the_rest(
     assert auto["delivery_code"] is None
     assert len(auto["pending_products"]) == 1
     assert confirmed.json()["delivery_progress"] == "pending"
+
+
+async def test_general_list_only_promotion_skips_customers_with_own_list(
+    e2e_client: AsyncClient,
+) -> None:
+    """Pedido del usuario (04/12/2026): la promoción de vitrina no rebaja el precio de mayoreo."""
+
+    admin, body, unit = await _setup(e2e_client)
+    await _stock(admin, body, "5")
+    wholesale = await _new_list(e2e_client, admin, is_default=False, prices_include_vat=False)
+    price = await e2e_client.post(
+        f"{BASE}/{wholesale['id']}/prices", json={**_key(unit), "price": "9.00"}, headers=admin
+    )
+    assert price.status_code == 201, price.text
+    customer = await e2e_client.post(
+        "/api/v1/customers",
+        json={"name": "Distribuidora de Oriente", "price_list_id": wholesale["id"]},
+        headers=admin,
+    )
+    assert customer.status_code == 201, customer.text
+
+    created = await e2e_client.post(
+        PROMOTIONS,
+        json={
+            "branch_id": body["branch_id"],
+            "product_id": unit["product_id"],
+            "discount_percent": "10",
+            "general_list_only": True,
+        },
+        headers=admin,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["general_list_only"] is True
+    try:
+        retail = (await _preview(e2e_client, admin, _order_body(body, "1")))["lines"][0]
+        assert retail["suggested_discount_source"] == "promotion"
+        assert retail["discount_percent"] == "10.00"
+
+        wholesale_body = {**_order_body(body, "1"), "customer_id": customer.json()["id"]}
+        line = (await _preview(e2e_client, admin, wholesale_body))["lines"][0]
+        assert line["suggested_discount_source"] != "promotion"
+        assert line["list_price"] == "9.00000000"
+
+        # Sin promoción que aplique, ese cliente sí admite descuento global.
+        allowed = await e2e_client.post(
+            f"{ORDERS}/preview",
+            json={**wholesale_body, "global_discount_percent": "2"},
+            headers=admin,
+        )
+        assert allowed.status_code == 200, allowed.text
+    finally:
+        await e2e_client.post(f"{PROMOTIONS}/{created.json()['id']}/end", headers=admin)

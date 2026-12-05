@@ -287,9 +287,16 @@ class BranchPromotion:
     valid_to: date | None
     notes: str | None = None
     ended: bool = False
+    general_list_only: bool = False
+    """Solo rebaja el precio de la lista predeterminada: no toca a clientes con lista propia."""
     branch_name: str | None = None
     product_name: str | None = None
     product_sku: str | None = None
+
+    def applies_to(self, *, default_list: bool) -> bool:
+        """Si rebaja una línea cuyo precio sale de la lista predeterminada (o de otra)."""
+
+        return default_list or not self.general_list_only
 
     def covers(self, day: date) -> bool:
         return (

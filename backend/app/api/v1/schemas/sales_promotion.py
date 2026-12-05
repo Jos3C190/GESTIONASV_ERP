@@ -20,6 +20,8 @@ class PromotionIn(BaseModel):
     """Si falta, rige desde hoy."""
     valid_to: date | None = None
     notes: str | None = Field(default=None, max_length=200)
+    general_list_only: bool = False
+    """Solo para ventas con la lista predeterminada; los clientes con lista propia no la reciben."""
 
 
 class PromotionOut(BaseModel):
@@ -33,4 +35,5 @@ class PromotionOut(BaseModel):
     valid_from: date
     valid_to: date | None
     notes: str | None
+    general_list_only: bool
     status: Literal["current", "scheduled", "expired", "ended"]

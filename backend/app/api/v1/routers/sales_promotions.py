@@ -64,6 +64,7 @@ def promotion_out(promotion: BranchPromotion) -> PromotionOut:
         valid_from=promotion.valid_from,
         valid_to=promotion.valid_to,
         notes=promotion.notes,
+        general_list_only=promotion.general_list_only,
         status=_state(promotion),
     )
 
@@ -144,6 +145,7 @@ async def create_promotion(
         valid_from=body.valid_from,
         valid_to=body.valid_to,
         notes=body.notes,
+        general_list_only=body.general_list_only,
     )
     await _record(audit, request, action="CREATE", actor=current.id, promotion=created)
     return promotion_out(created)

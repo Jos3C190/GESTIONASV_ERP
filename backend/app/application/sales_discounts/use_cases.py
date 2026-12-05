@@ -233,6 +233,7 @@ class SalesDiscountUseCases:
         valid_from: date | None,
         valid_to: date | None,
         notes: str | None,
+        general_list_only: bool = False,
     ) -> BranchPromotion:
         today = today_in_el_salvador()
         start = valid_from or today
@@ -259,6 +260,7 @@ class SalesDiscountUseCases:
             valid_to,
             (notes or "").strip() or None,
             actor_id,
+            general_list_only,
         )
         return await self.promotion(company_id, promotion_id)
 
@@ -302,12 +304,6 @@ class SalesDiscountUseCases:
                 raise NotFoundError("Cliente no encontrado.", code="sales_customer_not_found")
             customer_percent = found
         promotions = await self._active_promotions(company_id, branch_id, day)
-        if global_discount_percent > 0 and any(line.product_id in promotions for line in lines):
-            raise BusinessRuleError(
-                "Hay productos en promoción en esta sucursal: el documento no admite descuento "
-                "global. Quita el descuento global.",
-                code="sales_global_discount_with_promotion",
-            )
         units = await self._prices_repo.sellable_units(company_id)
         costs = await self._prices_repo.unit_costs(
             company_id, {u.inventory_item_id for u in units if u.inventory_item_id}
@@ -361,6 +357,11 @@ class SalesDiscountUseCases:
                 unit_id=line.unit_id,
             )
             promotion = promotions.get(line.product_id)
+            if promotion is not None and not promotion.applies_to(
+                default_list=resolved.price_list.is_default
+            ):
+                # Promoción solo para la lista general: el cliente con lista propia no la recibe.
+                promotion = None
             if promotion is not None:
                 # La promoción reemplaza todo: ni cliente, ni volumen, ni el descuento del vendedor,
                 # y no pasa por el tope del rol (la decidió la empresa).
@@ -385,6 +386,12 @@ class SalesDiscountUseCases:
                 EvaluatedLine(
                     line, resolved.price_list, True, None, suggested, evaluation, cost, promotion
                 )
+            )
+        if global_discount_percent > 0 and any(item.promotion is not None for item in results):
+            raise BusinessRuleError(
+                "Hay productos en promoción en esta sucursal: el documento no admite descuento "
+                "global. Quita el descuento global.",
+                code="sales_global_discount_with_promotion",
             )
         return Evaluation(
             policy=policy,
