@@ -108,10 +108,13 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
         
         intervened = (stop_reason == "guardrail_intervened")
 
-        if intervened:
-            logger.warn("ai.guardrail_intervened", stop_reason=stop_reason)
-        else:
-            logger.info("ai.query_processed_successfully")
+        # Never log raw prompt text to avoid recording PII or secrets in logs.
+        logger.info(
+            "ai_chat",
+            model=model_id,
+            stop_reason=stop_reason,
+            guardrail_intervened=intervened,
+        )
 
         return ChatResponse(
             reply=output_content,
