@@ -36,6 +36,15 @@ Salvador con siete sucursales.
 | Área más reciente | Punto de venta y caja |
 | Manual de usuario | [Ventas y Compras (PDF)](docs/manual/Manual-Ventas-y-Compras-GestionaSV.pdf) |
 
+### ERP Sentinel — Amazon Bedrock Guardrails (Live Demo)
+
+| Recurso | Enlace / Ruta |
+|---|---|
+| Interfaz Web ERP (HTTPS) | https://3-145-211-61.sslip.io/ |
+| Endpoint IA Guardrailed (`POST`) | `https://3-145-211-61.sslip.io/api/v1/ai/chat` |
+| Router FastAPI + Bedrock Converse | [`backend/app/api/v1/routers/ai_assistant.py`](backend/app/api/v1/routers/ai_assistant.py) |
+| Infraestructura Terraform (AWS) | [`infra/`](infra/) |
+
 ---
 
 ## Vista Previa
