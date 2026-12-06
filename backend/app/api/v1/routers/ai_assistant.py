@@ -5,11 +5,14 @@ Integración segura de agente conversacional para GESTIONASV_ERP.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any, Dict, Optional
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+
+from app.middlewares.rate_limit import rate_limit_ai_chat
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
@@ -58,7 +61,7 @@ def get_bedrock_runtime_client():
         )
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit_ai_chat)])
 async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
     """
     Endpoint principal para interactuar con el Asistente de IA del ERP.
@@ -84,7 +87,8 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
     logger.info("ai.chat_request_received", length=len(payload.message))
 
     try:
-        response = client.converse(
+        response = await asyncio.to_thread(
+            client.converse,
             modelId=model_id,
             messages=[
                 {

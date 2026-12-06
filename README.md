@@ -43,7 +43,7 @@ Salvador con siete sucursales.
 | Interfaz Web ERP (HTTPS) | https://3-145-211-61.sslip.io/ |
 | Endpoint IA Guardrailed (`POST`) | `https://3-145-211-61.sslip.io/api/v1/ai/chat` |
 | Router FastAPI + Bedrock Converse | [`backend/app/api/v1/routers/ai_assistant.py`](backend/app/api/v1/routers/ai_assistant.py) |
-| Infraestructura Terraform (AWS) | [`infra/`](infra/) |
+| Infraestructura Terraform (AWS) | [`terraform/`](terraform/) |
 
 ---
 
