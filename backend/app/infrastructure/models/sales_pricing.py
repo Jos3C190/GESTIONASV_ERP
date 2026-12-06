@@ -293,7 +293,7 @@ class SalesSettingsModel(Base):
     auto_deliver_on_confirm: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
-    """Al confirmar el pedido se entrega lo que cubren unidades completas (revisión 0136)."""
+    """Al confirmar el pedido se entrega la cantidad disponible asignable (revisión 0136)."""
     credit_overdue_grace_days: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default=text("0")
     )

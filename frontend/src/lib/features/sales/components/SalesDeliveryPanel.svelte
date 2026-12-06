@@ -12,7 +12,7 @@
   let { sale, onChanged }: { sale: Sale; onChanged: () => Promise<void> } = $props();
   let deliveries = $state<SalesDelivery[]>([]);
   let stockOptions = $state<SalesDeliveryStockLine[]>([]);
-  let selectedByLine = $state<Record<string, string[]>>({});
+  let selectedByLine = $state<Record<string, Record<string, string>>>({});
   let deliveryNotes = $state('');
   let cancelReason = $state('');
   let editingDeliveryId = $state<string | null>(null);
@@ -36,9 +36,22 @@
   const canCancel = $derived(permissions.hasPermission('sales_deliveries:cancel'));
   const createStorageKey = $derived(`sales-delivery-create:${sale.id}:${branch.id ?? 'all'}`);
 
+  function createIdempotencyKey() {
+    const secureCrypto = globalThis.crypto;
+    if (!secureCrypto?.getRandomValues) {
+      throw new Error('El navegador no puede generar una clave segura para esta acción.');
+    }
+    const bytes = secureCrypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
   interface PendingCreate {
     key: string;
-    assignments: Array<{ sale_line_id: string; handling_unit_id: string }>;
+    assignments: Array<{
+      sale_line_id: string;
+      handling_unit_id: string;
+      quantity_base?: string;
+    }>;
     notes: string | null;
   }
 
@@ -78,15 +91,36 @@
       const stored = sessionStorage.getItem(createStorageKey);
       pendingCreate = stored ? (JSON.parse(stored) as PendingCreate) : null;
       if (pendingCreate) {
-        selectedByLine = pendingCreate.assignments.reduce<Record<string, string[]>>(
-          (result, item) => {
-            result[item.sale_line_id] ??= [];
-            (result[item.sale_line_id] ??= []).push(item.handling_unit_id);
-            return result;
-          },
-          {}
+        const remainingByLine = new Map(
+          stockOptions.map((line) => [line.sale_line_id, Number(line.quantity_pending_base)])
         );
-        deliveryNotes = pendingCreate.notes ?? '';
+        const normalizedAssignments = pendingCreate.assignments.flatMap((item) => {
+          const line = stockOptions.find((option) => option.sale_line_id === item.sale_line_id);
+          const unit = line?.units.find(
+            (option) => option.handling_unit_id === item.handling_unit_id
+          );
+          const remaining = remainingByLine.get(item.sale_line_id) ?? 0;
+          const requested = Number(item.quantity_base ?? unit?.quantity_base ?? 0);
+          const quantity = Math.min(requested, remaining, Number(unit?.quantity_base ?? 0));
+          if (!line || !unit || !Number.isFinite(quantity) || quantity <= 0) return [];
+          remainingByLine.set(item.sale_line_id, remaining - quantity);
+          return [{ ...item, quantity_base: String(quantity) }];
+        });
+        if (normalizedAssignments.length === 0) {
+          sessionStorage.removeItem(createStorageKey);
+          pendingCreate = null;
+        } else {
+          pendingCreate = { ...pendingCreate, assignments: normalizedAssignments };
+          sessionStorage.setItem(createStorageKey, JSON.stringify(pendingCreate));
+          selectedByLine = pendingCreate.assignments.reduce<
+            Record<string, Record<string, string>>
+          >((result, item) => {
+            const lineAssignments = result[item.sale_line_id] ??= {};
+            lineAssignments[item.handling_unit_id] = item.quantity_base ?? '';
+            return result;
+          }, {});
+          deliveryNotes = pendingCreate.notes ?? '';
+        }
       }
       if (editingDeliveryId) {
         const currentDraft = deliveries.find(
@@ -122,16 +156,24 @@
   });
 
   function assignmentsFromSelection() {
-    return Object.entries(selectedByLine).flatMap(([sale_line_id, ids]) =>
-      ids.map((handling_unit_id) => ({ sale_line_id, handling_unit_id }))
+    return Object.entries(selectedByLine).flatMap(([sale_line_id, quantities]) =>
+      Object.entries(quantities)
+        .filter(([, quantity]) => Number(quantity) > 0)
+        .map(([handling_unit_id, quantity_base]) => ({
+          sale_line_id,
+          handling_unit_id,
+          quantity_base
+        }))
     );
   }
 
   function selectionFingerprint(
-    assignments: Array<{ sale_line_id: string; handling_unit_id: string }>
+    assignments: Array<{ sale_line_id: string; handling_unit_id: string; quantity_base: string }>
   ) {
     return JSON.stringify(
-      assignments.map((item) => `${item.sale_line_id}:${item.handling_unit_id}`).sort()
+      assignments
+        .map((item) => `${item.sale_line_id}:${item.handling_unit_id}:${item.quantity_base}`)
+        .sort()
     );
   }
 
@@ -140,7 +182,8 @@
     const savedAssignments = delivery.lines.flatMap((line) =>
       line.allocations.map((allocation) => ({
         sale_line_id: line.sale_line_id,
-        handling_unit_id: allocation.handling_unit_id
+        handling_unit_id: allocation.handling_unit_id,
+        quantity_base: allocation.quantity_base
       }))
     );
     return (
@@ -150,28 +193,68 @@
   }
 
   function selectedQuantity(line: SalesDeliveryStockLine) {
-    const ids = new Set(selectedByLine[line.sale_line_id] ?? []);
-    return line.units
-      .filter((unit) => ids.has(unit.handling_unit_id))
-      .reduce((total, unit) => total + Number(unit.quantity_base), 0);
+    return Object.values(selectedByLine[line.sale_line_id] ?? {}).reduce((total, quantity) => {
+      const parsed = Number(quantity);
+      return total + (Number.isFinite(parsed) && parsed > 0 ? parsed : 0);
+    }, 0);
   }
 
-  function toggleUnit(lineId: string, unitId: string, checked: boolean) {
+  function toggleUnit(line: SalesDeliveryStockLine, unitId: string, checked: boolean) {
     if (pendingCreate || busy) return;
-    const current = selectedByLine[lineId] ?? [];
+    const current = { ...(selectedByLine[line.sale_line_id] ?? {}) };
+    if (checked) {
+      const remaining = Number(line.quantity_pending_base) - selectedQuantity(line);
+      const unit = line.units.find((item) => item.handling_unit_id === unitId);
+      const quantity = Math.min(remaining, Number(unit?.quantity_base ?? 0));
+      if (quantity <= 0) {
+        error = `Ya seleccionaste la cantidad pendiente de ${line.product_name}.`;
+        return;
+      }
+      current[unitId] = String(quantity);
+    } else {
+      delete current[unitId];
+    }
     selectedByLine = {
       ...selectedByLine,
-      [lineId]: checked ? [...new Set([...current, unitId])] : current.filter((id) => id !== unitId)
+      [line.sale_line_id]: current
     };
+    error = null;
+  }
+
+  function updateSelectedQuantity(line: SalesDeliveryStockLine, unitId: string, value: string) {
+    if (pendingCreate || busy) return;
+    const current = { ...(selectedByLine[line.sale_line_id] ?? {}) };
+    const unit = line.units.find((item) => item.handling_unit_id === unitId);
+    const parsed = Number(value);
+    const otherSelected = selectedQuantity(line) - Number(current[unitId] ?? 0);
+    const max = Math.min(
+      Number(unit?.quantity_base ?? 0),
+      Number(line.quantity_pending_base) - otherSelected
+    );
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > max) {
+      error = `Ingresa una cantidad mayor que 0 y no mayor que ${max} ${formatUnitLabel(line.base_unit_name)}.`;
+      return;
+    }
+    current[unitId] = value;
+    selectedByLine = { ...selectedByLine, [line.sale_line_id]: current };
+    error = null;
   }
 
   function applyDraft(delivery: SalesDelivery) {
     editingDeliveryId = delivery.id;
     deliveryNotes = delivery.notes ?? '';
-    selectedByLine = delivery.lines.reduce<Record<string, string[]>>((result, line) => {
-      result[line.sale_line_id] = line.allocations.map((allocation) => allocation.handling_unit_id);
-      return result;
-    }, {});
+    selectedByLine = delivery.lines.reduce<Record<string, Record<string, string>>>(
+      (result, line) => {
+        result[line.sale_line_id] = Object.fromEntries(
+          line.allocations.map((allocation) => [
+            allocation.handling_unit_id,
+            allocation.quantity_base
+          ])
+        );
+        return result;
+      },
+      {}
+    );
     error = null;
   }
 
@@ -187,7 +270,7 @@
     if (!sale || busy) return;
     const assignments = assignmentsFromSelection();
     if (!assignments.length) {
-      error = 'Selecciona al menos una unidad logística completa.';
+      error = 'Selecciona al menos una cantidad para entregar.';
       return;
     }
     busy = true;
@@ -204,7 +287,7 @@
       } else {
         if (!pendingCreate) {
           pendingCreate = {
-            key: crypto.randomUUID(),
+            key: createIdempotencyKey(),
             assignments,
             notes: deliveryNotes || null
           };
@@ -250,7 +333,7 @@
     }
     const command = {
       storageKey: key,
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: createIdempotencyKey(),
       version: delivery.version
     };
     sessionStorage.setItem(key, JSON.stringify(command));
@@ -297,7 +380,7 @@
       kind: 'confirm',
       title: `Confirmar ${delivery.code}`,
       resourceName: delivery.code,
-      description: `Se descontarán las unidades completas seleccionadas de la sucursal ${branch.branches.find((item) => item.id === sale.branch_id)?.name ?? 'del documento'}. La salida quedará registrada en el Kardex.`,
+      description: `Se descontarán las cantidades indicadas de la sucursal ${branch.branches.find((item) => item.id === sale.branch_id)?.name ?? 'del documento'}. La salida quedará registrada en el Kardex.`,
       confirmLabel: 'Confirmar entrega ahora',
       execute: pendingConfirmation
     });
@@ -347,8 +430,8 @@
       <div>
         <h2 id="delivery-title" class="font-semibold text-foreground">Entregas del pedido</h2>
         <p class="mt-1 text-sm text-foreground-muted">
-          Las unidades se descuentan al confirmar. Cada asignación mueve una caja o unidad logística
-          completa.
+          Las unidades se descuentan al confirmar. Puedes entregar solo lo pedido de una caja; el
+          sobrante permanece disponible en bodega.
         </p>
       </div>
       {#if canPrepare && sale.delivery_progress !== 'complete' && !editingDeliveryId && !pendingCreate}
@@ -384,7 +467,7 @@
         Consultando unidades disponibles y entregas registradas…
       </p>
     {:else}
-      {#if canPrepare && (preparing || editingDeliveryId || pendingCreate || Object.values(selectedByLine).some((ids) => ids.length > 0))}
+      {#if canPrepare && (preparing || editingDeliveryId || pendingCreate || Object.values(selectedByLine).some((units) => Object.keys(units).length > 0))}
         <div class="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
           <div>
             <h3 class="font-medium text-foreground">
@@ -395,8 +478,8 @@
                   : `Nueva entrega · ${sale.code}`}
             </h3>
             <p class="mt-1 text-sm text-foreground-muted">
-              Si necesitas entregar una parte de una caja, fracciona la unidad en almacén y completa
-              allí la revisión de medidas y etiqueta antes de asignarla.
+              Marca una caja y se propondrá solo lo pendiente del pedido. Puedes ajustar la cantidad;
+              lo que quede en la caja seguirá disponible en bodega.
             </p>
           </div>
           {#if pendingCreate}
@@ -453,25 +536,46 @@
                             type="checkbox"
                             class="mt-1 h-4 w-4 accent-primary"
                             aria-label={`Seleccionar unidad ${unit.code}`}
-                            checked={(selectedByLine[line.sale_line_id] ?? []).includes(
-                              unit.handling_unit_id
-                            )}
+                            checked={unit.handling_unit_id in (selectedByLine[line.sale_line_id] ?? {})}
                             disabled={busy || !!pendingCreate}
                             onchange={(event) =>
-                              toggleUnit(
-                                line.sale_line_id,
-                                unit.handling_unit_id,
-                                event.currentTarget.checked
-                              )}
+                              toggleUnit(line, unit.handling_unit_id, event.currentTarget.checked)}
                           />
                           <div class="min-w-0 flex-1">
                             <p class="font-mono text-sm font-semibold text-foreground">
                               {unit.code}
                             </p>
                             <p class="text-sm text-foreground">
-                              {unit.quantity_base}
+                              Disponible en la caja: {unit.quantity_base}
                               {formatUnitLabel(unit.base_unit_name)}
                             </p>
+                            {#if unit.handling_unit_id in (selectedByLine[line.sale_line_id] ?? {})}
+                              <label class="mt-2 flex items-center gap-2 text-xs text-foreground-muted">
+                                Cantidad para entregar
+                                <input
+                                  type="number"
+                                  min="0.000001"
+                                  max={Math.min(
+                                    Number(unit.quantity_base),
+                                    Number(line.quantity_pending_base) -
+                                      selectedQuantity(line) +
+                                      Number(selectedByLine[line.sale_line_id]?.[unit.handling_unit_id] ?? 0)
+                                  )}
+                                  step="0.000001"
+                                  value={selectedByLine[line.sale_line_id]?.[unit.handling_unit_id] ?? ''}
+                                  disabled={busy || !!pendingCreate}
+                                  aria-label={`Cantidad a entregar de ${unit.code}`}
+                                  class="w-28 rounded-md border border-border bg-background px-2 py-1 text-foreground"
+                                  onchange={(event) =>
+                                    updateSelectedQuantity(
+                                      line,
+                                      unit.handling_unit_id,
+                                      event.currentTarget.value
+                                    )}
+                                />
+                                {formatUnitLabel(unit.base_unit_name)}
+                              </label>
+                            {/if}
                             <p class="text-xs text-foreground-muted">
                               {unit.warehouse_name} · {unit.location_code}{unit.lot_code
                                 ? ` · Lote ${unit.lot_code}`

@@ -53,7 +53,7 @@ def test_only_the_compose_entrypoint_runs_the_follow_ups(monkeypatch) -> None:
     assert received == {"follow_ups": True}
 
 
-def test_demo_operations_need_the_flag_and_never_run_in_production(monkeypatch) -> None:
+def test_demo_operations_need_the_flag_and_explicit_production_qa_opt_in(monkeypatch) -> None:
     monkeypatch.delenv("SEED_DEMO_OPERATIONS", raising=False)
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert seed_data.demo_operations_enabled() is False
@@ -61,9 +61,11 @@ def test_demo_operations_need_the_flag_and_never_run_in_production(monkeypatch) 
     assert seed_data.demo_operations_enabled() is True
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert seed_data.demo_operations_enabled() is False
+    monkeypatch.setenv("ALLOW_PRODUCTION_DEMO_SEEDS", "true")
+    assert seed_data.demo_operations_enabled() is True
 
 
-def test_demo_pos_needs_the_flag_and_never_runs_in_production(monkeypatch) -> None:
+def test_demo_pos_needs_the_flag_and_explicit_production_qa_opt_in(monkeypatch) -> None:
     monkeypatch.delenv("SEED_DEMO_POS", raising=False)
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert seed_data.demo_pos_enabled() is False
@@ -71,6 +73,8 @@ def test_demo_pos_needs_the_flag_and_never_runs_in_production(monkeypatch) -> No
     assert seed_data.demo_pos_enabled() is True
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert seed_data.demo_pos_enabled() is False
+    monkeypatch.setenv("ALLOW_PRODUCTION_DEMO_SEEDS", "true")
+    assert seed_data.demo_pos_enabled() is True
 
 
 async def _run_follow_ups(monkeypatch, steps, markers, *, force=False):

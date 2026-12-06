@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Pruebas de navegador contra el entorno local ya levantado (`make up`). No forman parte del CI:
- * usan los datos de demostración y las credenciales de las variables de entorno (ver tests/e2e).
+ * Suite E2E de navegador (GestionaSV ERP).
+ * Por defecto apunta al servidor AWS (`https://3-145-211-61.sslip.io`), y acepta `E2E_BASE_URL`.
  */
 export default defineConfig({
   testDir: './tests/e2e',
@@ -12,7 +12,9 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
+    baseURL:
+      process.env.E2E_BASE_URL ??
+      (process.env.PUBLIC_API_URL ? 'http://localhost:5173' : 'https://3-145-211-61.sslip.io'),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'es-SV',

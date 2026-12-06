@@ -459,7 +459,7 @@ Presiona **Confirmar y apartar**. El sistema revisa que haya existencia **dispon
 Lo que sigue depende de una opción de **Ventas → Configuración fiscal**, pestaña **Cotizaciones y pedidos**: **Descontar existencias al confirmar el pedido**.
 
 - **Activada** (así está la demostración): al confirmar se crea y confirma sola la **entrega** (ENT), con el aviso «Entrega automática al confirmar el pedido».
-- **Desactivada**: lo confirmado queda apartado y la entrega se prepara después en **Entregas del pedido** (**Crear borrador**, elegir las unidades completas y **Confirmar entrega**).
+- **Desactivada**: lo confirmado queda apartado y la entrega se prepara después en **Entregas del pedido** (**Crear borrador**, indicar cuánto tomar de cada caja y **Confirmar entrega**). El sobrante permanece en bodega.
 
 ![Pedido confirmado: mercadería apartada y entrega creada.](img/65_pedido_confirmado.png)
 

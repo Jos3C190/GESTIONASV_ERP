@@ -17,6 +17,7 @@ class SalesDocumentAction(BaseModel):
 class SalesDeliveryAssignmentIn(BaseModel):
     sale_line_id: UUID
     handling_unit_id: UUID
+    quantity_base: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
 
 
 class SalesDeliveryCreate(BaseModel):

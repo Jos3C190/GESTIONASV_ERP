@@ -18,12 +18,87 @@ jobs:
   deploy:
     name: Desplegar en EC2
     runs-on: ubuntu-latest
+    env:
+      EC2_HOST: ${{ (secrets.EC2_HOST == '3.138.246.163' || secrets.EC2_HOST == '18.222.233.238' || vars.EC2_HOST == '3.138.246.163' || vars.EC2_HOST == '18.222.233.238') && '3.145.211.61' || secrets.EC2_HOST || vars.EC2_HOST || '3.145.211.61' }}
     steps:
       - name: Checkout de la rama feature/ai-bedrock-guardrails
         uses: actions/checkout@v4
         with:
           ref: feature/ai-bedrock-guardrails
           fetch-depth: 0
+
+      - name: Liberar caché e imágenes Docker no utilizadas antes del deploy QA
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ env.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
+          script: |
+            set -e
+            echo 'Disk before cache cleanup:'
+            df -hP /; df -iP /
+            for path in "$HOME/.npm/_cacache" "$HOME/.npm/_logs" "$HOME/.cache/uv" "$HOME/.local/share/uv" /var/cache/dnf; do
+              if [ -e "$path" ]; then du -sh "$path" 2>/dev/null || true; fi
+            done
+            rm -rf "$HOME/.npm/_cacache" "$HOME/.npm/_logs"
+            if [ -x "$HOME/.local/bin/uv" ]; then
+              "$HOME/.local/bin/uv" cache clean
+            elif command -v uv >/dev/null 2>&1; then
+              uv cache clean
+            fi
+            sudo dnf clean all
+            sudo docker builder prune --all --force
+            sudo docker image prune --all --force
+            echo 'Disk after cache cleanup:'
+            df -hP / /var/lib/docker; df -iP /
+
+      - name: Medir espacio EC2 después de la limpieza segura
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') }}
+        id: ec2_disk
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ env.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
+          script: |
+            echo '=== Filesystem blocks and inodes ==='
+            df -hP / /var/lib/docker
+            df -iP /
+            echo '=== Docker space ==='
+            sudo docker system df
+            echo '=== Running application processes ==='
+            ps -eo pid,comm | awk '$2 ~ /^(python|uvicorn|node|next)$/ {print}' | head -n 30
+            echo '=== Listening application ports ==='
+            sudo ss -lptn | grep -E ':(8000|3000|3001|3002|3101|3310|6379|9000|9001)( |$)' || true
+            echo '=== PM2 saved process names ==='
+            if [ -r "$HOME/.pm2/dump.pm2" ]; then
+              node -e 'const fs=require("fs"); for (const p of JSON.parse(fs.readFileSync(process.argv[1],"utf8"))) console.log(`${p.name}: ${p.pm_exec_path} (cwd ${p.pm_cwd})`)' "$HOME/.pm2/dump.pm2"
+            else
+              echo 'PM2 dump file: missing'
+            fi
+            echo '=== Docker containers ==='
+            sudo docker ps --format '{{.Names}}: {{.Status}}'
+            echo '=== Top disk consumers on the root filesystem ==='
+            sudo du -xhd1 / 2>/dev/null | sort -h | tail -n 20
+            echo '=== Detailed usage outside the home directory ==='
+            sudo du -xhd1 /usr /opt /tmp /var /root 2>/dev/null | sort -h | tail -n 25
+            sudo du -xhd1 /home/ec2-user /var/lib/docker /var/log 2>/dev/null | sort -h | tail -n 15
+
+      - name: Resumir uso de disco EC2
+        if: ${{ steps.ec2_disk.outputs.stdout != '' }}
+        env:
+          EC2_DISK: ${{ steps.ec2_disk.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          summary = os.environ["EC2_DISK"].strip()
+          summary = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 disk usage::{summary}")
+          PY
 
       - name: Auto-merge de develop hacia la rama feature
         run: |
@@ -35,14 +110,195 @@ jobs:
           git push origin feature/ai-bedrock-guardrails || echo "Push omitido"
 
       - name: Conectar por SSH y desplegar en EC2
-        uses: appleboy/ssh-action@v1.0.3
+        if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[disk-only]') }}
+        id: deploy_ec2
+        uses: appleboy/ssh-action@v1.2.1
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ env.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
           script: |
             cd /home/ec2-user/GESTIONASV_ERP
             git fetch origin feature/ai-bedrock-guardrails
             git checkout -B feature/ai-bedrock-guardrails origin/feature/ai-bedrock-guardrails
             export DEPLOY_BRANCH="feature/ai-bedrock-guardrails"
-            bash /home/ec2-user/GESTIONASV_ERP/scripts/deploy.sh
+            set +e
+            bash /home/ec2-user/GESTIONASV_ERP/scripts/deploy.sh > /tmp/erp-deploy.log 2>&1
+            result=$?
+            echo "DEPLOY_EXIT=$result"
+            tail -n 35 /tmp/erp-deploy.log
+            exit 0
+
+      - name: Revisar resultado del deploy remoto
+        if: ${{ steps.deploy_ec2.outputs.stdout != '' }}
+        env:
+          DEPLOY_OUTPUT: ${{ steps.deploy_ec2.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          output = os.environ["DEPLOY_OUTPUT"].strip()
+          code = re.search(r"DEPLOY_EXIT=(\d+)", output)
+          summary = output.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 deployment::{summary}")
+          if code is None or code.group(1) != "0":
+              print("::error title=EC2 deployment::El deploy remoto no terminó correctamente.")
+              raise SystemExit(1)
+
+      - name: Diagnosticar prerrequisitos de servicios en EC2 (solo lectura)
+        id: ec2_diagnosis
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ env.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          capture_stdout: true
+          script: |
+            cd /home/ec2-user/GESTIONASV_ERP
+            echo '=== PM2 processes ==='
+            pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s)) console.log(`${p.name}: ${p.pm2_env.status}`)})'
+            echo '=== Docker containers ==='
+            if command -v docker >/dev/null 2>&1; then docker ps --format '{{.Names}}: {{.Status}}'; else echo 'docker: unavailable'; fi
+            echo '=== Host platform and install capability ==='
+            . /etc/os-release && echo "OS: ${ID} ${VERSION_ID}"
+            if sudo -n true 2>/dev/null; then echo 'sudo_without_prompt: yes'; else echo 'sudo_without_prompt: no'; fi
+            for bin in redis-server rustfs minio; do if command -v "$bin" >/dev/null 2>&1; then echo "$bin: installed"; else echo "$bin: unavailable"; fi; done
+            for svc in caddy docker redis; do state="$(sudo systemctl is-active "$svc" 2>/dev/null || true)"; echo "${svc}_service: ${state:-not-installed}"; done
+            echo '=== Required environment keys (values hidden) ==='
+            for key in REDIS_PASSWORD REDIS_ENABLED REDIS_URL OBJECT_STORAGE_ACCESS_KEY OBJECT_STORAGE_SECRET_KEY OBJECT_STORAGE_ENABLED OBJECT_STORAGE_INTERNAL_ENDPOINT DTE_SERVICE_API_KEY DTE_SERVICE_URL; do
+              if grep -Eq "^${key}=.+$" .env 2>/dev/null; then echo "${key}: configured"; else echo "${key}: missing"; fi
+            done
+            for key in REDIS_ENABLED OBJECT_STORAGE_ENABLED; do value="$(sed -n "s/^${key}=//p" .env | tail -n 1 | tr '[:upper:]' '[:lower:]')"; echo "${key}_value: ${value:-unset}"; done
+            echo '=== DTE endpoint health (host hidden) ==='
+            dte_url="$(sed -n 's/^DTE_SERVICE_URL=//p' .env | tail -n 1 | tr -d '\"' | tr -d "'")"
+            if [ -n "$dte_url" ]; then node -e 'const u=new URL(process.argv[1]); console.log(`DTE target: ${u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`)' "$dte_url"; curl -sS --max-time 5 -o /dev/null -w 'DTE health HTTP %{http_code}\n' "${dte_url%/}/api/health" || true; else echo 'DTE endpoint: unset'; fi
+            echo '=== Listening service ports ==='
+            if command -v ss >/dev/null 2>&1; then ss -ltn | grep -E ':(3000|3001|3002|3101|6379|8000|9000|9001)( |$)' || true; else echo 'ss: unavailable'; fi
+            echo '=== Backend health ==='
+            curl -fsS --max-time 8 http://127.0.0.1:8000/health/ready || true
+
+      - name: Resumir diagnóstico EC2 sin valores secretos
+        if: ${{ steps.ec2_diagnosis.outputs.stdout != '' }}
+        env:
+          EC2_DIAGNOSIS: ${{ steps.ec2_diagnosis.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          lines = [line.strip() for line in os.environ["EC2_DIAGNOSIS"].splitlines() if line.strip()]
+          summary = " | ".join(lines)
+          summary = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 service diagnosis::{summary}")
+          PY
+
+      - name: Configurar Redis, RustFS y DTE simulado en EC2
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[configure-qa-services]') && !contains(github.event.head_commit.message, '[disk-only]') }}
+        id: configure_qa_services
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ env.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 20m
+          capture_stdout: true
+          script: |
+            cd /home/ec2-user/GESTIONASV_ERP
+            set +e
+            bash scripts/configure-ec2-qa-services.sh > /tmp/configure-ec2-qa-services.log 2>&1
+            result=$?
+            echo "QA_SERVICE_SETUP_EXIT=$result"
+            tail -n 30 /tmp/configure-ec2-qa-services.log
+            exit 0
+
+      - name: Revisar resultado de la configuración remota
+        if: ${{ steps.configure_qa_services.outputs.stdout != '' }}
+        env:
+          QA_SETUP_OUTPUT: ${{ steps.configure_qa_services.outputs.stdout }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          output = os.environ["QA_SETUP_OUTPUT"].strip()
+          code = re.search(r"QA_SERVICE_SETUP_EXIT=(\d+)", output)
+          summary = output.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=EC2 QA service setup::{summary}")
+          if code is None or code.group(1) != "0":
+              print("::error title=EC2 QA service setup::La configuración de servicios no terminó correctamente.")
+              raise SystemExit(1)
+          PY
+
+      # One-time production QA is opt-in via a specially tagged commit message.
+      - name: Seed idempotent production QA prerequisites
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        uses: appleboy/ssh-action@v1.2.1
+        with:
+          host: ${{ env.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ec2-user/GESTIONASV_ERP/backend
+            source .venv/bin/activate
+            python - <<'PY'
+            import os
+            from pathlib import Path
+
+            # Read only the demo credentials from the server-only environment file;
+            # never print them or pass them through the workflow log.
+            for line in Path('../.env').read_text(encoding='utf-8').splitlines():
+                key, separator, value = line.partition('=')
+                if separator and key in {
+                    'SEED_POS_CASHIER_PASSWORD',
+                    'SEED_POS_SUPERVISOR_PASSWORD',
+                    'SEED_POS_SUPERVISOR_PIN',
+                }:
+                    os.environ[key] = value.strip().strip('"\'')
+            os.environ.update({
+                'ENVIRONMENT': 'production',
+                'FORCE_SEED': 'false',
+                'SEED_DEMO_OPERATIONS': 'true',
+                'SEED_DEMO_POS': 'true',
+                'SEED_DEMO_SALES': 'false',
+                'ALLOW_PRODUCTION_DEMO_SEEDS': 'true',
+                'SEED_POS_RESET_DEMO_CREDENTIALS': 'true',
+            })
+            from seed.seed_data import main
+            main()
+            PY
+
+      - name: Set up Node for live Playwright QA
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up pnpm for live Playwright QA
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Install Playwright browser for live QA
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Run the full live Playwright suite
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: https://3-145-211-61.sslip.io
+          RUN_MUTATING_E2E: '1'
+        run: pnpm exec playwright test tests/e2e/computo3-ingeniero-qa.spec.ts --reporter=list
+
+      - name: Upload live Playwright report
+        if: ${{ always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-playwright-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HttpError, apiFetch } from '#lib/api/client.ts';
+import { HttpError, apiFetch, getApiBaseUrl } from '#lib/api/client.ts';
 
 describe('HttpError', () => {
   it('carries code, message, status', () => {
@@ -103,6 +103,32 @@ describe('apiFetch', () => {
         noCredentials: true
       });
       expect(capturedCredentials).toBe('omit');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('resolves same-origin under HTTPS and falls back to PUBLIC_API_URL under HTTP', async () => {
+    expect(getApiBaseUrl()).toBe('http://localhost:8000');
+    expect(
+      getApiBaseUrl({ protocol: 'https:', origin: 'https://3-145-211-61.sslip.io' })
+    ).toBe('https://3-145-211-61.sslip.io');
+    expect(
+      getApiBaseUrl({ protocol: 'http:', origin: 'http://3.145.211.61:3002' })
+    ).toBe('http://localhost:8000');
+
+    const original = globalThis.fetch;
+    let capturedUrl = '';
+    globalThis.fetch = (async (input) => {
+      capturedUrl = String(input);
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }) as typeof fetch;
+    try {
+      await apiFetch('/health-ping', { noAuth: true, noRefresh: true });
+      expect(capturedUrl).toBe('http://localhost:8000/api/v1/health-ping');
     } finally {
       globalThis.fetch = original;
     }

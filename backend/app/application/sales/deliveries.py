@@ -368,6 +368,7 @@ class SalesDeliveryService:
                 {
                     "sale_line_id": str(item["sale_line_id"]),
                     "handling_unit_id": str(item["handling_unit_id"]),
+                    "quantity_base": str(item.get("quantity_base") or "full"),
                 }
                 for item in assignments
             ),
@@ -379,11 +380,11 @@ class SalesDeliveryService:
         self, sale: SaleModel, assignments: list[dict[str, Any]]
     ) -> tuple[
         dict[uuid.UUID, SaleLineModel],
-        dict[uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location]]],
+        dict[uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location, Decimal]]],
     ]:
         if not assignments:
             raise ValidationError(
-                "Seleccione al menos una unidad logística completa.",
+                "Seleccione al menos una cantidad para entregar.",
                 code="sales_delivery_assignments_required",
             )
         unit_ids = [uuid.UUID(str(item["handling_unit_id"])) for item in assignments]
@@ -401,7 +402,9 @@ class SalesDeliveryService:
                 code="sales_delivery_line_mismatch",
             )
         delivered = await self._delivered_by_line(sale.company_id, sale.id)
-        grouped: dict[uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location]]] = {}
+        grouped: dict[
+            uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location, Decimal]]
+        ] = {}
         for item in assignments:
             sale_line_id = uuid.UUID(str(item["sale_line_id"]))
             line = by_id[sale_line_id]
@@ -411,19 +414,33 @@ class SalesDeliveryService:
                 inventory_item_id=line.inventory_item_id,
                 handling_unit_id=uuid.UUID(str(item["handling_unit_id"])),
             )
-            grouped.setdefault(sale_line_id, []).append((unit, warehouse, location))
+            raw_quantity = item.get("quantity_base")
+            quantity = Decimal(str(raw_quantity)) if raw_quantity is not None else Decimal(unit.quantity_base)
+            if quantity <= ZERO or quantity > Decimal(unit.quantity_base):
+                raise ValidationError(
+                    f"La cantidad asignada no puede superar las existencias de la caja {unit.code}.",
+                    code="sales_delivery_quantity_invalid",
+                )
+            if quantity != quantity.quantize(QTY_QUANTUM):
+                raise ValidationError(
+                    "La cantidad debe tener como máximo seis decimales.",
+                    code="sales_delivery_quantity_precision",
+                )
+            grouped.setdefault(sale_line_id, []).append((unit, warehouse, location, quantity))
         self._ensure_assignments_within_pending(by_id, grouped, delivered)
         return by_id, grouped
 
     @staticmethod
     def _ensure_assignments_within_pending(
         by_id: dict[uuid.UUID, SaleLineModel],
-        grouped: dict[uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location]]],
+        grouped: dict[
+            uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location, Decimal]]
+        ],
         delivered: dict[uuid.UUID, Decimal],
     ) -> None:
         for sale_line_id, units in grouped.items():
             line = by_id[sale_line_id]
-            requested = sum((Decimal(unit.quantity_base) for unit, _, _ in units), ZERO)
+            requested = sum((quantity for _, _, _, quantity in units), ZERO)
             pending = Decimal(line.quantity_base) - delivered.get(line.id, ZERO)
             if requested > pending:
                 raise ConflictError(
@@ -464,7 +481,9 @@ class SalesDeliveryService:
         sale: SaleModel,
         delivery: SalesDeliveryModel,
         by_id: dict[uuid.UUID, SaleLineModel],
-        grouped: dict[uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location]]],
+        grouped: dict[
+            uuid.UUID, list[tuple[InventoryHandlingUnitModel, Warehouse, Location, Decimal]]
+        ],
     ) -> None:
         ordered_ids = sorted(grouped, key=lambda line_id: by_id[line_id].line_number)
         delivery_lines: dict[uuid.UUID, SalesDeliveryLineModel] = {}
@@ -478,7 +497,7 @@ class SalesDeliveryService:
                 sale_line_id=line.id,
                 inventory_item_id=line.inventory_item_id,
                 line_number=number,
-                quantity_base=sum((Decimal(unit.quantity_base) for unit, _, _ in units), ZERO),
+                quantity_base=sum((quantity for _, _, _, quantity in units), ZERO),
                 unit_factor=line.unit_factor,
                 product_sku=line.product_sku,
                 product_name=line.product_name,
@@ -489,7 +508,7 @@ class SalesDeliveryService:
             delivery_lines[sale_line_id] = delivery_line
         await self.session.flush()
         for sale_line_id, units in grouped.items():
-            for unit, warehouse, location in units:
+            for unit, warehouse, location, quantity in units:
                 self.session.add(
                     SalesDeliveryAllocationModel(
                         company_id=sale.company_id,
@@ -501,7 +520,7 @@ class SalesDeliveryService:
                         inventory_lot_detail_id=unit.inventory_lot_detail_id,
                         lot_code=unit.lot_code,
                         expiry_date=unit.expiry_date,
-                        quantity_base=unit.quantity_base,
+                        quantity_base=quantity,
                         packaging_snapshot=unit.packaging_snapshot,
                     )
                 )
@@ -761,10 +780,15 @@ class SalesDeliveryService:
                 handling_unit_id=allocation.handling_unit_id,
                 expected_warehouse_id=allocation.warehouse_id,
                 expected_location_id=allocation.location_id,
-                expected_quantity=Decimal(allocation.quantity_base),
                 expected_lot_detail_id=allocation.inventory_lot_detail_id,
                 validate_expected_lot_detail=True,
             )
+            quantity = Decimal(allocation.quantity_base)
+            if quantity > Decimal(unit.quantity_base):
+                raise ConflictError(
+                    "La caja ya no tiene suficiente cantidad. Recargue las existencias y prepare la entrega de nuevo.",
+                    code="sales_delivery_unit_quantity_changed",
+                )
             movement_inputs.append(
                 {
                     "inventory_item_id": allocation.inventory_item_id,
@@ -774,7 +798,7 @@ class SalesDeliveryService:
                     "from_stock_status": "available",
                     "to_location_id": None,
                     "to_stock_status": None,
-                    "quantity_base": unit.quantity_base,
+                    "quantity_base": quantity,
                     "lot_code": unit.lot_code,
                     "expiry_date": unit.expiry_date,
                 }
@@ -1022,23 +1046,26 @@ class SalesDeliveryService:
             )
         return await self.delivery_out(company_id, delivery_id)
 
-    # --- salida automática al confirmar el pedido (pedido del ingeniero, 24/11/2026) ---------
+    # --- salida automática al confirmar el pedido --------------------------------------------
 
     @staticmethod
-    def _whole_units_for(pending: Decimal, units: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Unidades completas que suman exacto lo pendiente, primero las que vencen antes.
+    def _quantities_for_pending(
+        pending: Decimal, units: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Asigna desde las unidades disponibles hasta cubrir exactamente el pedido.
 
-        No parte cajas: una unidad mayor que lo que falta se salta. Si no se llega exacto, no
-        devuelve nada y la línea queda para «Preparar entrega».
+        Puede tomar una parte de la última unidad. Si el inventario total no cubre el pedido,
+        no asigna nada automáticamente y deja la línea para preparación manual.
         """
 
         chosen: list[dict[str, Any]] = []
         remaining = pending
         for unit in units:
             quantity = Decimal(unit["quantity_base"])
-            if quantity <= remaining:
-                chosen.append(unit)
-                remaining -= quantity
+            assigned = min(quantity, remaining)
+            if assigned > ZERO:
+                chosen.append({**unit, "assigned_quantity_base": assigned})
+                remaining -= assigned
             if remaining == ZERO:
                 return chosen
         return []
@@ -1073,17 +1100,17 @@ class SalesDeliveryService:
         sale_id: uuid.UUID,
         request: Any,
     ) -> dict[str, Any]:
-        """Entrega sola lo que se cubre con unidades completas y registra la salida en el kardex.
+        """Entrega lo que cubren las existencias y registra la salida en el kardex.
 
-        Se llama al quedar confirmado el pedido. Lo que no se cubre exacto queda apartado y se
-        devuelve en ``pending_products`` para entregarlo con «Preparar entrega».
+        Se llama al quedar confirmado el pedido. Puede usar una parte de la última caja; si el
+        inventario total no cubre la línea, la deja apartada para «Preparar entrega».
         """
 
         assignments: list[dict[str, Any]] = []
         pending_products: list[str] = []
         assigned_products: list[str] = []
         for option in await self.stock_options(company_id, sale_id):
-            chosen = self._whole_units_for(
+            chosen = self._quantities_for_pending(
                 Decimal(option["quantity_pending_base"]), option["units"]
             )
             if not chosen:
@@ -1094,6 +1121,7 @@ class SalesDeliveryService:
                 {
                     "sale_line_id": option["sale_line_id"],
                     "handling_unit_id": unit["handling_unit_id"],
+                    "quantity_base": unit["assigned_quantity_base"],
                 }
                 for unit in chosen
             )

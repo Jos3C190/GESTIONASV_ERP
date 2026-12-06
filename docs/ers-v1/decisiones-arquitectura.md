@@ -139,6 +139,17 @@ a su entrada de valoración para que B08 determine el costo original; la API
 comercial no devuelve importes de costo. Cancelar una venta con una entrega
 confirmada queda bloqueado. B07 no implementa devoluciones.
 
+## Actualización: entregas parciales desde una caja (05/12/2026)
+
+Una asignación de entrega conserva su cantidad base y puede ser menor que la
+existencia de la unidad logística, siempre que cubra una cantidad pendiente del
+pedido. Al confirmar, el movimiento de salida descuenta esa cantidad y actualiza
+la unidad de origen con el sobrante; las medidas se ajustan proporcionalmente y
+se incrementa la revisión de etiqueta. Las demás reglas de lote, sucursal,
+ubicación y vigencia de etiqueta siguen aplicando. La selección automática al
+confirmar un pedido también puede tomar una parte de la última caja cuando el
+inventario alcanza para cubrir toda la línea.
+
 La comprobación, el respaldo/migración y los casos pendientes de aceptación
 integrada se registran en [entrega B07](entrega-bloque-07.md) y en su evidencia.
 
