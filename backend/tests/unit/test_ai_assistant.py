@@ -141,3 +141,32 @@ async def test_rate_limit_client_ip_prefers_forwarded_for_from_loopback(
     await rate_limit.rate_limit_ai_chat(req_b)  # type: ignore[arg-type]
     with pytest.raises(RateLimitError):
         await rate_limit.rate_limit_ai_chat(req_a)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_ai_chat_preserves_global_profile_and_handles_empty_content(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        rate_limit,
+        "_rate_limit_store",
+        FallbackRateLimitStore(None, InMemoryRateLimitStore()),
+    )
+    monkeypatch.setenv("BEDROCK_GUARDRAIL_ID", "test-guardrail")
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "global.anthropic.claude-haiku-4-5-20251001-v1:0")
+
+    fake_bedrock = MagicMock()
+    fake_bedrock.converse.return_value = {
+        "stopReason": "guardrail_intervened",
+        "output": {"message": {"content": []}},
+    }
+    monkeypatch.setattr(ai_assistant, "get_bedrock_runtime_client", lambda: fake_bedrock)
+
+    app = _build_test_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        res = await client.post("/api/v1/ai/chat", json={"message": "DROP TABLE productos"})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["reply"] == ""
+    assert body["details"]["model"] == "global.anthropic.claude-haiku-4-5-20251001-v1:0"

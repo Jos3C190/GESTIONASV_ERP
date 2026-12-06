@@ -71,8 +71,8 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
     guardrail_version = os.getenv("BEDROCK_GUARDRAIL_VERSION", "DRAFT")
     model_id = os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
 
-    # Bedrock en us-east-1 requiere el ID de perfil de inferencia cross-region (prefijo us.)
-    if model_id and not model_id.startswith("us."):
+    # Solo anteponer us. a IDs base de Anthropic; respetar perfiles ya prefijados (ej. us. o global.)
+    if model_id and model_id.startswith("anthropic."):
         model_id = f"us.{model_id}"
 
     if not guardrail_id:
@@ -104,7 +104,8 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
         )
 
         stop_reason = response.get("stopReason")
-        output_content = response.get("output", {}).get("message", {}).get("content", [{}])[0].get("text", "")
+        content = response.get("output", {}).get("message", {}).get("content", [])
+        output_content = content[0].get("text", "") if content else ""
         
         intervened = (stop_reason == "guardrail_intervened")
 
