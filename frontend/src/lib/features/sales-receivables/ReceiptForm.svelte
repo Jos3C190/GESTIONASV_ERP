@@ -34,7 +34,17 @@
   const inputClass =
     'h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-foreground-muted disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-60';
 
-  const key = `rc-${crypto.randomUUID()}`;
+  function createIdempotencyKey() {
+    const cryptoApi = globalThis.crypto;
+    if (cryptoApi?.getRandomValues) {
+      const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+      return `rc-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+    }
+    if (cryptoApi?.randomUUID) return `rc-${cryptoApi.randomUUID()}`;
+    return `rc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  const key = createIdempotencyKey();
   // El documento a cobrar se toma al abrir el formulario; cambiarlo después no reinicia lo escrito.
   const initial = untrack(() => preset);
   let receivedOn = $state(todayLocal());

@@ -112,7 +112,7 @@
     if (auto.message) parts.push(auto.message);
     else if (auto.pending_products.length) {
       parts.push(
-        `Queda apartado para «Preparar entrega» (hay que separar una unidad en bodega): ${auto.pending_products.join(', ')}.`
+        `Queda apartado para «Preparar entrega» porque no se cubrió todo lo vendido con las existencias disponibles: ${auto.pending_products.join(', ')}.`
       );
     }
     return parts.join(' ') || null;

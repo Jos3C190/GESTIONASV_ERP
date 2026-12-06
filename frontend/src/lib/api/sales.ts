@@ -147,7 +147,11 @@ export const salesApi = {
     id: string,
     payload: {
       notes: string | null;
-      assignments: Array<{ sale_line_id: string; handling_unit_id: string }>;
+      assignments: Array<{
+        sale_line_id: string;
+        handling_unit_id: string;
+        quantity_base?: string;
+      }>;
     },
     idempotencyKey: string
   ) {
@@ -162,7 +166,11 @@ export const salesApi = {
     payload: {
       expected_version: number;
       notes: string | null;
-      assignments: Array<{ sale_line_id: string; handling_unit_id: string }>;
+      assignments: Array<{
+        sale_line_id: string;
+        handling_unit_id: string;
+        quantity_base?: string;
+      }>;
     }
   ) {
     return apiFetch<SalesDelivery>(`/sales/deliveries/${id}`, {

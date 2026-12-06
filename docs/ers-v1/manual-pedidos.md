@@ -48,12 +48,13 @@ pedido. Si no alcanza, el aviso aparece en color de advertencia.
    vigente en ese momento.
 4. **Salida al confirmar.** Con la opción «Descontar existencias al confirmar el pedido» encendida
    (lo está por omisión, en **Ventas → Configuración fiscal → Cotizaciones y pedidos**), al confirmar o autorizar se crea
-   y confirma la entrega sola con las cajas o unidades completas que cubren lo vendido, primero
-   las que vencen antes. La salida aparece en el **Kardex** con el código de la entrega y el
+   y confirma la entrega sola con la cantidad vendida, tomando primero las unidades que vencen antes.
+   Si una caja contiene más que lo vendido, el sobrante permanece disponible en esa caja. La salida
+   aparece en el **Kardex** con el código de la entrega y el
    pedido muestra un aviso con ese código.
-5. Si para completar una línea hay que abrir una caja (por ejemplo, se venden 2 unidades y solo
-   hay cajas de 6), esa parte queda apartada y el aviso lo dice: separa la unidad en bodega y
-   entrégala con **Preparar entrega** (ver [manual-entregas.md](manual-entregas.md)).
+5. Si la existencia disponible no alcanza para toda la línea, esa línea queda pendiente. Puedes
+   preparar una entrega parcial desde **Entregas del pedido**: indica cuánto tomar de la caja y el
+   resto queda disponible en bodega (ver [manual-entregas.md](manual-entregas.md)).
 6. Con la opción apagada, confirmar solo aparta y la entrega se prepara a mano.
 
 ## 4. Cancelar

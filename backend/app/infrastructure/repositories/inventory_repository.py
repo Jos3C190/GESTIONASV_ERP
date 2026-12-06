@@ -2964,7 +2964,6 @@ class SqlAlchemyInventoryRepository:
             handling_unit: InventoryHandlingUnitModel | None = None
             source_handling_unit: InventoryHandlingUnitModel | None = None
             is_partial_split = False
-            is_partial_adjustment_out = False
             unmeasured_transfer_receipt = False
             physical: _ResolvedPhysical | None = None
             packaging_snapshot: dict[str, Any] | None = None
@@ -3031,16 +3030,17 @@ class SqlAlchemyInventoryRepository:
                     and contexts[from_location_id].location.location_type == "showcase"
                     and movement_type in {"shipment", "adjustment_out"}
                 )
-                # Salida parcial en su lugar: el ajuste de pérdida y la venta desde vitrina.
-                is_partial_adjustment_out = (
+                # Una venta parcial, una merma documentada o una venta por pieza desde
+                # vitrina reduce la cantidad de la unidad de origen y conserva el remanente.
+                is_partial_issue_out = (
                     is_partial_split
-                    and (movement_type == "adjustment_out" or showcase_issue)
+                    and (movement_type in {"shipment", "adjustment_out"} or showcase_issue)
                     and to_location_id is None
                     and to_status is None
                 )
                 if (
                     is_partial_split
-                    and not is_partial_adjustment_out
+                    and not is_partial_issue_out
                     and handling_unit.inventory_lot_id is not None
                 ):
                     label_confirmation_required = await self._session.scalar(
@@ -3072,7 +3072,7 @@ class SqlAlchemyInventoryRepository:
                         and from_status == StockStatus.QUARANTINE.value
                         and to_status == StockStatus.QUARANTINE.value
                     )
-                    if is_partial_adjustment_out:
+                    if is_partial_issue_out:
                         pass
                     elif (movement_type != "transfer" and not quarantine_putaway_split) or (
                         to_location_id is None
@@ -3385,10 +3385,9 @@ class SqlAlchemyInventoryRepository:
                 source_handling_unit.packaging_snapshot = packaging_snapshot
                 source_handling_unit.measurement_status = MeasurementStatus.COMPLETE.value
                 source_handling_unit.measurement_source = MeasurementSource.SPLIT_ESTIMATE.value
-                if is_partial_adjustment_out:
-                    # A documented partial loss changes the quantity represented by
-                    # this same physical unit. Keep its identity, invalidate the old
-                    # label revision, and require the normal label review before use.
+                if is_partial_issue_out:
+                    # A partial shipment or documented loss changes the remaining amount
+                    # in this same unit. Keep its identity and invalidate its old label.
                     handling_unit = source_handling_unit
                 else:
                     assert to_location_id is not None

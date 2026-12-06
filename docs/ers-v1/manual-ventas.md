@@ -42,7 +42,7 @@ Cliente → (Cotización) → Pedido → Confirmar (sale de bodega) → Factura 
 - **Cotización** (opcional): precio de lista, descuentos dentro del tope del rol, impuestos y PDF. Cotizar no aparta
   existencias. Una cotización aceptada se convierte en pedido.
 - **Pedido**: el servidor calcula precios, IVA, retención y percepción. **Nunca se vende bajo el costo del kardex**.
-  Al **confirmar**, el pedido sale de bodega con unidades completas (si la empresa lo tiene encendido) o queda
+  Al **confirmar**, la cantidad vendida sale de bodega (si la empresa tiene activado el descuento automático) o queda
   apartado para **Preparar entrega**.
 - **Autorizaciones**: un descuento fuera de tope, un pedido a crédito que pasa el cupo, un cliente con mora o
   bloqueado quedan **Por autorizar** y los aprueba quien tiene el permiso.

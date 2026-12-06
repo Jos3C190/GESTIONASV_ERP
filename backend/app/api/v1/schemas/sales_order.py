@@ -86,7 +86,7 @@ class AutoDeliveryOut(BaseModel):
     delivery_id: UUID | None = None
     delivery_code: str | None = None
     pending_products: list[str] = Field(default_factory=list)
-    """Productos que no se cubrieron con unidades completas: quedan apartados."""
+    """Productos que no se cubrieron con existencias suficientes: quedan apartados."""
     message: str | None = None
 
 

@@ -62,6 +62,7 @@
   let validUntil = $state('');
   let globalDiscount = $state('0');
   let notes = $state('');
+  let nextDraftLineKey = 0;
   let lines = $state<DraftLine[]>([newLine()]);
   let validityDays = $state<number | null>(null);
   let promisedDate = $state(todayInElSalvador());
@@ -74,6 +75,11 @@
   let preview = $state<SalesQuotation | Sale | null>(null);
   const hasPromotion = $derived(
     preview?.lines.some((line) => line.suggested_discount_source === 'promotion') ?? false
+  );
+  const previewLineIndices = $derived(
+    lines.flatMap((line, index) =>
+      line.option && line.unitId && Number(line.quantity) > 0 ? [index] : []
+    )
   );
   const belowCost = $derived(
     preview?.lines.some((line) =>
@@ -107,7 +113,9 @@
 
   function newLine(): DraftLine {
     return {
-      key: crypto.randomUUID(),
+      // This is only a Svelte row key. Avoid crypto.randomUUID(), which is
+      // unavailable when the ERP is opened over plain HTTP on an IP address.
+      key: `sales-line-${++nextDraftLineKey}`,
       option: null,
       unitId: null,
       quantity: '1',
@@ -160,8 +168,8 @@
           deliveryMode = document.delivery_mode;
           addressId = document.delivery_address_id ?? '';
         }
-        lines = document.lines.map((line) => ({
-          key: line.id ?? crypto.randomUUID(),
+        lines = document.lines.map((line, index) => ({
+          key: line.id ?? `sales-line-loaded-${index + 1}`,
           option:
             catalog.find(
               (item) => item.product_id === line.product_id && item.variant_id === line.variant_id
@@ -187,11 +195,18 @@
     if (timer) clearTimeout(timer);
   });
 
-  function payload(): QuotationDraftInput | OrderDraftInput | null {
+  function payload(ignoreUntouchedLines = false): QuotationDraftInput | OrderDraftInput | null {
     if (!branchId || !customerId) return null;
     if (isOrder && (!promisedDate || (deliveryMode === 'delivery' && !addressId))) return null;
     const items = [];
     for (const line of lines) {
+      const untouched =
+        !line.option &&
+        !line.unitId &&
+        line.quantity === '1' &&
+        line.discount === '' &&
+        line.manualPrice === '';
+      if (ignoreUntouchedLines && untouched) continue;
       if (!line.option || !line.unitId || !(Number(line.quantity) > 0)) return null;
       items.push({
         product_id: line.option.product_id,
@@ -202,6 +217,7 @@
         manual_price: line.manualPrice === '' ? null : line.manualPrice
       });
     }
+    if (items.length === 0) return null;
     const common = {
       branch_id: branchId,
       customer_id: customerId,
@@ -224,7 +240,9 @@
 
   // Recalcula en el servidor cuando algo cambia; descarta respuestas viejas.
   $effect(() => {
-    const body = payload();
+    // Los renglones nuevos vacíos son espacios para seguir agregando productos;
+    // no deben ocultar el resumen de los renglones que ya están completos.
+    const body = payload(true);
     const snapshot = JSON.stringify(body);
     if (timer) clearTimeout(timer);
     if (loading || !body) {
@@ -275,14 +293,36 @@
     } catch {
       /* se reemplaza un estado local inválido */
     }
-    const key = crypto.randomUUID();
+    const key = createIdempotencyKey();
     sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, key }));
     return key;
   }
 
+  function createIdempotencyKey(): string {
+    const cryptoApi = globalThis.crypto;
+    if (cryptoApi?.getRandomValues) {
+      const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      return [
+        hex.slice(0, 8),
+        hex.slice(8, 12),
+        hex.slice(12, 16),
+        hex.slice(16, 20),
+        hex.slice(20)
+      ].join('-');
+    }
+    // Idempotency keys are not credentials. Retain a unique retry key on browsers
+    // that expose neither randomUUID nor getRandomValues.
+    return `sales-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random()
+      .toString(36)
+      .slice(2)}`;
+  }
+
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    const body = payload();
+    const body = payload(true);
     if (!body) {
       error = 'Elige cliente, sucursal y, en cada renglón, producto, unidad y cantidad.';
       return;
@@ -324,7 +364,8 @@
   }
 
   function previewLine(index: number) {
-    return preview?.lines[index] ?? null;
+    const previewIndex = previewLineIndices.indexOf(index);
+    return previewIndex < 0 ? null : (preview?.lines[previewIndex] ?? null);
   }
 
   function availableOf(index: number): string | null {
@@ -378,6 +419,8 @@
     <form
       class="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-5 xl:space-y-0"
       onsubmit={save}
+      oninput={() => (error = null)}
+      onchange={() => (error = null)}
     >
       <div class="min-w-0 space-y-5">
         {#if exchangeReturnId}
@@ -404,6 +447,7 @@
               disabled={!!exchangeReturnId}
               required
               onselect={(value) => {
+                error = null;
                 customerId = value;
                 documentType = '';
               }}
@@ -567,7 +611,10 @@
                       options={productOptions}
                       placeholder="Busca por nombre o código"
                       required
-                      onselect={(value) => setOption(line, value)}
+                      onselect={(value) => {
+                        error = null;
+                        setOption(line, value);
+                      }}
                     />
                   </div>
                   <label class="text-xs font-medium text-foreground-muted">

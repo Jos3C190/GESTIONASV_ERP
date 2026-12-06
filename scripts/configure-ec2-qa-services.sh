@@ -5,7 +5,7 @@ REPO="${HOME}/GESTIONASV_ERP"
 BACKEND="${REPO}/backend"
 DTE_DIR="${REPO}/dte-service"
 ENV_FILE="${REPO}/.env"
-PUBLIC_ORIGIN="https://18-222-233-238.sslip.io"
+PUBLIC_ORIGIN="https://3-145-211-61.sslip.io"
 
 cd "$REPO"
 test -f "$ENV_FILE"
@@ -62,7 +62,7 @@ updates = {
     "OBJECT_STORAGE_PUBLIC_ENDPOINT": origin,
     "OBJECT_STORAGE_REGION": "us-east-1",
     "OBJECT_STORAGE_BUCKET": "erp-documents",
-    "OBJECT_STORAGE_CORS_ORIGINS": origin,
+    "OBJECT_STORAGE_CORS_ORIGINS": f"{origin},http://3.145.211.61:3002",
     "DTE_SERVICE_API_KEY": dte_key,
     "DTE_SERVICE_URL": "http://127.0.0.1:3101",
     "DTE_MODE": "simulated",

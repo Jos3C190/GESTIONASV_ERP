@@ -42,9 +42,9 @@
   <div>
     <h2 class="font-semibold text-foreground">Pedidos</h2>
     <p class="mt-1 text-sm text-foreground-muted">
-      Si está activo, confirmar un pedido descuenta las existencias de la bodega y deja la salida en
-      el kardex, con las unidades logísticas completas que cubren lo vendido (primero las que vencen
-      antes). Lo que necesite separar una caja queda apartado para «Preparar entrega».
+      Si está activo, al confirmar un pedido se descuentan las cantidades vendidas y la salida queda
+      en el Kardex. Puede entregar una parte de una caja y dejar disponible el sobrante; usa primero
+      los lotes que vencen antes.
     </p>
   </div>
   {#if loading}
