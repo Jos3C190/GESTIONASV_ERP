@@ -16,6 +16,22 @@ import { branch, type OperationalContext } from '#lib/stores/branch.svelte.ts';
 import { buildUserListQuery, type UserStatusFilter } from '#lib/features/users/list-query.ts';
 
 export const API_BASE_URL = PUBLIC_API_URL;
+
+/**
+ * Resuelve la base URL del API en tiempo de ejecucion.
+ * Bajo HTTPS en navegador siempre usa el mismo origen para evitar llamadas a IPs viejas o Mixed Content.
+ */
+export function getApiBaseUrl(
+  loc: Pick<Location, 'protocol' | 'origin'> | undefined = typeof window !== 'undefined'
+    ? window.location
+    : undefined
+): string {
+  if (browser && loc?.protocol === 'https:') {
+    return loc.origin;
+  }
+  return API_BASE_URL;
+}
+
 const API_PREFIX = '/api/v1';
 const REFRESH_ENDPOINT = `${API_PREFIX}/auth/refresh`;
 
@@ -79,7 +95,7 @@ async function tryRefresh(): Promise<boolean> {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}${REFRESH_ENDPOINT}`, {
+      const res = await fetch(`${getApiBaseUrl()}${REFRESH_ENDPOINT}`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' }
@@ -112,7 +128,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   if (!browser && !path.startsWith('http')) {
     throw new Error('apiFetch must receive an absolute URL when called on the server.');
   }
-  const url = path.startsWith('http') ? path : `${API_BASE_URL}${API_PREFIX}${path}`;
+  const url = path.startsWith('http') ? path : `${getApiBaseUrl()}${API_PREFIX}${path}`;
   const {
     noAuth,
     noRefresh,
@@ -1772,7 +1788,7 @@ export const api = {
   },
   health: {
     live: () =>
-      apiFetch<HealthReport>(`${API_BASE_URL}/health/live`, {
+      apiFetch<HealthReport>(`${getApiBaseUrl()}/health/live`, {
         noAuth: true,
         noRefresh: true
       })

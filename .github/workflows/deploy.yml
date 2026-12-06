@@ -291,7 +291,7 @@ jobs:
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-live-e2e]') }}
         working-directory: frontend
         env:
-          E2E_BASE_URL: https://18-222-233-238.sslip.io
+          E2E_BASE_URL: https://3-145-211-61.sslip.io
           RUN_MUTATING_E2E: '1'
         run: pnpm exec playwright test tests/e2e/computo3-ingeniero-qa.spec.ts --reporter=list
 

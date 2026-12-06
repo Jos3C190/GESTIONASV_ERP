@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Suite E2E de navegador (GestionaSV ERP).
- * Por defecto apunta al servidor AWS (`https://18-222-233-238.sslip.io`), y acepta `E2E_BASE_URL`.
+ * Por defecto apunta al servidor AWS (`https://3-145-211-61.sslip.io`), y acepta `E2E_BASE_URL`.
  */
 export default defineConfig({
   testDir: './tests/e2e',
@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL:
       process.env.E2E_BASE_URL ??
-      (process.env.PUBLIC_API_URL ? 'http://localhost:5173' : 'https://18-222-233-238.sslip.io'),
+      (process.env.PUBLIC_API_URL ? 'http://localhost:5173' : 'https://3-145-211-61.sslip.io'),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'es-SV',
