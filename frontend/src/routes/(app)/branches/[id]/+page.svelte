@@ -5,6 +5,7 @@
   import { goto } from '$app/navigation';
   import { getBranch } from '#lib/services/branches.ts';
   import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
+  import { branchEnumLabel } from '#lib/features/branches/labels.ts';
   import ImageGallery from '#lib/features/branches/components/ImageGallery.svelte';
   import BranchMiniMap from '#lib/features/branches/components/BranchMiniMap.svelte';
   import BranchProductDemandPanel from '#lib/features/branches/components/BranchProductDemandPanel.svelte';
@@ -492,7 +493,7 @@
               <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
                 Tipo
               </p>
-              <p class="text-xs font-bold capitalize text-foreground">{branch.propertyType}</p>
+              <p class="text-xs font-bold text-foreground">{branchEnumLabel('property_type', branch.propertyType)}</p>
             </div>
             <div class="rounded-md border border-warning/20 bg-warning/5 px-2.5 py-2">
               <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
@@ -567,7 +568,7 @@
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de construcción</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.constructionType)}
+                      {branchEnumLabel('construction_type', branch.constructionType)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -599,13 +600,13 @@
                   >
                     <dt class="text-foreground-muted">Material de fachada</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.exteriorMaterial)}
+                      {branchEnumLabel('exterior_material', branch.exteriorMaterial)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Material de piso</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.floorMaterial)}
+                      {branchEnumLabel('floor_material', branch.floorMaterial)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -651,13 +652,13 @@
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de conexión</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.internetType)}
+                      {branchEnumLabel('internet_type', branch.internetType)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Abastecimiento de agua</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.waterSource.replace('_', ' '))}
+                      {branchEnumLabel('water_source', branch.waterSource)}
                     </dd>
                   </div>
                   <div
@@ -665,13 +666,13 @@
                   >
                     <dt class="text-foreground-muted">Climatización</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.acSystem.replace('_', ' '))}
+                      {branchEnumLabel('ac_system', branch.acSystem)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de iluminación</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.lighting)}
+                      {branchEnumLabel('lighting', branch.lighting)}
                     </dd>
                   </div>
                 </dl>
@@ -704,7 +705,7 @@
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Control de acceso</dt>
                     <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.accessControl)}
+                      {branchEnumLabel('access_control', branch.accessControl)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">

@@ -1996,7 +1996,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 - [x] Paso S4: detalle `/branches/[id]` (ventas, ticket, año, % vs mes anterior; sin calificación, visitas ni
   rotación).
 - [x] Paso S5: «Capacidad de almacenamiento» con almacenes reales (`getWarehouses`, `getCapacitySummary`) + vitest.
-- [ ] Paso S6: infraestructura sin valores inventados (`features/branches/labels.ts`, mapeador con `null`, editor)
+- [x] Paso S6: infraestructura sin valores inventados (`features/branches/labels.ts`, mapeador con `null`, editor)
   + vitest.
 - [ ] Paso S7: navegador y PR.
 
