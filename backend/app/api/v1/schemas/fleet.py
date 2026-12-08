@@ -649,6 +649,15 @@ class FleetReservationOut(BaseModel):
     cancel_reason: str | None
 
 
+# Fotos, parte policial, reclamo al seguro: suficiente sin volver el incidente un archivo.
+INCIDENT_MAX_DOCUMENTS = 10
+
+
+class FleetIncidentDocumentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
 class FleetIncidentIn(BaseModel):
     kind: IncidentKind
     severity: IncidentSeverity
@@ -659,7 +668,7 @@ class FleetIncidentIn(BaseModel):
     driver_id: uuid.UUID | None = None
     cost: Decimal | None = Field(None, ge=0, le=Decimal("99999999"), decimal_places=2)
     insurance_claim: str | None = Field(None, max_length=80)
-    document_id: uuid.UUID | None = None
+    document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=INCIDENT_MAX_DOCUMENTS)
     take_out_of_service: bool = False
 
 
@@ -669,11 +678,12 @@ class FleetIncidentUpdate(BaseModel):
     responsible: IncidentResponsible | None = None
     cost: Decimal | None = Field(None, ge=0, le=Decimal("99999999"), decimal_places=2)
     insurance_claim: str | None = Field(None, max_length=80)
-    document_id: uuid.UUID | None = None
+    # Con valor, reemplaza los adjuntos del incidente por estos, en este orden.
+    document_ids: list[uuid.UUID] | None = Field(None, max_length=INCIDENT_MAX_DOCUMENTS)
 
     @model_validator(mode="after")
     def _required(self) -> FleetIncidentUpdate:
-        for field in ("status", "responsible"):
+        for field in ("status", "responsible", "document_ids"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError("Complete los datos del incidente.")
         return self
@@ -694,7 +704,7 @@ class FleetIncidentOut(BaseModel):
     description: str
     cost: Decimal | None
     insurance_claim: str | None
-    document_id: uuid.UUID | None
+    documents: list[FleetIncidentDocumentOut] = Field(default_factory=list)
     resolution: str | None
     reported_by_name: str | None
     closed_at: datetime | None
