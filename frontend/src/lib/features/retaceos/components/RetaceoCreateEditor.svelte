@@ -259,7 +259,7 @@
 
           <a
             href={`/purchases/${purchase.id}`}
-            class="mt-2 inline-block font-medium text-primary hover:underline"
+            class="mt-1 inline-flex min-h-8 items-center font-medium text-primary hover:underline"
           >
             {purchase.code}
           </a>
