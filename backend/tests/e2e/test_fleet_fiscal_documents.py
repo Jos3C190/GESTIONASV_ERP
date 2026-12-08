@@ -223,3 +223,45 @@ async def test_correcting_a_load_moves_the_ccf_and_a_closed_month_keeps_it(
         f"{base}/fuel-logs/{corrected.json()['id']}/void", headers=admin, json=REASON
     )
     assert voided.status_code == 200, voided.text
+
+
+async def test_the_purchase_book_and_annex_take_the_fleet_ccf(e2e_client: Any) -> None:
+    admin, _, base = await _setup(e2e_client)
+    suffix = uuid.uuid4().hex[:6].upper()
+    kept, voided = f"C{suffix}", f"V{suffix}"
+    log = await e2e_client.post(
+        f"{base}/fuel-logs", headers=admin, json=fuel(fiscal_document=ccf(number=kept))
+    )
+    assert log.status_code == 201, log.text
+    gone = await e2e_client.post(
+        f"{base}/costs",
+        headers=admin,
+        json={
+            "category": "washing",
+            "incurred_on": str(business_today()),
+            "amount": "11.30",
+            "fiscal_document": ccf(number=voided, exempt="0.00", taxed="10.00", vat="1.30"),
+        },
+    )
+    assert gone.status_code == 201, gone.text
+    void = await e2e_client.post(
+        f"{base}/costs/{gone.json()['id']}/void", headers=admin, json=REASON
+    )
+    assert void.status_code == 200, void.text
+
+    month = await e2e_client.get(f"/api/v1/fiscal-books/{business_today():%Y-%m}", headers=admin)
+    assert month.status_code == 200, month.text
+    body = month.json()
+    lines = [line for line in body["purchase_book"] if line["document_number"] in (kept, voided)]
+    assert [line["document_number"] for line in lines] == [kept]
+    [line] = lines
+    assert (line["internal_exempt"], line["internal_taxed"], line["vat"]) == (
+        "3.00",
+        "33.63",
+        "4.37",
+    )
+    assert line["registry"] == "1234"
+    annex = next(annex for annex in body["annexes"] if annex["key"] == "anexo3")
+    [row] = [row for row in annex["rows"] if row[3] == kept]
+    # Exento interno, gravado interno, IVA y total sin IVA (manual F-07 V14, anexo de compras).
+    assert (row[6], row[9], row[13], row[14]) == ("3.00", "33.63", "4.37", "36.63")

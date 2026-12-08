@@ -1722,7 +1722,7 @@ Pasos:
   `fiscal_document` opcional y su salida en `*Out`; repositorio y caso de uso; la corrección de combustible mueve
   el documento; bitácora. Verificar: e2e en `tests/e2e/test_fleet_fiscal_documents.py` (alta, suma que no cuadra,
   factura 01 rechazada, período cerrado, corrección, anulación).
-- [ ] Paso F3: libro y F-07. `_purchase_rows` suma las filas de flota vigentes; la línea muestra el origen
+- [x] Paso F3: libro y F-07. `_purchase_rows` suma las filas de flota vigentes; la línea muestra el origen
   (combustible, taller, costo) en lugar del código de compra. Verificar: e2e del mes con una compra y un gasto de
   flota (libro, anexo 3, crédito del resumen) y que lo anulado no aparece.
 - [ ] Paso F4: frontend. Componente `FleetFiscalFields.svelte` en las tres pantallas, insignia «CCF» en las
@@ -1733,7 +1733,7 @@ Pasos:
 
 ## Estado actual
 
-- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: F3. Demo con el cliente (tiene flota) el 09/12/2026.
+- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: F4. Demo con el cliente (tiene flota) el 09/12/2026.
 
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
