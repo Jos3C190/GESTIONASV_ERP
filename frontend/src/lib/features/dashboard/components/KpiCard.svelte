@@ -53,11 +53,11 @@
   let sparkId = $derived(`spark-${label.replace(/\s/g, '')}`);
 </script>
 
-<div class="rounded-xl border border-border bg-surface-elevated p-5 transition-all duration-150 hover-lift">
-  <div class="flex items-start justify-between">
-    <div>
+<div class="min-w-0 rounded-xl border border-border bg-surface-elevated p-4 transition-all duration-150 hover-lift sm:p-5">
+  <div class="flex items-start justify-between gap-2">
+    <div class="min-w-0">
       <p class="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">{label}</p>
-      <p class="mt-2 font-mono text-2xl font-bold tabular-nums text-foreground">
+      <p class="mt-2 break-words font-mono text-xl font-bold tabular-nums text-foreground sm:text-2xl">
         {prefix}{value.toLocaleString()}{suffix}
       </p>
     </div>
@@ -67,10 +67,10 @@
     </div>
   </div>
 
-  <div class="mt-3 flex items-end justify-between gap-2">
+  <div class="mt-3 flex flex-wrap items-end justify-between gap-2">
     <!-- TrendBadge: positivo/negativo/neutro -->
-    <div class="flex items-center gap-1.5">
-      <span class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold {trendBg}">
+    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span class="inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold {trendBg}">
         {#if trendState === 'positive'}
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M7 17L17 7M17 7H8M17 7v9" /></svg>
           {change}%
@@ -88,7 +88,7 @@
     </div>
 
     <!-- Sparkline suave con gradiente del color de tendencia -->
-    <svg width={SW} height={SH} viewBox={`0 0 ${SW} ${SH}`} class="flex-none" aria-hidden="true">
+    <svg width={SW} height={SH} viewBox={`0 0 ${SW} ${SH}`} class="max-w-full flex-none" aria-hidden="true">
       <defs>
         <linearGradient id={sparkId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color={`rgb(${trendColorRgb})`} stop-opacity="0.25" />

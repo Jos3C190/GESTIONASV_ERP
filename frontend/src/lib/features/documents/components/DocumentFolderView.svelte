@@ -547,26 +547,26 @@
   </header>
 
   {#if scope === 'root' || scope === 'general' || scope === 'employee'}
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card class="h-[120px] rounded-xl p-4 shadow-sm md:p-5"
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <Card class="h-auto min-h-[88px] rounded-xl p-4 shadow-sm md:h-[120px] md:p-5"
         ><p class="text-[11px] text-foreground-muted">Vigentes</p>
         <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
           {stats.active}
         </p></Card
       >
-      <Card class="h-[120px] rounded-xl p-4 shadow-sm md:p-5"
+      <Card class="h-auto min-h-[88px] rounded-xl p-4 shadow-sm md:h-[120px] md:p-5"
         ><p class="text-[11px] text-foreground-muted">Por vencer</p>
         <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-warning">
           {stats.expiring}
         </p></Card
       >
-      <Card class="h-[120px] rounded-xl p-4 shadow-sm md:p-5"
+      <Card class="h-auto min-h-[88px] rounded-xl p-4 shadow-sm md:h-[120px] md:p-5"
         ><p class="text-[11px] text-foreground-muted">Vencidos</p>
         <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-danger">
           {stats.expired}
         </p></Card
       >
-      <Card class="h-[120px] rounded-xl p-4 shadow-sm md:p-5"
+      <Card class="h-auto min-h-[88px] rounded-xl p-4 shadow-sm md:h-[120px] md:p-5"
         ><p class="text-[11px] text-foreground-muted">En proceso</p>
         <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-primary">
           {stats.processing}
@@ -597,6 +597,7 @@
           class="flex flex-col gap-1 text-[11px] font-medium text-foreground-muted"
           for="folder-status"
           >Estado<select
+        aria-label="Filtrar por estado"
             id="folder-status"
             bind:value={statusFilter}
             onchange={() => {

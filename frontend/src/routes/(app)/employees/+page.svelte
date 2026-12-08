@@ -178,13 +178,14 @@
 
 <div>
   <!-- Header -->
-  <div class="mb-5 flex items-center justify-between gap-4">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-sm text-foreground-muted">
       {meta ? `${meta.total} empleado(s)` : 'Cargando...'}
     </p>
-    <div class="flex items-center gap-2">
-      <SmartSelect
-        id="employee-department-filter"
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="min-w-0 basis-full sm:basis-56">
+        <SmartSelect
+          id="employee-department-filter"
         ariaLabel="Filtrar por departamento"
         compact
         bind:value={deptFilter}
@@ -200,13 +201,15 @@
             description: department.description ?? undefined
           }))
         ]}
-      />
+        />
+      </div>
       <select
+        aria-label="Filtrar por estado"
         bind:value={statusFilter}
         onchange={() => {
           page = 1;
         }}
-        class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+        class="h-10 flex-auto rounded-md border border-border bg-surface-muted sm:h-8 sm:flex-none px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
       >
         <option value="">Todos</option>
         <option value="activo">Activos</option>
@@ -234,7 +237,7 @@
   </div>
 
   <!-- FILA DE 4 KPI CARDS -->
-  <div class="mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     <!-- KPI 1: Total empleados -->
     <div
       class="rounded-xl border border-border bg-surface-elevated p-4 md:p-5 shadow-sm flex flex-col justify-between h-[120px]"
@@ -428,10 +431,10 @@
           <tbody class="divide-y divide-border">
             {#each employees as emp (emp.id)}
               <tr class="hover:bg-surface-muted">
-                <td class="px-4 py-3 font-mono text-foreground">{emp.employee_code}</td>
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-foreground">{emp.employee_code}</td>
                 <td class="px-4 py-3">
                   <button
-                    class="flex items-center gap-3 font-medium text-foreground hover:text-primary"
+                    class="flex items-center gap-3 text-left font-medium text-foreground hover:text-primary"
                     onclick={() => goto(`/employees/${emp.id}`)}
                   >
                     <Avatar
@@ -440,8 +443,7 @@
                       src={resolvePhotoUrl(emp.photo_url, emp.id)}
                       alt={`${emp.first_name} ${emp.last_name}`}
                     />
-                    {emp.first_name}
-                    {emp.last_name}
+                    <span class="min-w-[9rem]">{emp.first_name} {emp.last_name}</span>
                   </button>
                 </td>
                 <td class="px-4 py-3 text-foreground-muted">{deptName(emp.department_id)}</td>

@@ -149,7 +149,7 @@
   <!-- Row 2: chart + donut -->
   <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
     <div class="rounded-xl border border-border bg-surface-elevated p-5 lg:col-span-2">
-      <div class="mb-4 flex items-center justify-between">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-foreground">Actividad del sistema</h2>
           <p class="text-[11px] text-foreground-subtle">Eventos registrados por día</p>
@@ -159,7 +159,9 @@
             <button
               type="button"
               onclick={() => (range = r as '7D' | '30D' | '90D')}
-              class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors {range === r
+              aria-pressed={range === r}
+              class="min-h-8 rounded-md px-3 py-1 text-xs font-medium transition-colors lg:min-h-0 lg:px-2.5 {range ===
+              r
                 ? 'bg-surface-elevated text-foreground shadow-soft'
                 : 'text-foreground-subtle hover:text-foreground'}">{r}</button
             >
@@ -200,7 +202,9 @@
     <div class="rounded-xl border border-border bg-surface-elevated p-5 lg:col-span-2">
       <div class="mb-4 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-foreground">Actividad reciente</h2>
-        <a href="/audit-log" class="text-[11px] font-medium text-primary hover:underline"
+        <a
+          href="/audit-log"
+          class="-my-1.5 inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline"
           >Ver todo →</a
         >
       </div>
@@ -242,7 +246,11 @@
   <div class="rounded-xl border border-border bg-surface-elevated p-5">
     <div class="mb-4 flex items-center justify-between">
       <h2 class="text-sm font-semibold text-foreground">Usuarios recientes</h2>
-      <a href="/users" class="text-[11px] font-medium text-primary hover:underline">Ver todos →</a>
+      <a
+        href="/users"
+        class="-my-1.5 inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline"
+        >Ver todos →</a
+      >
     </div>
     {#if loading}
       <div class="space-y-2">

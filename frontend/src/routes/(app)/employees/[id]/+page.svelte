@@ -167,10 +167,10 @@
 
 <div>
   <!-- Header con back -->
-  <div class="mb-6 flex items-center gap-3">
+  <div class="mb-6 flex flex-wrap items-center gap-3">
     <a
       href="/employees"
-      class="flex h-8 w-8 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+      class="flex h-10 w-10 flex-none items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
       aria-label="Volver"
     >
       <svg
@@ -186,12 +186,12 @@
         ><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg
       >
     </a>
-    <div class="flex-1">
+    <div class="min-w-0 flex-1 basis-40">
       <h1 class="text-xl font-bold text-foreground">Detalle del empleado</h1>
       <p class="text-sm text-foreground-muted">Información completa del empleado.</p>
     </div>
     {#if emp && permissions.hasAnyPermission(['employees:update', 'employees:delete'])}
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         {#if permissions.hasPermission('employees:update')}
           <Button
             variant="secondary"
@@ -286,7 +286,8 @@
         type="button"
         role="tab"
         aria-selected={activeTab === 'summary'}
-        class="border-b-2 px-4 py-2.5 text-sm font-medium {activeTab === 'summary'
+        class="flex-none whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium {activeTab ===
+        'summary'
           ? 'border-primary text-foreground'
           : 'border-transparent text-foreground-muted hover:text-foreground'}"
         onclick={() => (activeTab = 'summary')}>Resumen</button
@@ -296,7 +297,8 @@
           type="button"
           role="tab"
           aria-selected={activeTab === 'documents'}
-          class="border-b-2 px-4 py-2.5 text-sm font-medium {activeTab === 'documents'
+          class="flex-none whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium {activeTab ===
+          'documents'
             ? 'border-primary text-foreground'
             : 'border-transparent text-foreground-muted hover:text-foreground'}"
           onclick={() => (activeTab = 'documents')}>Documentos</button
@@ -306,7 +308,8 @@
         type="button"
         role="tab"
         aria-selected={activeTab === 'assignments'}
-        class="border-b-2 px-4 py-2.5 text-sm font-medium {activeTab === 'assignments'
+        class="flex-none whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium {activeTab ===
+        'assignments'
           ? 'border-primary text-foreground'
           : 'border-transparent text-foreground-muted hover:text-foreground'}"
         onclick={() => (activeTab = 'assignments')}

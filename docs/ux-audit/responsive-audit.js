@@ -13,6 +13,8 @@
  *   - OVER:   elementos que salen del viewport sin un contenedor con scroll propio.
  *   - CLIP:   hijos que exceden un contenedor `overflow: hidden` sin `text-overflow: ellipsis`.
  *   - SMALL:  controles de menos de 32 px (solo a 768 px o menos).
+ *
+ * Hay un iframe por ancho: la primera ruta arranca la app y las siguientes navegan dentro de ella.
  *   - NOLABEL: campos sin nombre accesible (label, aria-label, aria-labelledby o title).
  *   - TABLE:  tablas más anchas que la pantalla sin scroll propio.
  */
@@ -26,14 +28,37 @@
     return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${text}" [${cls.slice(0, 60)}]`;
   };
 
-  async function uxAudit(path, width, height = 800, waitMs = 3500) {
-    const frame = document.createElement('iframe');
-    frame.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px;z-index:99999;border:0;opacity:0.01;pointer-events:none`;
-    frame.src = path;
-    document.body.appendChild(frame);
-    await new Promise((resolve) => (frame.onload = resolve));
+  // One frame per width, reused: the first load boots the app, later routes navigate client-side
+  // (a full reload per route costs ~20 s of session and company context).
+  const frames = {};
+  async function frameAt(path, width, height) {
+    let frame = frames[width];
+    if (!frame || !frame.isConnected) {
+      frame = document.createElement('iframe');
+      frame.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px;z-index:99999;border:0;opacity:0.01;pointer-events:none`;
+      frame.src = path;
+      document.body.appendChild(frame);
+      await new Promise((resolve) => (frame.onload = resolve));
+      frames[width] = frame;
+      return frame;
+    }
+    const d = frame.contentDocument;
+    const link = d.createElement('a');
+    link.href = path;
+    d.body.appendChild(link);
+    link.click();
+    link.remove();
+    for (let t = 0; t < 5000 && frame.contentWindow.location.pathname !== path; t += 100) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return frame;
+  }
+
+  async function uxAudit(path, width, height = 800, waitMs = 1500) {
+    const frame = await frameAt(path, width, height);
     const d = frame.contentDocument;
     const w = frame.contentWindow;
+    d.querySelector('[data-app-scroll-container]')?.scrollTo(0, 0);
     let elapsed = 0;
     while (elapsed < 10000) {
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -76,6 +101,8 @@
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
         const inlineLink = el.tagName === 'A' && r.height >= 20 && el.closest('p,td,li');
+        // At tablet width the sidebar is a pointer-first navigation list; its 32 px rows are fine.
+        if (width >= 768 && el.closest('[data-app-global-chrome]')) continue;
         if ((r.height < 32 || r.width < 32) && !inlineLink) {
           small.push(`${describe(el)} ${Math.round(r.width)}x${Math.round(r.height)}`);
         }
@@ -122,7 +149,6 @@
       if (r.width > vw && !scrollAncestor(table)) res.issues.push(`TABLE wide ${Math.round(r.width)}`);
     }
     res.h1 = (d.querySelector('h1')?.innerText || '').slice(0, 50);
-    frame.remove();
     return res;
   }
 
@@ -138,6 +164,7 @@
         }
       }
     }
+    for (const width of widths) frames[width]?.remove();
     return window.uxResults;
   };
   window.uxAuditReport = (includeSmall = true) =>

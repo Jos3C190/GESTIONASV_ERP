@@ -35,7 +35,7 @@
       {@render children()}
     </div>
     {#if dismissible}
-      <button type="button" onclick={() => (dismissed = true)} class="flex h-6 w-6 flex-none items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground" aria-label="Cerrar">
+      <button type="button" onclick={() => (dismissed = true)} class="-my-1 -mr-1 flex h-8 w-8 flex-none items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground" aria-label="Cerrar">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
       </button>
     {/if}

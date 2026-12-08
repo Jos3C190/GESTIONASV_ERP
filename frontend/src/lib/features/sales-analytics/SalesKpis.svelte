@@ -46,7 +46,10 @@
   <section class="mb-6" aria-label="Ventas del mes">
     <div class="mb-2 flex items-center justify-between">
       <h2 class="text-sm font-semibold text-foreground">Ventas del mes · sin IVA</h2>
-      <a class="text-sm text-primary hover:underline" href="/sales/analytics">Ver análisis</a>
+      <a
+        class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline"
+        href="/sales/analytics">Ver análisis</a
+      >
     </div>
     {#if !analysis}
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">

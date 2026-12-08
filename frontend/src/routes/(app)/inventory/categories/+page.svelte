@@ -299,7 +299,7 @@
 <svelte:head><title>Categorías de Productos — GestionaSV</title></svelte:head>
 
 <div class="animate-fade-scale">
-  <div class="mb-5 flex items-center justify-between gap-4">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-sm text-foreground-muted">
       {loading
         ? 'Cargando...'
@@ -308,7 +308,7 @@
           : `${categories.length} categorías`}
     </p>
     {#if permissions.hasPermission('products:manage')}
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" onclick={() => openCreateSubCategoryModal()}>
           Nueva subcategoría
         </Button>

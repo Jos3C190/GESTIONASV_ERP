@@ -144,7 +144,9 @@
       tabindex="-1"
     >
       <div
-        class="flex items-center justify-between gap-3 border-b border-border py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4"
+        class="flex items-center justify-between gap-3 border-b border-border py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4 {inline
+          ? ''
+          : 'sticky top-0 z-10 rounded-t-3xl bg-surface-elevated'}"
       >
         <h2 id={titleId} class="min-w-0 break-words text-lg font-bold text-foreground">{title}</h2>
         <button
@@ -176,7 +178,9 @@
       </div>
       {#if footer}
         <div
-          class="flex flex-wrap items-center justify-end gap-2 rounded-b-3xl border-t border-border bg-surface-muted/50 px-4 py-3 sm:px-6"
+          class="flex flex-wrap items-center justify-end gap-2 rounded-b-3xl border-t border-border px-4 py-3 sm:px-6 {inline
+            ? 'bg-surface-muted/50'
+            : 'sticky bottom-0 z-10 bg-surface-elevated'}"
         >
           {@render footer()}
         </div>
