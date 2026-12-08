@@ -21,6 +21,7 @@ from app.api.v1.deps import (
 from app.api.v1.fleet_scope import get_fleet_scope
 from app.api.v1.routers.fleet import scoped_vehicle
 from app.api.v1.routers.fleet_operations import (
+    Fiscal,
     create_fuel_log,
     fuel_driver_name,
     fuel_log_out,
@@ -336,8 +337,10 @@ async def void_fuel_log(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> FleetVehicleOut:
     company_id, repo, vehicle = await _vehicle(request, session, current, checker, vehicle_id)
+    await fiscal.require_removable(company_id, "fuel", log_id)
     async with session.begin_nested():
         log = await _void_fuel(session, vehicle, log_id, current.id, body.reason)
         await audit.record(
@@ -368,12 +371,15 @@ async def correct_fuel_log(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> FuelLogOut:
     company_id, repo, vehicle = await _vehicle(request, session, current, checker, vehicle_id)
     driver_name = await fuel_driver_name(repo, company_id, vehicle, body.driver_id)
+    # El CCF de la carga anulada sale del libro; la corrección lo trae de nuevo si aplica.
+    old_ccf = await fiscal.require_removable(company_id, "fuel", log_id)
     async with session.begin_nested():
         old = await _void_fuel(session, vehicle, log_id, current.id, body.reason)
-        new = await create_fuel_log(session, vehicle, body, current.id)
+        new, ccf = await create_fuel_log(session, vehicle, body, current.id, fiscal)
         await audit.record(
             action="CORRECT_FUEL_LOG",
             user_id=current.id,
@@ -386,14 +392,16 @@ async def correct_fuel_log(
                 "liters": str(old.liters),
                 "amount": str(old.total_amount),
                 "odometer_km": str(old.odometer_km),
+                "ccf": old_ccf.document.number if old_ccf else None,
             },
             after_state={
                 "log_id": str(new.id),
                 "liters": str(new.liters),
                 "amount": str(new.total_amount),
                 "odometer_km": str(new.odometer_km),
+                "ccf": ccf.document.number if ccf else None,
             },
             metadata={"reason": body.reason},
             required=True,
         )
-    return fuel_log_out(new, driver_name)
+    return fuel_log_out(new, driver_name, ccf)

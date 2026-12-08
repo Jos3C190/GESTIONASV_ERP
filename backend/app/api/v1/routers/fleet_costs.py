@@ -22,11 +22,12 @@ from app.api.v1.deps import (
 )
 from app.api.v1.fleet_scope import get_fleet_scope
 from app.api.v1.routers.fleet import active_supplier, scoped_vehicle
-from app.api.v1.routers.fleet_operations import require_vehicle_document
+from app.api.v1.routers.fleet_operations import Fiscal, require_vehicle_document
 from app.api.v1.schemas.fleet import (
     CostReportOut,
     FleetCostIn,
     FleetCostOut,
+    FleetFiscalOut,
     FleetSupplierOut,
     VoidRecordIn,
 )
@@ -49,6 +50,7 @@ from app.infrastructure.models.fleet import (
     OdometerReadingModel,
 )
 from app.infrastructure.models.supplier import SupplierModel
+from app.infrastructure.models.supplier_master_data import SupplierTaxIdentifierModel
 from app.infrastructure.models.user import User
 from app.infrastructure.repositories.fleet_repository import FleetRepository
 
@@ -64,12 +66,43 @@ _WRITE = [Depends(require_permission("fleet:costs"))]
 async def supplier_options(request: Request, session: SessionDep) -> list[FleetSupplierOut]:
     """Names to choose from in Fleet forms, without needing access to Purchasing."""
     company_id = effective_company_id(request)
-    rows = await session.execute(
-        select(SupplierModel.id_supplier, SupplierModel.code, SupplierModel.name)
-        .where(SupplierModel.company_id == company_id, SupplierModel.is_active.is_(True))
-        .order_by(SupplierModel.name)
-    )
-    return [FleetSupplierOut(id=row[0], code=row[1], name=row[2]) for row in rows.all()]
+    rows = (
+        await session.execute(
+            select(
+                SupplierModel.id_supplier,
+                SupplierModel.code,
+                SupplierModel.name,
+                SupplierModel.legal_name,
+            )
+            .where(SupplierModel.company_id == company_id, SupplierModel.is_active.is_(True))
+            .order_by(SupplierModel.name)
+        )
+    ).all()
+    # NIT y NRC para proponer los datos del CCF; el usuario los corrige si el documento difiere.
+    ids: dict[int, dict[str, str]] = defaultdict(dict)
+    if rows:
+        tax_rows = await session.execute(
+            select(
+                SupplierTaxIdentifierModel.supplier_id,
+                SupplierTaxIdentifierModel.identifier_type,
+                SupplierTaxIdentifierModel.normalized_value,
+            ).where(SupplierTaxIdentifierModel.supplier_id.in_([row[0] for row in rows]))
+        )
+        for supplier_id, kind, value in tax_rows.all():
+            for key in ("nit", "nrc"):
+                if key in kind.lower() and value:
+                    ids[supplier_id].setdefault(key, value)
+    return [
+        FleetSupplierOut(
+            id=row[0],
+            code=row[1],
+            name=row[2],
+            legal_name=row[3],
+            nit=ids[row[0]].get("nit"),
+            nrc=ids[row[0]].get("nrc"),
+        )
+        for row in rows
+    ]
 
 
 async def _vehicle(
@@ -86,7 +119,10 @@ async def _vehicle(
 
 
 async def _cost_rows(
-    session: SessionDep, vehicle_id: uuid.UUID, cost_id: uuid.UUID | None = None
+    session: SessionDep,
+    fiscal: Fiscal,
+    vehicle_id: uuid.UUID,
+    cost_id: uuid.UUID | None = None,
 ) -> list[FleetCostOut]:
     voider = aliased(User)
     statement = (
@@ -105,7 +141,8 @@ async def _cost_rows(
     )
     if cost_id is not None:
         statement = statement.where(FleetCostModel.id == cost_id)
-    rows = await session.execute(statement)
+    rows = (await session.execute(statement)).all()
+    documents = await fiscal.find_many("cost", [row[0].id for row in rows])
     return [
         FleetCostOut(
             id=cost.id,
@@ -120,8 +157,9 @@ async def _cost_rows(
             voided_at=cost.voided_at,
             voided_by_name=voided_by,
             void_reason=cost.void_reason,
+            fiscal_document=FleetFiscalOut.of(documents.get(cost.id)),
         )
-        for cost, supplier_name, recorded_by, voided_by in rows.all()
+        for cost, supplier_name, recorded_by, voided_by in rows
     ]
 
 
@@ -136,9 +174,10 @@ async def list_costs(
     session: SessionDep,
     current: CurrentUser,
     checker: Checker,
+    fiscal: Fiscal,
 ) -> list[FleetCostOut]:
     _, vehicle = await _vehicle(request, session, current, checker, vehicle_id)
-    return await _cost_rows(session, vehicle.id)
+    return await _cost_rows(session, fiscal, vehicle.id)
 
 
 # Una baja no borra lo que falta por pagar: un impuesto puede llegar después.
@@ -156,6 +195,7 @@ async def add_cost(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> FleetCostOut:
     company_id, vehicle = await _vehicle(request, session, current, checker, vehicle_id)
     if body.incurred_on > business_today():
@@ -177,6 +217,17 @@ async def add_cost(
         )
         session.add(cost)
         await session.flush()
+        ccf = None
+        if body.fiscal_document is not None:
+            ccf = await fiscal.record(
+                company_id,
+                "cost",
+                cost.id,
+                body.fiscal_document.entry(),
+                cost.amount,
+                current.id,
+                business_today(),
+            )
         await audit.record(
             action="FLEET_COST",
             user_id=current.id,
@@ -189,10 +240,11 @@ async def add_cost(
                 "category": cost.category,
                 "amount": str(cost.amount),
                 "incurred_on": str(cost.incurred_on),
+                "ccf": ccf.document.number if ccf else None,
             },
             required=True,
         )
-    return (await _cost_rows(session, vehicle.id, cost.id))[0]
+    return (await _cost_rows(session, fiscal, vehicle.id, cost.id))[0]
 
 
 @router.post(
@@ -209,6 +261,7 @@ async def void_cost(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> FleetCostOut:
     company_id, vehicle = await _vehicle(request, session, current, checker, vehicle_id)
     cost = await session.scalar(
@@ -220,6 +273,7 @@ async def void_cost(
         raise NotFoundError("Costo no encontrado.", code="fleet_cost_not_found")
     if cost.voided_at is not None:
         raise ConflictError("El costo ya está anulado.", code="record_already_voided")
+    await fiscal.require_removable(company_id, "cost", cost.id)
     async with session.begin_nested():
         cost.voided_at = datetime.now(UTC)
         cost.voided_by = current.id
@@ -236,7 +290,7 @@ async def void_cost(
             metadata={"reason": cost.void_reason},
             required=True,
         )
-    return (await _cost_rows(session, vehicle.id, cost.id))[0]
+    return (await _cost_rows(session, fiscal, vehicle.id, cost.id))[0]
 
 
 async def _distances(

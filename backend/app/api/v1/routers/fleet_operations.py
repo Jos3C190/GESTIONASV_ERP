@@ -17,12 +17,14 @@ from app.api.v1.deps import (
     SessionDep,
     get_audit_service,
     get_check_permission_use_case,
+    get_fleet_fiscal_use_cases,
     require_permission,
 )
 from app.api.v1.fleet_scope import FleetScope, get_fleet_scope
 from app.api.v1.routers.fleet import active_supplier, scoped_vehicle
 from app.api.v1.schemas.fleet import (
     FleetAlertOut,
+    FleetFiscalOut,
     FuelLogIn,
     FuelLogOut,
     FuelStatsOut,
@@ -38,6 +40,7 @@ from app.api.v1.schemas.fleet import (
 from app.application.audit.audit_service import AuditService
 from app.application.fleet.costs import business_today
 from app.application.fleet.driver_views import build_driver_views
+from app.application.fleet.fiscal import FleetFiscalUseCases
 from app.application.fleet.operations import (
     OdometerBounds,
     fuel_efficiency,
@@ -50,6 +53,7 @@ from app.application.fleet.settings import FleetSettings
 from app.application.fleet.views import build_vehicle_views, plan_due
 from app.application.rbac.check_permission import CheckPermissionUseCase
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.domain.entities.fiscal_books import FleetFiscalDocument
 from app.infrastructure.models.document_record import DocumentRecordModel
 from app.infrastructure.models.employee import Employee
 from app.infrastructure.models.fleet import (
@@ -67,6 +71,7 @@ router = APIRouter(prefix="/fleet", tags=["fleet-operations"])
 
 Checker = Annotated[CheckPermissionUseCase, Depends(get_check_permission_use_case)]
 Audit = Annotated[AuditService, Depends(get_audit_service)]
+Fiscal = Annotated[FleetFiscalUseCases, Depends(get_fleet_fiscal_use_cases)]
 
 OPEN_ORDER_STATUSES = ("scheduled", "in_progress")
 
@@ -524,7 +529,11 @@ async def _order(
     return order
 
 
-async def _order_out(session: SessionDep, order: MaintenanceOrderModel) -> MaintenanceOrderOut:
+async def _order_out(
+    session: SessionDep,
+    order: MaintenanceOrderModel,
+    fiscal_document: FleetFiscalOut | None = None,
+) -> MaintenanceOrderOut:
     plan_name = (
         await session.scalar(
             select(MaintenancePlanModel.name).where(MaintenancePlanModel.id == order.plan_id)
@@ -550,6 +559,7 @@ async def _order_out(session: SessionDep, order: MaintenanceOrderModel) -> Maint
         cost=order.cost,
         cancel_reason=order.cancel_reason,
         created_at=order.created_at,
+        fiscal_document=fiscal_document,
     )
 
 
@@ -580,16 +590,23 @@ async def list_orders(
     session: SessionDep,
     current: CurrentUser,
     checker: Checker,
+    fiscal: Fiscal,
 ) -> list[MaintenanceOrderOut]:
     _, scope, repo = await _context(request, session, current, checker)
     vehicle = await scoped_vehicle(repo, scope, vehicle_id, borrowed=True)
-    orders = await session.scalars(
-        select(MaintenanceOrderModel)
-        .where(MaintenanceOrderModel.vehicle_id == vehicle.id)
-        .order_by(MaintenanceOrderModel.created_at.desc())
-        .limit(100)
-    )
-    return [await _order_out(session, order) for order in orders]
+    orders = (
+        await session.scalars(
+            select(MaintenanceOrderModel)
+            .where(MaintenanceOrderModel.vehicle_id == vehicle.id)
+            .order_by(MaintenanceOrderModel.created_at.desc())
+            .limit(100)
+        )
+    ).all()
+    documents = await fiscal.find_many("maintenance", [order.id for order in orders])
+    return [
+        await _order_out(session, order, FleetFiscalOut.of(documents.get(order.id)))
+        for order in orders
+    ]
 
 
 @router.post(
@@ -705,6 +722,7 @@ async def complete_order(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> MaintenanceOrderOut:
     company_id, scope, repo = await _context(request, session, current, checker)
     vehicle = await scoped_vehicle(repo, scope, vehicle_id, lock=True, borrowed=True)
@@ -743,6 +761,17 @@ async def complete_order(
             plan.last_service_on = completed_at.date()
         await _release_vehicle(session, vehicle, exclude=order.id)
         await session.flush()
+        ccf = None
+        if body.fiscal_document is not None:
+            ccf = await fiscal.record(
+                company_id,
+                "maintenance",
+                order.id,
+                body.fiscal_document.entry(),
+                body.cost,
+                current.id,
+                business_today(),
+            )
         await audit.record(
             action="COMPLETE_MAINTENANCE",
             user_id=current.id,
@@ -755,10 +784,11 @@ async def complete_order(
                 "cost": str(body.cost),
                 "odometer_km": str(body.odometer_km),
                 "status": vehicle.status,
+                "ccf": ccf.document.number if ccf else None,
             },
             required=True,
         )
-    return await _order_out(session, order)
+    return await _order_out(session, order, FleetFiscalOut.of(ccf))
 
 
 @router.post(
@@ -824,8 +854,13 @@ async def fuel_driver_name(
 
 
 async def create_fuel_log(
-    session: SessionDep, vehicle: FleetVehicleModel, body: FuelLogIn, actor_id: uuid.UUID
-) -> FuelLogModel:
+    session: SessionDep,
+    vehicle: FleetVehicleModel,
+    body: FuelLogIn,
+    actor_id: uuid.UUID,
+    fiscal: FleetFiscalUseCases,
+) -> tuple[FuelLogModel, FleetFiscalDocument | None]:
+    """Guarda la carga y, si trae CCF, su documento fiscal en la misma transacción."""
     await require_vehicle_document(session, vehicle, body.receipt_document_id)
     station = await supplier_text(session, vehicle, body.supplier_id, body.station)
     await record_odometer(
@@ -853,10 +888,23 @@ async def create_fuel_log(
     )
     session.add(log)
     await session.flush()
-    return log
+    ccf = None
+    if body.fiscal_document is not None:
+        ccf = await fiscal.record(
+            vehicle.company_id,
+            "fuel",
+            log.id,
+            body.fiscal_document.entry(),
+            log.total_amount,
+            actor_id,
+            business_today(),
+        )
+    return log, ccf
 
 
-def fuel_log_out(log: FuelLogModel, driver_name: str | None) -> FuelLogOut:
+def fuel_log_out(
+    log: FuelLogModel, driver_name: str | None, ccf: FleetFiscalDocument | None = None
+) -> FuelLogOut:
     return FuelLogOut(
         id=log.id,
         filled_at=log.filled_at,
@@ -871,6 +919,7 @@ def fuel_log_out(log: FuelLogModel, driver_name: str | None) -> FuelLogOut:
         driver_id=log.driver_id,
         driver_name=driver_name,
         km_per_liter=None,
+        fiscal_document=FleetFiscalOut.of(ccf),
     )
 
 
@@ -885,6 +934,7 @@ async def list_fuel(
     session: SessionDep,
     current: CurrentUser,
     checker: Checker,
+    fiscal: Fiscal,
 ) -> dict[str, Any]:
     _, scope, repo = await _context(request, session, current, checker)
     vehicle = await scoped_vehicle(repo, scope, vehicle_id, borrowed=True)
@@ -902,6 +952,7 @@ async def list_fuel(
     # Lo anulado se muestra, pero no cuenta para gasto ni rendimiento.
     logs = [row[0] for row in rows if row[0].voided_at is None]
     efficiency = fuel_efficiency(logs)
+    documents = await fiscal.find_many("fuel", [row[0].id for row in rows])
     items = [
         FuelLogOut(
             id=log.id,
@@ -920,6 +971,7 @@ async def list_fuel(
             voided_at=log.voided_at,
             voided_by_name=voided_by,
             void_reason=log.void_reason,
+            fiscal_document=FleetFiscalOut.of(documents.get(log.id)),
         )
         for log, first, last, voided_by in rows
     ]
@@ -944,13 +996,14 @@ async def add_fuel(
     current: CurrentUser,
     checker: Checker,
     audit: Audit,
+    fiscal: Fiscal,
 ) -> FuelLogOut:
     company_id, scope, repo = await _context(request, session, current, checker)
     vehicle = await scoped_vehicle(repo, scope, vehicle_id, lock=True, borrowed=True)
     _require_operable(vehicle)
     driver_name = await fuel_driver_name(repo, company_id, vehicle, body.driver_id)
     async with session.begin_nested():
-        log = await create_fuel_log(session, vehicle, body, current.id)
+        log, ccf = await create_fuel_log(session, vehicle, body, current.id, fiscal)
         await audit.record(
             action="FUEL_LOG",
             user_id=current.id,
@@ -958,9 +1011,13 @@ async def add_fuel(
             branch_id=vehicle.branch_id,
             resource_type="fleet_vehicles",
             resource_id=str(vehicle.id),
-            after_state={"liters": str(log.liters), "amount": str(log.total_amount)},
+            after_state={
+                "liters": str(log.liters),
+                "amount": str(log.total_amount),
+                "ccf": ccf.document.number if ccf else None,
+            },
         )
-    return fuel_log_out(log, driver_name)
+    return fuel_log_out(log, driver_name, ccf)
 
 
 # ------------------------------------------------------------------ alerts

@@ -10,7 +10,9 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
+from app.application.fleet.fiscal import FleetFiscalEntry
 from app.application.fleet.vehicle_identifiers import normalize_serial, normalize_vin
+from app.domain.entities.fiscal_books import FleetFiscalDocument
 
 #: A code from the company's vehicle type catalogue; the routers check it exists.
 VehicleKind = Annotated[str, Field(pattern=r"^[a-z0-9_]{2,24}$")]
@@ -373,6 +375,60 @@ class MaintenancePlanOut(BaseModel):
     is_active: bool
 
 
+class FleetFiscalIn(BaseModel):
+    """CCF del proveedor que respalda el gasto; el tipo siempre es 03 (crédito fiscal)."""
+
+    issued_on: date
+    document_class: Literal[1, 4]
+    number: str = Field(min_length=1, max_length=100)
+    control_number: str | None = Field(None, max_length=31)
+    seal: str | None = Field(None, max_length=100)
+    supplier_name: str = Field(min_length=1, max_length=250)
+    supplier_id_type: Literal["nit", "nrc", "dui"]
+    supplier_id: str = Field(min_length=1, max_length=20)
+    exempt: Decimal = Field(Decimal("0"), ge=0, le=Decimal("99999999"), decimal_places=2)
+    taxed: Decimal = Field(gt=0, le=Decimal("99999999"), decimal_places=2)
+    vat: Decimal = Field(ge=0, le=Decimal("99999999"), decimal_places=2)
+
+    def entry(self) -> FleetFiscalEntry:
+        return FleetFiscalEntry(**self.model_dump())
+
+
+class FleetFiscalOut(BaseModel):
+    issued_on: date
+    document_class: int
+    document_type: str
+    number: str
+    control_number: str | None
+    seal: str | None
+    supplier_name: str
+    supplier_id_type: str
+    supplier_id: str
+    exempt: Decimal
+    taxed: Decimal
+    vat: Decimal
+
+    @classmethod
+    def of(cls, document: FleetFiscalDocument | None) -> FleetFiscalOut | None:
+        if document is None:
+            return None
+        doc = document.document
+        return cls(
+            issued_on=doc.issued_on,
+            document_class=doc.document_class,
+            document_type=doc.document_type,
+            number=doc.number,
+            control_number=doc.control_number,
+            seal=doc.seal,
+            supplier_name=doc.supplier_name,
+            supplier_id_type=doc.supplier_id_type,
+            supplier_id=doc.supplier_id,
+            exempt=document.exempt,
+            taxed=document.taxed,
+            vat=document.vat,
+        )
+
+
 class MaintenanceOrderIn(BaseModel):
     kind: Literal["preventive", "corrective"]
     title: str = Field(min_length=2, max_length=160)
@@ -390,6 +446,7 @@ class MaintenanceCompleteIn(BaseModel):
     supplier_id: int | None = None
     receipt_document_id: uuid.UUID | None = None
     notes: str | None = Field(None, max_length=4000)
+    fiscal_document: FleetFiscalIn | None = None
 
 
 class MaintenanceCancelIn(BaseModel):
@@ -414,6 +471,7 @@ class MaintenanceOrderOut(BaseModel):
     cost: Decimal | None
     cancel_reason: str | None
     created_at: datetime
+    fiscal_document: FleetFiscalOut | None = None
 
 
 class FuelLogIn(BaseModel):
@@ -426,6 +484,7 @@ class FuelLogIn(BaseModel):
     supplier_id: int | None = None
     receipt_document_id: uuid.UUID | None = None
     driver_id: uuid.UUID | None = None
+    fiscal_document: FleetFiscalIn | None = None
 
 
 class FuelCorrectionIn(FuelLogIn):
@@ -449,6 +508,7 @@ class FuelLogOut(BaseModel):
     voided_at: datetime | None = None
     voided_by_name: str | None = None
     void_reason: str | None = None
+    fiscal_document: FleetFiscalOut | None = None
 
 
 class VoidRecordIn(BaseModel):
@@ -477,6 +537,9 @@ class FleetSupplierOut(BaseModel):
     id: int
     code: str
     name: str
+    legal_name: str | None = None
+    nit: str | None = None
+    nrc: str | None = None
 
 
 class FleetCostIn(BaseModel):
@@ -486,6 +549,7 @@ class FleetCostIn(BaseModel):
     description: str | None = Field(None, max_length=300)
     supplier_id: int | None = None
     document_id: uuid.UUID | None = None
+    fiscal_document: FleetFiscalIn | None = None
 
 
 class FleetCostOut(BaseModel):
@@ -501,6 +565,7 @@ class FleetCostOut(BaseModel):
     voided_at: datetime | None
     voided_by_name: str | None
     void_reason: str | None
+    fiscal_document: FleetFiscalOut | None = None
 
 
 class CostReportRowOut(BaseModel):
