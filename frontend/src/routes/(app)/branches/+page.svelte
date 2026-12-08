@@ -24,6 +24,8 @@
   import { company } from '#lib/stores/company.svelte.ts';
   import { branch as operationalBranch } from '#lib/stores/branch.svelte.ts';
   import { queryClient } from '#lib/services/query-client.ts';
+  import { loadMonthSalesByBranch, type BranchMonthSales } from '#lib/features/branches/sales.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
 
   let showMap = $state(true);
   let selectedId = $state<string | null>(null);
@@ -52,12 +54,39 @@
       if (selectedId && !branches.some((b) => b.id === selectedId)) {
         selectedId = null;
       }
+      void loadSales();
     } catch (err) {
       error = err instanceof HttpError ? err.message : 'No se pudieron cargar las sucursales.';
     } finally {
       loading = false;
     }
   }
+  // Ventas del mes: solo con `sales_analytics:read`; sin él no se consulta nada.
+  let canSeeSales = $derived(permissions.hasPermission('sales_analytics:read'));
+  let monthSales = $state<Map<string, BranchMonthSales> | null>(null);
+  let salesLoading = $state(false);
+  let salesError = $state(false);
+  let salesGeneration = 0;
+
+  async function loadSales() {
+    if (!canSeeSales) return;
+    const current = ++salesGeneration;
+    salesLoading = true;
+    salesError = false;
+    try {
+      const ids = branches.filter((item) => !item.isHeadquarters).map((item) => item.id);
+      const data = await loadMonthSalesByBranch(ids, operationalBranch.accessAllBranches);
+      if (current === salesGeneration) monthSales = data;
+    } catch {
+      if (current === salesGeneration) {
+        monthSales = null;
+        salesError = true;
+      }
+    } finally {
+      if (current === salesGeneration) salesLoading = false;
+    }
+  }
+
   onMount(() => {
     void loadBranches();
     return () => {
@@ -149,6 +178,17 @@
   // --- Métricas calculadas dinámicamente ---
   let totalEmployees = $derived(branches.reduce((sum, b) => sum + b.employees, 0));
   let totalWarehouses = $derived(branches.reduce((sum, b) => sum + b.warehouses, 0));
+  let salesTotals = $derived.by(() => {
+    if (!monthSales) return null;
+    let netSales = 0;
+    let documents = 0;
+    for (const item of filteredBranches) {
+      const sales = monthSales.get(item.id);
+      netSales += sales?.netSales ?? 0;
+      documents += sales?.documents ?? 0;
+    }
+    return { netSales, documents };
+  });
 
   let activeCount = $derived(branches.filter((b) => b.status === 'active').length);
   let maintenanceCount = $derived(branches.filter((b) => b.status === 'maintenance').length);
@@ -245,7 +285,11 @@
     </div>
   </div>
   <!-- FILA DE 4 KPI CARDS SUPERIORES -->
-  <div class="grid flex-none grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div
+    class="grid flex-none grid-cols-1 sm:grid-cols-2 {canSeeSales
+      ? 'lg:grid-cols-4'
+      : 'lg:grid-cols-3'} gap-4"
+  >
     <!-- KPI 1: Empleados -->
     <div
       class="rounded-xl border border-border bg-surface-elevated p-4 md:p-5 shadow-sm flex flex-col justify-between h-[120px]"
@@ -310,7 +354,8 @@
       </div>
     </div>
 
-    <!-- KPI 3: Ventas del mes -->
+    <!-- KPI 3: Ventas del mes (solo con permiso de análisis comercial) -->
+    {#if canSeeSales}
     <div
       class="rounded-xl border border-border bg-surface-elevated p-4 md:p-5 shadow-sm flex flex-col justify-between h-[120px]"
     >
@@ -332,13 +377,30 @@
           >
         </div>
       </div>
-      <div>
-        <div class="text-sm font-bold text-foreground">Integración pendiente</div>
-        <p class="text-[11px] text-foreground-subtle mt-1 truncate">
-          Disponible al implementar Ventas
+      {#if salesLoading && !salesTotals}
+        <div class="space-y-2" aria-hidden="true">
+          <div class="h-6 w-28 rounded skeleton"></div>
+          <div class="h-3 w-36 rounded skeleton"></div>
+        </div>
+      {:else if salesError}
+        <p
+          class="rounded-md border border-danger/30 bg-danger/10 px-2 py-1.5 text-[11px] text-danger"
+          role="alert"
+        >
+          No se pudieron cargar las ventas del mes.
         </p>
-      </div>
+      {:else}
+        <div>
+          <div class="font-mono text-2xl font-bold tabular-nums text-foreground">
+            {formatMoney(salesTotals?.netSales ?? 0)}
+          </div>
+          <p class="text-[11px] text-foreground-subtle mt-1 truncate" title="Venta neta sin IVA">
+            Este mes · {salesTotals?.documents ?? 0} documento(s) · sin IVA
+          </p>
+        </div>
+      {/if}
     </div>
+    {/if}
 
     <!-- KPI 4: Sucursales activas con Mini Ring -->
     <div
@@ -445,12 +507,14 @@
             onDelete={permissions.hasPermission('branches.delete')
               ? (item) => deleteBranch(item)
               : undefined}
+            sales={canSeeSales ? monthSales : undefined}
+            {salesLoading}
           />
         </Card>
 
         <!-- Panel de Detalle Horizontal (Debajo de la tabla) -->
         <Card class="flex-none overflow-hidden p-0 border border-border shadow-sm">
-          <BranchDetail branch={selectedBranch} />
+          <BranchDetail branch={selectedBranch} {canSeeSales} />
         </Card>
       </div>
 

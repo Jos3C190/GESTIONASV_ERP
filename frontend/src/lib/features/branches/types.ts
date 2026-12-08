@@ -46,10 +46,6 @@ export interface Branch {
   status: 'active' | 'inactive' | 'maintenance';
   employees: number;
   warehouses: number;
-  salesThisMonth: number;
-  salesLastMonth: number;
-  salesYTD: number;
-  trend: number[];
   openedAt: string;
   area: number;
   areaBuilt: number;
@@ -59,7 +55,6 @@ export interface Branch {
   capacity: number;
   propertyType: 'propio' | 'alquilado' | 'arrendado' | 'cedido';
   areaAvailable: number;
-  storageCapacity: number;
   buildingAge: number;
   offices: number;
   meetingRooms: number;
@@ -99,10 +94,6 @@ export interface Branch {
   zone: string;
   services: string[];
   facilities: string[];
-  avgTicket: number;
-  monthlyVisitors: number;
-  customerRating: number;
-  inventoryTurnover: number;
   lastInspection: string;
   website: string;
   description: string;

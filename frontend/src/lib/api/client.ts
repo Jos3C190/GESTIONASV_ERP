@@ -668,8 +668,6 @@ export interface BranchOut {
   operational_status: 'active' | 'inactive' | 'maintenance';
   employees: number;
   warehouses: number;
-  sales_this_month: number;
-  trend: number[];
   opened_at: string;
   email?: string | null;
   description?: string | null;

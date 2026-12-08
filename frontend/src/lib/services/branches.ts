@@ -27,10 +27,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     status: b.operational_status,
     employees: b.employees,
     warehouses: b.warehouses,
-    salesThisMonth: b.sales_this_month,
-    salesLastMonth: 0,
-    salesYTD: 0,
-    trend: b.trend || [],
     openedAt: b.opened_at,
     schedule:
       b.schedule
@@ -48,7 +44,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     capacity: b.people_capacity ?? 0,
     propertyType: (b.property_type ?? 'alquilado') as Branch['propertyType'],
     areaAvailable: Math.max((b.area ?? 0) - (b.area_built ?? 0), b.area_unbuilt ?? 0),
-    storageCapacity: 0,
     buildingAge: b.construction_year
       ? Math.max(new Date().getFullYear() - b.construction_year, 0)
       : 0,
@@ -85,10 +80,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     permitExpiry: b.permit_expiry ?? '',
     leaseExpiry: b.lease_expiry ?? null,
     landlord: b.landlord ?? null,
-    avgTicket: 0,
-    monthlyVisitors: 0,
-    customerRating: 0,
-    inventoryTurnover: 0,
     lastInspection: b.last_inspection ?? '',
     website: b.website ?? '',
     description: b.description ?? '',
@@ -98,8 +89,8 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
 
 /**
  * Fetches all branches from the API.
- * All values come from the backend; transactional metrics remain empty until
- * their owning modules are implemented.
+ * Monthly sales are not part of this payload: they come from the sales analysis
+ * (`features/branches/sales.ts`) and only for users with `sales_analytics:read`.
  */
 export async function getBranches(signal?: AbortSignal): Promise<Branch[]> {
   const list = await api.branches.list(signal);

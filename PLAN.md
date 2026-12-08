@@ -1991,9 +1991,9 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   esquema) + prueba e2e. Verificar: pytest.
 - [x] Paso S2: `features/branches/sales.ts` (ventas del mes por sucursal; detalle: mes, mes anterior al mismo día,
   año, serie diaria) + vitest.
-- [ ] Paso S3: lista `/branches` (KPI, columna «Ventas mes», panel lateral) con permiso; tipo `Branch` sin campos
+- [x] Paso S3: lista `/branches` (KPI, columna «Ventas mes», panel lateral) con permiso; tipo `Branch` sin campos
   falsos.
-- [ ] Paso S4: detalle `/branches/[id]` (ventas, ticket, año, % vs mes anterior; sin calificación, visitas ni
+- [x] Paso S4: detalle `/branches/[id]` (ventas, ticket, año, % vs mes anterior; sin calificación, visitas ni
   rotación).
 - [ ] Paso S5: «Capacidad de almacenamiento» con almacenes reales (`getWarehouses`, `getCapacitySummary`) + vitest.
 - [ ] Paso S6: infraestructura sin valores inventados (`features/branches/labels.ts`, mapeador con `null`, editor)
