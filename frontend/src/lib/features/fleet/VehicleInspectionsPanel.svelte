@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InspectionPhotos from './InspectionPhotos.svelte';
   import { tick } from 'svelte';
   import { HttpError } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
@@ -227,11 +228,7 @@
             <div>
               <strong>{result.item_name}</strong>
               <small>{formatDateTime(inspectedAt)}{result.notes ? ` · ${result.notes}` : ''}</small>
-              {#each result.photo_urls as url, index (url)}
-                <a href={url} target="_blank" rel="noopener noreferrer"
-                  >{result.photo_urls.length > 1 ? `Ver foto ${index + 1}` : 'Ver foto'}</a
-                >
-              {/each}
+              <InspectionPhotos urls={result.photo_urls} item={result.item_name} />
             </div>
             {#if canInspect}
               <Button size="lg" variant="secondary" onclick={() => askResolve(result)}>
@@ -287,11 +284,7 @@
                   <span>
                     {result.item_name}{result.is_critical ? ' (crítico)' : ''}
                     {#if result.notes}<small>{result.notes}</small>{/if}
-                    {#each result.photo_urls as url, index (url)}
-                      <a href={url} target="_blank" rel="noopener noreferrer"
-                        >{result.photo_urls.length > 1 ? `Ver foto ${index + 1}` : 'Ver foto'}</a
-                      >
-                    {/each}
+                    <InspectionPhotos urls={result.photo_urls} item={result.item_name} />
                     {#if result.resolved_at}
                       <small
                         >Resuelta por {result.resolved_by_name ?? '—'}: {result.resolution}</small
@@ -414,15 +407,6 @@
     font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
-  .results a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: rgb(var(--primary));
-    font-size: 12px;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -509,15 +493,6 @@
     flex: 1 1 200px;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-  .pending a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: rgb(var(--primary));
-    font-size: 12px;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
   .history > li {
     border: 1px solid rgb(var(--border));

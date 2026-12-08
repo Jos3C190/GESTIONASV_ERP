@@ -1792,6 +1792,9 @@ Pasos:
   vitest, navegador con dos fotos.
   Hecho. Probado en vivo: falla de espejos con tres fotos guardada (detalle con «Ver foto 1..3»); quitar la
   primera (pide confirmación) sube la siguiente. Base local migrada a 0154.
+- [x] Paso F13 (pedido del usuario, 08/12/2026): en el detalle de la inspección las fotos se ven como
+  miniaturas separadas «Foto N» (`InspectionPhotos.svelte`) que se abren en una pestaña nueva; antes eran
+  enlaces «Ver foto 1Ver foto 2» pegados. Prueba: `InspectionPhotos.test.ts`, navegador con tres fotos.
 
 ## Estado actual
 
