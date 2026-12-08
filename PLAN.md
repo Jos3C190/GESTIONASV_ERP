@@ -1799,6 +1799,85 @@ Pasos:
   «Adjuntos» como etiquetas (`ReceiptLink` con `chip`), separados de «Dar seguimiento». Navegador: los tres
   adjuntos piden su enlace (200) y abren pestaña nueva. Se corrigió el tipado de `InspectionPhotos.test.ts`.
 
+## Bitácora con nombres, ayuda de visibilidad y selects con búsqueda (decidido el 08/12/2026)
+
+Pedido del usuario (tres mejoras de UI), rama `feature/audit-docs-combobox` desde develop, en el worktree
+`.claude/worktrees/audit-docs-combobox` (la copia principal está en `feature/fleet-fuel-responsive` con trabajo
+sin commit de GPS; no se toca).
+
+Decisiones:
+- **Bitácora.** El DTO `AuditLogOut` suma `user_username` y `user_employee_name`. El repositorio une `users`
+  (aunque esté en la papelera: la bitácora es histórica) y `employees` **solo de la empresa del evento** y vigente,
+  para no revelar el vínculo del usuario con otra empresa. Un evento sin empresa (inicio de sesión) muestra solo
+  el usuario; sin usuario, «Sistema». La lista gana la columna «Usuario» (empleado y `@usuario`) y el detalle
+  reemplaza «Usuario ID» por el nombre, con el id debajo.
+- **Visibilidad del expediente.** Reglas del backend: `restricted` solo importa en el módulo `employees`; sin el
+  permiso `employee_documents:restricted` («Consultar documentos restringidos del expediente», rol Recursos
+  Humanos) o superadmin, el documento no aparece (ni en listas ni por id: 404) y no se puede cargar ni
+  reclasificar como restringido. «Interno» lo ve quien pueda consultar el expediente. `FormField` gana `hint`
+  (texto bajo el campo, en `aria-describedby`) y la ayuda cambia con la opción en la carga del expediente
+  (`DocumentUploadQueue` con `employeeId`) y en «Editar metadatos» de un documento de empleado. En documentos
+  generales, de vehículos o de conductores no se muestra (allí las dos opciones no cambian el acceso).
+
+Pasos:
+- [x] Paso B1: bitácora con usuario y empleado. Backend: `domain/entities/audit.py`,
+  `infrastructure/repositories/audit_repository.py`, `api/v1/schemas/audit.py`, `routers/audit_logs.py`;
+  e2e en `tests/e2e/test_audit_logs.py`. Frontend: `client.ts`, `routes/(app)/audit-log/+page.svelte` y su
+  prueba. Verificar: pytest de la bitácora y vitest de la página.
+- [x] Paso B2: ayuda de «Interno» y «Restringido». `lib/features/documents/confidentiality.ts`,
+  `FormField.svelte` (`hint`), `DocumentUploadQueue.svelte`, `DocumentMetadataModal.svelte`; prueba en
+  `DocumentUploadQueue.test.ts`. Verificar: vitest de documentos.
+- [x] Paso B3: selects con búsqueda donde la lista crece (análisis abajo). Se reutiliza `SmartSelect` (ya era un
+  combobox ARIA con teclado, grupos, opciones deshabilitadas y lista flotante) y se mejora: `describedby`, texto de
+  16 px y 44 px de alto en el teléfono (sin zoom en iOS), Tab cierra la lista, la opción activa se desplaza a la
+  vista y la lista lleva nombre. Helper `lib/features/drivers/options.ts` (nombre + código de empleado). Verificar:
+  vitest de `SmartSelect` y de cada pantalla cambiada, svelte-check y eslint.
+- [x] Paso B4: lint, svelte-check, vitest, pytest; navegador (claro y oscuro, 375 px y escritorio); PR #100 a
+  develop. Revisado en el navegador desde el worktree (backend en 8001, frontend en 5174, misma base de desarrollo):
+  bitácora (columna, filtro y detalle), «Agregar al expediente» (ayuda de Interno y Restringido), conductor en
+  asignación, combustible e incidentes, producto de promociones, unidades de Hacienda y responsable de privacidad.
+  Arreglo encontrado ahí: el filtro compacto usaba 16 px y reservaba el espacio del botón «limpiar» sin selección,
+  y cortaba «Todos los usuarios» a 375 px; ahora usa 13 px como los filtros vecinos y el espacio solo con selección.
+  Seguimiento: sin unidades con posición en la base local, el selector sale deshabilitado (la elección la cubre
+  vitest). No se guardó nada en esas pantallas.
+
+### Análisis: ¿select nativo o con búsqueda? (Paso B3)
+
+Criterio: con búsqueda cuando la lista sale de datos que crecen con el negocio (personas, vehículos, productos) o de
+un catálogo largo de Hacienda; nativo cuando la lista es corta y fija (estados, tipos, catálogos de menos de ~15
+opciones) o está acotada por un padre (sucursales de la empresa, bodegas de una sucursal, distritos de un
+municipio). Un select nativo sigue siendo mejor en el teléfono para listas cortas: abre el selector del sistema.
+
+Cambiados a `SmartSelect`:
+| Pantalla | Campo | Motivo |
+|---|---|---|
+| Flota › vehículo › Conductor (`VehicleDriverPanel`) | Conductor a asignar | Conductores de la sucursal: crece con la flota; busca por nombre o código y marca «no apto». |
+| Flota › Combustible (`VehicleFuelPanel`) | Conductor | Igual. |
+| Flota › Incidentes (`VehicleIncidentsPanel`) | Conductor (opcional) | Igual. |
+| Seguimiento en vistas (`TrackingSplitView`) | Vehículo de cada vista | Toda la flota con GPS; busca por nombre o placa; el ocupado en otra vista sale deshabilitado con «en la vista N». |
+| Ventas › Promociones (`PromotionsPage`) | Producto | Todo el catálogo de venta. |
+| Configuración fiscal › Unidades (`FiscalUnitsPanel`) | Unidad de Hacienda | CAT-014 tiene decenas de unidades; busca por código o nombre. Si guardar falla, vuelve a la guardada. |
+| Privacidad › Solicitudes (`PrivacyRequestsPanel`) | Responsable (alta y detalle) | Usuarios de la empresa. |
+| Bitácora (`audit-log`) | Filtro de usuario | Usuarios de la empresa; busca por usuario o correo. |
+
+Ya tenían búsqueda: clientes, actividad económica, país y vendedor (`CustomerForm`, `AsyncSmartSelect`), actividades
+fiscales, responsable y geografía de sucursales, departamento del empleado, bodegas de traslados, proveedor
+(`SupplierField`) y los buscadores de productos de compras, ventas y POS.
+
+Se quedan nativos (lista corta, fija o acotada): estados, tipos y clases de documento (`STATUS_OPTIONS`, DTE,
+renta, contingencia, formas de pago, naturaleza de nota, derechos y canales de privacidad, tipos de unidad y de
+empaque); sucursales y bodegas (pocas por empresa o por sucursal: compras, inventario, POS, precios, cobros,
+geocercas); geografía de clientes (14 departamentos; municipios y distritos filtrados por el padre); monedas;
+módulos de permisos y recursos de la papelera; categorías y visibilidad de documentos; tipo de vehículo y planes de
+mantenimiento; unidades y empaques de una línea; actividades propias de la empresa (`FiscalEstablishmentsPanel`,
+`TaxpayerPicker`); supervisores del POS; filtros de la bitácora (acción, resultado, recurso).
+
+Candidatos para después (no se cambian ahora): `TransferAssignmentPicker` (vehículo y conductor de un traslado:
+lista de la sucursal de origen con grupos «Disponibles/No disponibles», opción de respaldo y ayuda enlazada;
+`SmartSelect` ya soporta grupos, deshabilitadas y `describedby`, pero el flujo necesita su propia verificación con
+un traslado real) y las ubicaciones de bodega en acomodo, unidades de manejo y reubicación (pueden ser cientos en
+una bodega grande, pero se eligen dentro de flujos de inventario con datos de prueba propios).
+
 ## Alerta de vehículo sin reportar (pedido del usuario, 08/12/2026)
 
 Pregunta del usuario: ¿el GPS distingue si alguien apagó el equipo o si perdió la señal? Hoy no: tras 10 min
@@ -1835,6 +1914,12 @@ Decisiones:
 - [ ] Paso G3: prueba en vivo, PR y merge con la CI en verde.
 
 ## Estado actual
+
+- **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
+  `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
+  `docker run --rm --network proyecto_erp_default` con la imagen `proyecto_erp-backend` (env copiado del
+  contenedor `backend`) o `proyecto_erp-frontend` (volumen `proyecto_erp_frontend-node-modules`), montando la
+  carpeta del worktree en `/app`.
 
 - **Gastos de flota en el libro de compras (08/12/2026)**: fusionado (#97); arreglo del desborde de Combustible en `feature/fleet-fuel-responsive`, PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 

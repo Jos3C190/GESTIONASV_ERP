@@ -279,3 +279,34 @@ describe('document upload metadata', () => {
     expect(initiate).not.toHaveBeenCalled();
   });
 });
+
+describe('employee document visibility help', () => {
+  const visibility = () =>
+    screen.getByLabelText('Visibilidad', { selector: '#document-confidentiality' });
+
+  it('explains the chosen option and updates when it changes', async () => {
+    render(DocumentUploadQueue, {
+      categories: [license],
+      employeeId: 'employee-1',
+      onclose: vi.fn()
+    });
+    expect(visibility()).toHaveValue('restricted');
+    expect(visibility()).toHaveAccessibleDescription(
+      /Restringido: solo lo ven quienes tienen el permiso/
+    );
+    expect(screen.getByText(/Para los demás, el documento no aparece/)).toBeInTheDocument();
+
+    await fireEvent.change(visibility(), { target: { value: 'internal' } });
+
+    expect(visibility()).toHaveAccessibleDescription(
+      /Interno: lo ve cualquier usuario que pueda consultar los expedientes de empleados/
+    );
+    expect(screen.queryByText(/el documento no aparece/)).not.toBeInTheDocument();
+  });
+
+  it('does not explain employee rules outside the employee file', async () => {
+    render(DocumentUploadQueue, { categories: [license], owner, onclose: vi.fn() });
+    expect(visibility()).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Restringido: solo lo ven/)).not.toBeInTheDocument();
+  });
+});

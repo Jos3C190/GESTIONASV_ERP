@@ -7,6 +7,8 @@
     oninput?: (e: Event) => void;
     placeholder?: string;
     error?: string;
+    /** Texto de ayuda bajo el campo, anunciado por lectores de pantalla. */
+    hint?: string;
     required?: boolean;
     disabled?: boolean;
     options?: { value: string; label: string }[];
@@ -24,6 +26,7 @@
     oninput,
     placeholder,
     error,
+    hint,
     required = false,
     disabled = false,
     options,
@@ -32,6 +35,10 @@
     step,
     maxlength
   }: Props = $props();
+
+  const describedBy = $derived(
+    [error ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined
+  );
 
   function handleInput(e: Event) {
     oninput?.(e);
@@ -50,7 +57,7 @@
       bind:value
       onchange={handleInput}
       aria-invalid={error ? 'true' : undefined}
-      aria-describedby={error ? `${id}-error` : undefined}
+      aria-describedby={describedBy}
       class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
     >
       {#each options as opt (opt.value)}
@@ -72,8 +79,13 @@
       oninput={handleInput}
       class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
       aria-invalid={error ? 'true' : undefined}
-      aria-describedby={error ? `${id}-error` : undefined}
+      aria-describedby={describedBy}
     />
+  {/if}
+  {#if hint}
+    <p id="{id}-hint" class="mt-1 text-xs leading-relaxed text-foreground-muted" aria-live="polite">
+      {hint}
+    </p>
   {/if}
   {#if error}
     <p id="{id}-error" class="mt-1 text-xs text-danger">{error}</p>

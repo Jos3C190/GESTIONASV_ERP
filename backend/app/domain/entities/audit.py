@@ -23,3 +23,7 @@ class AuditLog:
     status: str = "success"
     metadata: dict[str, object] | None = None
     created_at: datetime | None = None
+    # Quién hizo la acción, resuelto al leer: el usuario y, si está vinculado a un
+    # empleado de la misma empresa del evento, su nombre completo.
+    user_username: str | None = None
+    user_employee_name: str | None = None

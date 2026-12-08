@@ -12,6 +12,7 @@
   import Card from '#lib/components/ui/Card.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import { company } from '#lib/stores/company.svelte.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { queryClient } from '#lib/services/query-client.ts';
@@ -25,6 +26,10 @@
   let resourceFilter = $state('');
   let userFilter = $state('');
   let users = $state<UserOut[]>([]);
+  // Se busca por usuario o correo: la lista crece con la empresa.
+  const userOptions = $derived(
+    users.map((user) => ({ value: user.id, label: user.username, description: user.email }))
+  );
   let startDate = $state('');
   let endDate = $state('');
   let page = $state(1);
@@ -119,6 +124,14 @@
       error = err instanceof HttpError ? err.message : 'No se pudo exportar la bitácora.';
     }
   }
+  /** Quién hizo la acción: el empleado si lo hay, si no el usuario; «Sistema» sin usuario. */
+  function actorTitle(entry: AuditLogOut): string {
+    if (!entry.user_id) return 'Sistema';
+    return entry.user_employee_name || entry.user_username || 'Usuario eliminado';
+  }
+  function actorSubtitle(entry: AuditLogOut): string | null {
+    return entry.user_employee_name && entry.user_username ? `@${entry.user_username}` : null;
+  }
   function formatState(state: Record<string, unknown> | null): string {
     return state ? JSON.stringify(state, null, 2) : '—';
   }
@@ -183,7 +196,9 @@
       (l) =>
         l.action.toLowerCase().includes(q) ||
         (l.resource_type ?? '').toLowerCase().includes(q) ||
-        (l.ip_address ?? '').toLowerCase().includes(q)
+        (l.ip_address ?? '').toLowerCase().includes(q) ||
+        (l.user_username ?? '').toLowerCase().includes(q) ||
+        (l.user_employee_name ?? '').toLowerCase().includes(q)
     );
   });
 
@@ -231,17 +246,20 @@
       {/each}
     </select>
     {#if users.length > 0}
-      <select
-        bind:value={userFilter}
-        onchange={applyFilters}
-        aria-label="Usuario"
-        class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto sm:max-w-56 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
-      >
-        <option value="">Todos los usuarios</option>
-        {#each users as user (user.id)}
-          <option value={user.id}>{user.username}</option>
-        {/each}
-      </select>
+      <div class="w-full min-w-0 sm:w-56">
+        <SmartSelect
+          id="audit-user-filter"
+          ariaLabel="Usuario"
+          placeholder="Todos los usuarios"
+          compact
+          value={userFilter}
+          options={userOptions}
+          onselect={(value) => {
+            userFilter = value;
+            applyFilters();
+          }}
+        />
+      </div>
     {/if}
     <select
       aria-label="Filtrar por resultado"
@@ -337,6 +355,10 @@
               >
               <th
                 class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-foreground-subtle"
+                >Usuario</th
+              >
+              <th
+                class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-foreground-subtle"
                 >Acción</th
               >
               <th
@@ -375,6 +397,12 @@
                   </p>
                   <p class="text-xs text-foreground-subtle">{timeAgo(entry.created_at)}</p></td
                 >
+                <td class="max-w-56 px-5 py-3" data-testid="audit-actor">
+                  <p class="truncate text-sm font-medium text-foreground">{actorTitle(entry)}</p>
+                  {#if actorSubtitle(entry)}
+                    <p class="truncate text-xs text-foreground-subtle">{actorSubtitle(entry)}</p>
+                  {/if}
+                </td>
                 <td class="px-5 py-3"
                   ><span
                     class="{actionBadgeClass(
@@ -494,9 +522,17 @@
         </div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-foreground-subtle">
-            Usuario ID
+            Usuario
           </p>
-          <p class="mt-1 font-mono text-xs text-foreground">{modalEntry.user_id ?? '—'}</p>
+          <p class="mt-1 break-words text-sm text-foreground">{actorTitle(modalEntry)}</p>
+          {#if actorSubtitle(modalEntry)}
+            <p class="break-words text-xs text-foreground-muted">{actorSubtitle(modalEntry)}</p>
+          {/if}
+          {#if modalEntry.user_id}
+            <p class="mt-0.5 break-all font-mono text-[11px] text-foreground-subtle">
+              {modalEntry.user_id}
+            </p>
+          {/if}
         </div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-foreground-subtle">

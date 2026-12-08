@@ -10,6 +10,10 @@
   import Button from '#lib/components/ui/Button.svelte';
   import FormField from '#lib/components/ui/FormField.svelte';
   import {
+    CONFIDENTIALITY_OPTIONS,
+    employeeConfidentialityHelp
+  } from '#lib/features/documents/confidentiality.ts';
+  import {
     CAPTURE_ONLY_CATEGORY_CODES,
     DOCUMENT_ACCEPT,
     DOCUMENT_MAX_BYTES,
@@ -71,6 +75,8 @@
     onclose,
     onfinished
   }: Props = $props();
+  // La visibilidad solo cambia el acceso en el expediente de empleados.
+  const isEmployeeFile = $derived(Boolean(employeeId) && !owner);
   let queue = $state<QueueItem[]>([]);
   let categoryId = $state('');
   let appliedInitialCategoryId = '';
@@ -569,10 +575,10 @@
                   id={`visibility-${item.id}`}
                   label="Visibilidad"
                   value={item.metadata.confidentiality}
-                  options={[
-                    { value: 'restricted', label: 'Restringido' },
-                    { value: 'internal', label: 'Interno' }
-                  ]}
+                  options={CONFIDENTIALITY_OPTIONS}
+                  hint={isEmployeeFile
+                    ? employeeConfidentialityHelp(item.metadata.confidentiality)
+                    : undefined}
                   oninput={(event) =>
                     updateMetadata(item.id, {
                       confidentiality: (event.currentTarget as HTMLSelectElement).value as
@@ -654,10 +660,8 @@
       oninput={(event) =>
         (confidentiality = (event.currentTarget as HTMLSelectElement).value as
           'internal' | 'restricted')}
-      options={[
-        { value: 'restricted', label: 'Restringido' },
-        { value: 'internal', label: 'Interno' }
-      ]}
+      options={CONFIDENTIALITY_OPTIONS}
+      hint={isEmployeeFile ? employeeConfidentialityHelp(confidentiality) : undefined}
     />
   </div>
 

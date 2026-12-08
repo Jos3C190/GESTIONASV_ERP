@@ -12,14 +12,18 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.audit import AuditLog as DomainLog
 from app.infrastructure.models.audit import AuditLog as ORMLog
+from app.infrastructure.models.employee import Employee
+from app.infrastructure.models.user import User
 
 
-def _to_domain(orm: ORMLog) -> DomainLog:
+def _to_domain(
+    orm: ORMLog, username: str | None = None, employee_name: str | None = None
+) -> DomainLog:
     return DomainLog(
         id=orm.id,
         user_id=orm.user_id,
@@ -35,6 +39,30 @@ def _to_domain(orm: ORMLog) -> DomainLog:
         status=orm.status,
         metadata=orm.metadata_,
         created_at=orm.created_at,
+        user_username=username,
+        user_employee_name=employee_name,
+    )
+
+
+def _select_with_actor() -> Any:
+    """El evento con el usuario y su empleado en la empresa del evento.
+
+    El usuario se muestra aunque esté en la papelera: la bitácora es histórica.
+    El empleado se busca solo en la empresa del evento para no revelar el
+    vínculo con otra empresa; un usuario tiene a lo sumo un empleado vigente.
+    """
+    employee_name = Employee.first_name + " " + Employee.last_name
+    return (
+        select(ORMLog, User.username, employee_name)
+        .outerjoin(User, User.id == ORMLog.user_id)
+        .outerjoin(
+            Employee,
+            and_(
+                Employee.user_id == ORMLog.user_id,
+                Employee.company_id == ORMLog.company_id,
+                Employee.deleted_at.is_(None),
+            ),
+        )
     )
 
 
@@ -64,9 +92,9 @@ class SqlAlchemyAuditRepository:
         return _to_domain(orm)
 
     async def get_by_id(self, log_id: uuid.UUID) -> DomainLog | None:
-        result = await self._session.execute(select(ORMLog).where(ORMLog.id == log_id))
-        orm = result.scalar_one_or_none()
-        return _to_domain(orm) if orm is not None else None
+        result = await self._session.execute(_select_with_actor().where(ORMLog.id == log_id))
+        row = result.one_or_none()
+        return _to_domain(row[0], row[1], row[2]) if row is not None else None
 
     @staticmethod
     def _build_conditions(
@@ -130,14 +158,14 @@ class SqlAlchemyAuditRepository:
             end_date=end_date,
         )
 
-        stmt = select(ORMLog)
+        stmt = _select_with_actor()
         if conditions:
             stmt = stmt.where(*conditions)
         stmt = stmt.order_by(ORMLog.created_at.desc(), ORMLog.id.desc()).offset(offset).limit(limit)
 
         result = await self._session.execute(stmt)
-        rows = result.scalars().all()
-        return [_to_domain(o) for o in rows], False
+        rows = result.all()
+        return [_to_domain(orm, username, name) for orm, username, name in rows], False
 
     async def count(
         self,

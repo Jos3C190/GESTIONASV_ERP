@@ -581,6 +581,10 @@ export interface DepartmentBranchAssignmentOut {
 export interface AuditLogOut {
   id: string;
   user_id: string | null;
+  /** Nombre de usuario de quien hizo la acción. */
+  user_username?: string | null;
+  /** Nombre completo del empleado vinculado al usuario en la empresa del evento. */
+  user_employee_name?: string | null;
   company_id: string | null;
   branch_id: string | null;
   action: string;

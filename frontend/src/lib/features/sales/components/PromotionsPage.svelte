@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import { HttpError } from '#lib/api/client.ts';
   import { salesApi } from '#lib/api/sales.ts';
   import { salesPromotionsApi } from '#lib/api/sales-promotions.ts';
@@ -31,6 +32,10 @@
 
   let promotions = $state<SalesPromotion[]>([]);
   let products = $state<{ id: number; label: string }[]>([]);
+  // El catálogo crece con el negocio: el producto se busca por código o nombre.
+  const productOptions = $derived(
+    products.map((item) => ({ value: String(item.id), label: item.label }))
+  );
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let includeEnded = $state(false);
@@ -193,19 +198,19 @@
             {/each}
           </select>
         </label>
-        <label class="text-sm text-foreground-muted"
-          >Producto
-          <select
-            class={inputClass}
-            value={draftProduct}
-            onchange={(e) => (draftProduct = e.currentTarget.value)}
-          >
-            <option value="">Elige el producto</option>
-            {#each products as item (item.id)}
-              <option value={String(item.id)}>{item.label}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="text-sm text-foreground-muted">
+          <label for="promotion-product">Producto</label>
+          <div class="mt-1">
+            <SmartSelect
+              id="promotion-product"
+              ariaLabel="Producto"
+              placeholder="Buscar por código o nombre…"
+              value={draftProduct}
+              options={productOptions}
+              onselect={(value) => (draftProduct = value)}
+            />
+          </div>
+        </div>
         <label class="text-sm text-foreground-muted"
           >Descuento de la promoción (%)
           <input

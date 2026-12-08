@@ -7,6 +7,10 @@
   } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
   import FormField from '#lib/components/ui/FormField.svelte';
+  import {
+    CONFIDENTIALITY_OPTIONS,
+    employeeConfidentialityHelp
+  } from '#lib/features/documents/confidentiality.ts';
   import Modal from '#lib/components/ui/Modal.svelte';
   import type { OwnedDocumentsApi } from '#lib/api/owned-documents.ts';
   import { CAPTURE_ONLY_CATEGORY_CODES } from '#lib/features/documents/document-upload.ts';
@@ -151,10 +155,10 @@
         id="document-edit-confidentiality"
         label="Visibilidad"
         bind:value={confidentiality}
-        options={[
-          { value: 'restricted', label: 'Restringido' },
-          { value: 'internal', label: 'Interno' }
-        ]}
+        options={CONFIDENTIALITY_OPTIONS}
+        hint={document.module === 'employees' && !owner
+          ? employeeConfidentialityHelp(confidentiality)
+          : undefined}
       />
       <FormField
         id="document-edit-tags"
