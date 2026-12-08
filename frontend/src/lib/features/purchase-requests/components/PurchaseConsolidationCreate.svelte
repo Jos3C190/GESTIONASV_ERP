@@ -401,7 +401,7 @@
 <div class="purchase-consolidation-create min-h-full">
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <a href="/purchase-requests" class="text-sm text-primary hover:underline">← Solicitudes y consolidados</a>
+      <a href="/purchase-requests" class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline">← Solicitudes y consolidados</a>
       <h1 class="mt-2 text-xl font-semibold text-foreground">Nuevo consolidado · Borrador</h1>
       <p class="mt-1 text-sm text-foreground-muted">Agrupa solicitudes aprobadas sin cambiar sus cantidades originales.</p>
     </div>

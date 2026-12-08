@@ -90,7 +90,7 @@
 >
 
 <div class="space-y-5">
-  <a class="text-sm text-primary hover:underline" href="/sales/fiscal-documents"
+  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href="/sales/fiscal-documents"
     >← Documentos fiscales</a
   >
   {#if error}

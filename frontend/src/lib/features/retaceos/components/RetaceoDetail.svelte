@@ -230,7 +230,7 @@
 
 <section class="space-y-5">
   <div>
-    <a href="/retaceos" class="text-sm font-medium text-primary hover:underline">
+    <a href="/retaceos" class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline">
       ← Volver a retaceos
     </a>
   </div>

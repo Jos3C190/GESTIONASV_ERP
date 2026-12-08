@@ -1683,8 +1683,13 @@ galería), que es intencional.
   con encabezado que se parte, explorador de documentos con container queries (desbordaba 53 px a 768 px),
   `KebabMenu` táctil hasta `lg`, encabezado y pie fijos en `Modal`, y tablas con ancho mínimo de 44rem en el
   teléfono (`app.css`) para que las columnas no se aplasten.
-- [ ] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
-  traslados, con sus modales.
+- [x] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
+  traslados, con sus modales. Hecho: pestañas fijas (`Tabs` sticky) sin desborde de 8 px, enlaces «Volver» de 32 px
+  en todo el frontend (28 archivos, también compras, ventas y flota), encabezados de detalle que se parten
+  (`flex-wrap` + título `basis-48`), encabezados fijos de editores (17 archivos) con la descripción oculta en el
+  teléfono, chips de categoría del donut y de estado de bodegas, y selector cuadrícula/lista de 32 px. Auditoría
+  de 19 rutas en 375 y 768: sin desborde ni recortes; quedan como SMALL las casillas dentro de su etiqueta y los
+  marcadores del mapa (aceptados).
 - [ ] Paso U4 (compras, PR 4): proveedores, solicitudes, consolidados, cotizaciones, órdenes, compras y retaceos.
 - [ ] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
   promociones, cobros, libros y contingencias, con sus formularios.
@@ -1703,6 +1708,10 @@ galería), que es intencional.
   `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
   (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
   de ruido.
+  (5) U3 en `feature/ux-responsive-inventory` (apilada sobre la de U2). Sigue U4 (compras). Vitest: 2 fallas
+  previas en `SalesDeliveryPanel.test.ts` (entregas parciales de la PR #88; el archivo no se tocó aquí), igual
+  que los 7 tests de backend que tienen develop en rojo. Pregunta abierta a la sesión principal: si se fusionan
+  las PR de UX con develop en rojo; mientras tanto, las PR se abren sin `--auto`.
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
   `frontend` instala dependencias al arrancar y no llega a npm (TLS interceptado); `tar@8.0.2` se bajó en Windows,

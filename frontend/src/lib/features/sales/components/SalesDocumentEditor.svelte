@@ -383,7 +383,7 @@
 </svelte:head>
 
 <div class="space-y-5">
-  <a class="text-sm text-primary hover:underline" href={listPath}
+  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href={listPath}
     >← {isOrder ? 'Pedidos de venta' : 'Cotizaciones de venta'}</a
   >
   <header>

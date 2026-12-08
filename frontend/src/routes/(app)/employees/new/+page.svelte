@@ -24,7 +24,7 @@
 <svelte:head><title>Crear empleado — GestionaSV</title></svelte:head>
 
 <div>
-  <div class="mb-6 flex items-center gap-3">
+  <div class="mb-6 flex flex-wrap items-center gap-3">
     <a href="/employees" class="flex h-8 w-8 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground" aria-label="Volver">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
     </a>

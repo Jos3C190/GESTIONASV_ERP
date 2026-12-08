@@ -121,7 +121,7 @@
     href={trace
       ? `/warehouses/${encodeURIComponent(trace.handling_unit.warehouse_id)}`
       : '/warehouses'}
-    class="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+    class="-my-1.5 inline-flex min-h-8 items-center gap-2 text-sm font-medium text-primary hover:underline"
   >
     <span aria-hidden="true">←</span> Volver a almacenes
   </a>

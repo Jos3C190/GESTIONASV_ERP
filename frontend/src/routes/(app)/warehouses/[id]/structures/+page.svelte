@@ -43,7 +43,7 @@
 
 <div class="space-y-5">
   <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-    <div class="flex min-w-0 items-start gap-3">
+    <div class="flex flex-wrap min-w-0 items-start gap-3">
       <a
         href={`/warehouses/${warehouseId}`}
         class="flex h-8 w-8 flex-none items-center justify-center rounded-md text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"

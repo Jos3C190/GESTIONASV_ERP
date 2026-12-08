@@ -106,7 +106,7 @@
 </script>
 
 <div class="min-h-full">
-  <header class="mb-6 flex items-center gap-3 border-b border-border pb-4">
+  <header class="mb-6 flex flex-wrap items-center gap-3 border-b border-border pb-4">
     <a
       href="/purchase-requests"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"
@@ -124,7 +124,7 @@
         <path d="M19 12H5M12 19l-7-7 7-7" />
       </svg>
     </a>
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1 basis-48">
       <h1 class="text-xl font-semibold text-foreground">Detalle de solicitud de compra</h1>
       <p class="mt-1 text-sm text-foreground-muted">Información registrada y líneas solicitadas.</p>
     </div>

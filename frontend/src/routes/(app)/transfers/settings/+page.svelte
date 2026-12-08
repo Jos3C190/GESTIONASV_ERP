@@ -83,7 +83,7 @@
   </div>
 {:else}
   <div class="space-y-5">
-    <a href="/transfers" class="back">← Traslados</a>
+    <a href="/transfers" class="-my-1.5 inline-flex min-h-8 items-center back">← Traslados</a>
     <header>
       <h1 class="page-title-echo text-2xl font-bold tracking-tight text-foreground">
         Reglas de traslados

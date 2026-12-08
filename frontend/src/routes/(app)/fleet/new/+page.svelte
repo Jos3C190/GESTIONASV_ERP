@@ -5,7 +5,7 @@
 <svelte:head><title>Nuevo vehículo — GestionaSV</title></svelte:head>
 
 <div class="page">
-  <a class="back" href="/fleet">← Flota</a>
+  <a class="-my-1.5 inline-flex min-h-8 items-center back" href="/fleet">← Flota</a>
   <h1 class="page-title-echo">Nuevo vehículo</h1>
   <p>Al registrarlo queda disponible en su sucursal base y habilitado para traslados.</p>
   <VehicleForm mode="create" />

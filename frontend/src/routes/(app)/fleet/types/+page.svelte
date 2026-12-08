@@ -97,7 +97,7 @@
   </div>
 {:else}
   <div class="space-y-5">
-    <a href="/fleet" class="text-sm text-foreground-muted hover:text-foreground">← Flota</a>
+    <a href="/fleet" class="-my-1.5 inline-flex min-h-8 items-center text-sm text-foreground-muted hover:text-foreground">← Flota</a>
     <header class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
         <h1 class="page-title-echo text-2xl font-bold tracking-tight text-foreground">
