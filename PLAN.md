@@ -1759,10 +1759,16 @@ Pasos:
   `seed_grupo_lorena_fleet_suppliers` (siempre activo) crea solo la gasolinera y el taller con NIT y NRC; no
   inventa cargas, porque el seed de operaciones está apagado en local y el gasto con CCF se registra en vivo
   en la demo.
+- [x] Paso F6: PR #97 fusionada en develop. Prueba en vivo en la base local (pedido del usuario, quedan como
+  ejemplo para la demo): carga de combustible de VEH-HQ-01 con CCF de imprenta 4521 ($160.00) y orden de taller
+  con CCF electrónico ($226.00); ambas salen en el libro de compras y el anexo 3 de diciembre (crédito $43.04).
+- [x] Paso F7: rama `feature/fleet-fuel-responsive`. La tabla de cargas ensanchaba la página porque la columna
+  implícita del grid `.panel` de `VehicleFuelPanel.svelte` crecía con la tabla; ahora es `minmax(0, 1fr)` y la
+  tabla se desplaza dentro de su caja. Verificado sin desborde a 375, 768 y 1234 px en todas las pestañas.
 
 ## Estado actual
 
-- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
+- **Gastos de flota en el libro de compras (08/12/2026)**: fusionado (#97); arreglo del desborde de Combustible en `feature/fleet-fuel-responsive`, PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
