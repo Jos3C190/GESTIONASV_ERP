@@ -1688,6 +1688,15 @@ galería), que es intencional.
 
 ## Estado actual
 
+- **Pendiente para el 08/12/2026: gastos de flota en el libro de compras.** La demo con el cliente es el miércoles
+  09/12/2026 y el cliente tiene flota propia. Hoy las cargas de combustible (`fleet_fuel_logs`), las órdenes de
+  taller (`fleet_maintenance_orders`) y los costos (`fleet_costs`) solo alimentan el reporte de costos: no guardan
+  tipo de documento, número, número de control ni IVA, y el libro de compras solo lee `purchases`
+  (`fiscal_book_repository.py`). Plan: marcar el gasto «con documento fiscal» y capturar tipo (factura / CCF),
+  número, control, gravado, exento e IVA (FOVIAL y COTRANS del combustible van como no sujeto/exento), y sumarlos
+  al libro de compras y al anexo del F-07. Hacerlo en su propia PR después de #96 y de las PR de UX #90–#95, con
+  pruebas de backend y vitest. Antes de empezar, escribir los pasos en este plan.
+
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
   decisión del 05/12 en `docs/ers-v1/decisiones-arquitectura.md`). Rama `feature/fix-develop-ci`:
