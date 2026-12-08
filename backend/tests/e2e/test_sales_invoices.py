@@ -129,16 +129,20 @@ async def _process(document_id: str) -> None:
 
 
 async def _confirmed_order(
-    client: AsyncClient, stock: str = "5"
+    client: AsyncClient, stock: str = "5", *, deliver: bool = False
 ) -> tuple[dict[str, str], dict, uuid.UUID]:
+    """Pedido de 2 unidades confirmado; ``deliver`` deja que la salida automática lo entregue."""
     admin, body, _unit = await _setup(client)
     await _stock(admin, body, stock)
     company_id = uuid.UUID(admin["X-Company-ID"])
     point = await _issuer(company_id, uuid.UUID(str(body["branch_id"])))
     order = await _create(client, admin, _order_body(body, "2"))
-    # Sin entregar: estas pruebas facturan y cancelan un pedido con la reserva viva.
-    async with auto_delivery_off():
+    if deliver:
         confirmed = await _order_act(client, admin, order, "confirm")
+    else:
+        # Sin entregar: la mayoría factura y cancela un pedido con la reserva viva.
+        async with auto_delivery_off():
+            confirmed = await _order_act(client, admin, order, "confirm")
     assert confirmed.status_code == 200, confirmed.text
     return admin, confirmed.json(), point
 
