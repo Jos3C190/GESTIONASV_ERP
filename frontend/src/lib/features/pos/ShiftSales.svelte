@@ -98,7 +98,7 @@
             {#if canReprint && PRINTABLE.includes(sale.document_status)}
               <button
                 type="button"
-                class="rounded-md px-2 py-1 text-xs font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40"
+                class="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40"
                 disabled={reprinting !== null}
                 aria-label={`Reimprimir el tiquete de ${sale.code}`}
                 onclick={() => reprint(sale)}

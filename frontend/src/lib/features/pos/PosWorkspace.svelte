@@ -210,7 +210,7 @@
         {:else if shift.status === 'open' && canSell && view === 'return'}
           <ReturnPanel {shift} />
         {:else}
-          <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             <section
               class="rounded-xl border border-border bg-surface p-5"
               aria-labelledby="shift-title"
