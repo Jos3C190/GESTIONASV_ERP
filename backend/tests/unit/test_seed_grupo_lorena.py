@@ -27,6 +27,7 @@ def test_follow_ups_run_fleet_automatically_and_operations_only_on_request() -> 
         "seed.catalog.soft_flour_units",
         "seed.grupo_lorena.fleet",
         "seed.grupo_lorena.fiscal_issuer",
+        "seed.grupo_lorena.fleet_suppliers",
         "seed.grupo_lorena.customers",
         "seed.grupo_lorena.privacy_notice",
         "seed.grupo_lorena.price_lists",
@@ -39,6 +40,7 @@ def test_follow_ups_run_fleet_automatically_and_operations_only_on_request() -> 
     enabled = {step.key: step.enabled for step in seed_data.FOLLOW_UPS}
     assert enabled["seed.grupo_lorena.fleet"]() is True
     assert enabled["seed.grupo_lorena.fiscal_issuer"]() is True
+    assert enabled["seed.grupo_lorena.fleet_suppliers"]() is True
 
 
 def test_only_the_compose_entrypoint_runs_the_follow_ups(monkeypatch) -> None:
@@ -174,3 +176,16 @@ def test_demo_sales_need_the_flag_and_never_run_in_production(monkeypatch) -> No
     assert seed_data.demo_sales_enabled() is True
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert seed_data.demo_sales_enabled() is False
+
+
+def test_fleet_suppliers_carry_the_ids_a_ccf_needs() -> None:
+    from seed.seed_grupo_lorena_fleet_suppliers import FLEET_SUPPLIERS
+
+    assert [item.code for item in FLEET_SUPPLIERS] == ["FLOTA-GAS-01", "FLOTA-TAL-01"]
+    for item in FLEET_SUPPLIERS:
+        # Los mismos límites que valida el CCF: NIT de 14 dígitos y NRC de hasta 14, sin guiones.
+        assert item.nit.isdigit()
+        assert len(item.nit) == 14
+        assert item.nrc.isdigit()
+        assert 1 <= len(item.nrc) <= 14
+        assert item.legal_name.startswith(item.name)

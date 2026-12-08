@@ -66,8 +66,19 @@ documento** en Compras pendientes) pide:
   industria (como una panadería) 1 · 1 · 1 · 5, comercio 1 · 1 · 2 · 5, agropecuaria
   1 · 1 · 3 · 5 y servicios 1 · 2 · 4 · 2 (gasto de administración).
 
-Los montos salen de la compra: gravado (líneas con IVA), exento (sin IVA) y crédito fiscal. Los
-gastos de flota y los generales todavía no entran al libro de compras.
+Los montos salen de la compra: gravado (líneas con IVA), exento (sin IVA) y crédito fiscal.
+
+**Gastos de flota.** Una carga de combustible, el cierre de un servicio de taller o un costo de
+flota (seguro, lavado, peaje…) entran al libro de compras y al anexo 3 cuando el proveedor entregó
+**crédito fiscal (CCF)**. En el formulario del gasto se marca «El proveedor entregó crédito fiscal
+(CCF)» y se captura el documento: imprenta o DTE (con número de control y sello), número, fecha y el
+proveedor como aparece en el CCF; si el gasto tiene un proveedor del catálogo, se propone su nombre
+y su NRC o NIT. El total del gasto se separa solo en no sujeto, gravado sin IVA e IVA; en
+combustible, FOVIAL y COTRANS ($0.30 por galón) se proponen como no sujeto. Las tres cifras deben
+sumar el total y el IVA ser el 13 % del gravado. Con factura de consumidor final no se marca: no da
+crédito fiscal y el gasto queda solo en los costos de la flota. En las listas de flota, el gasto
+con CCF lleva la insignia «CCF». Si el gasto se anula, sale del libro; si el mes del CCF está cerrado, el gasto no se puede anular ni corregir. Los gastos
+generales todavía no entran al libro de compras.
 
 ## 5. Lo que no cubre
 

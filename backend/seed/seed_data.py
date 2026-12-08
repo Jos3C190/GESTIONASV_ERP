@@ -15,6 +15,8 @@ its next start:
   vehicle and driver has its documents; while the document storage or the
   antivirus is unavailable the vehicles are assigned with a recorded exception
   and the next start retries the documents;
+* the fleet's gas station and workshop with their NIT and NRC, so a CCF can name them
+  (``seed_grupo_lorena_fleet_suppliers``);
 * the DTE issuer in simulated mode (``seed_grupo_lorena_fiscal``): fiscal profile,
   economic activities, one establishment per branch with its point of sale and the
   documents a bakery issues;
@@ -86,9 +88,7 @@ def demo_operations_enabled() -> bool:
 def demo_pos_enabled() -> bool:
     """Roosevelt till is opt-in; production requires the one-time live QA flag."""
     production = os.environ.get("ENVIRONMENT", "development").strip().casefold() == "production"
-    return _flag("SEED_DEMO_POS") and (
-        not production or _flag("ALLOW_PRODUCTION_DEMO_SEEDS")
-    )
+    return _flag("SEED_DEMO_POS") and (not production or _flag("ALLOW_PRODUCTION_DEMO_SEEDS"))
 
 
 def demo_sales_enabled() -> bool:
@@ -108,6 +108,12 @@ async def _fleet() -> bool:
     from seed.seed_grupo_lorena_fleet import seed as seed_fleet
 
     return await seed_fleet()
+
+
+async def _fleet_suppliers() -> bool:
+    from seed.seed_grupo_lorena_fleet_suppliers import seed as seed_fleet_suppliers
+
+    return await seed_fleet_suppliers()
 
 
 async def _fiscal_issuer() -> bool:
@@ -187,6 +193,7 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.catalog.soft_flour_units", "2026-11-14-v1", _soft_flour_units),
     FollowUp("seed.grupo_lorena.fleet", "2026-11-14-v1", _fleet),
     FollowUp("seed.grupo_lorena.fiscal_issuer", "2026-11-15-v1", _fiscal_issuer),
+    FollowUp("seed.grupo_lorena.fleet_suppliers", "2026-12-08-v1", _fleet_suppliers),
     FollowUp("seed.grupo_lorena.customers", "2026-11-16-v1", _customers),
     FollowUp("seed.grupo_lorena.privacy_notice", "2026-11-16-v1", _privacy_notice),
     FollowUp("seed.grupo_lorena.price_lists", "2026-11-16-v2", _price_lists),

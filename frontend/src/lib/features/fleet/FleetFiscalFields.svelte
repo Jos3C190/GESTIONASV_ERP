@@ -187,13 +187,24 @@
   input:not([type='checkbox']),
   select {
     width: 100%;
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid rgb(var(--border));
     border-radius: 8px;
     background: rgb(var(--surface));
     color: rgb(var(--foreground));
-    font-size: 13px;
+    font-size: 16px;
+  }
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+  @media (min-width: 768px) {
+    input:not([type='checkbox']),
+    select {
+      min-height: 38px;
+      font-size: 13px;
+    }
   }
   .hint {
     margin: 0;

@@ -1750,15 +1750,19 @@ Pasos:
 - [x] Paso F3: libro y F-07. `_purchase_rows` suma las filas de flota vigentes; la línea muestra el origen
   (combustible, taller, costo) en lugar del código de compra. Verificar: e2e del mes con una compra y un gasto de
   flota (libro, anexo 3, crédito del resumen) y que lo anulado no aparece.
-- [ ] Paso F4: frontend. Componente `FleetFiscalFields.svelte` en las tres pantallas, insignia «CCF» en las
-  listas y origen en `FiscalBooksPage`. Verificar: vitest, svelte-check y prueba en el navegador a 375 px y
-  escritorio.
-- [ ] Paso F5: datos demo (una carga y un servicio con CCF en el mes) y nota en el manual. Verificar: el libro
-  del mes en la demo muestra las filas de flota.
+- [x] Paso F4: frontend. Componente `FleetFiscalFields.svelte` (sección opcional «El proveedor entregó crédito
+  fiscal (CCF)») en combustible, cierre de taller y costos; insignia «CCF» en las listas. El libro no muestra
+  el origen (la línea del libro no lleva código), así que `FiscalBooksPage` no cambia. Verificado: vitest,
+  svelte-check y navegador a 375 px (una columna, campos de 44 px y 16 px) y escritorio; el proveedor del
+  catálogo propone razón social y NRC.
+- [x] Paso F5: proveedores demo y nota en el manual (`docs/ers-v1/manual-libros-iva.md`). Decisión: el seed
+  `seed_grupo_lorena_fleet_suppliers` (siempre activo) crea solo la gasolinera y el taller con NIT y NRC; no
+  inventa cargas, porque el seed de operaciones está apagado en local y el gasto con CCF se registra en vivo
+  en la demo.
 
 ## Estado actual
 
-- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: F4. Demo con el cliente (tiene flota) el 09/12/2026.
+- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
