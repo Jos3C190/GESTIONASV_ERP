@@ -5,7 +5,9 @@ Integración segura de agente conversacional para GESTIONASV_ERP.
 
 from __future__ import annotations
 
+import asyncio
 import os
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +15,11 @@ import boto3
 import structlog
 from botocore.exceptions import ClientError
 from dotenv import find_dotenv, load_dotenv
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+
+from app.api.v1.deps import CurrentUser, get_audit_service, require_permission
+from app.application.audit.audit_service import AuditService
 
 # Cargar .env buscando en cwd, padres y raíz del proyecto
 load_dotenv(find_dotenv(usecwd=True))
@@ -58,11 +63,29 @@ def get_bedrock_runtime_client() -> Any:
         ) from exc
 
 
-@router.post("/chat", response_model=ChatResponse)
-async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
+def _company_from(request: Request) -> uuid.UUID | None:
+    raw = request.headers.get("X-Company-ID")
+    try:
+        return uuid.UUID(raw) if raw else None
+    except ValueError:
+        return None
+
+
+@router.post(
+    "/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(require_permission("ai_assistant:use"))],
+)
+async def chat_with_erp_agent(
+    payload: ChatRequest,
+    request: Request,
+    current: CurrentUser,
+    audit: AuditService = Depends(get_audit_service),
+) -> ChatResponse:
     """
     Endpoint principal para interactuar con el Asistente de IA del ERP.
-    Todas las peticiones pasan a través de Amazon Bedrock Guardrails.
+    Todas las peticiones pasan a través de Amazon Bedrock Guardrails. Pide sesión y el permiso
+    ``ai_assistant:use``; cada consulta respondida queda en la bitácora sin guardar su texto.
     """
     guardrail_id = os.getenv("BEDROCK_GUARDRAIL_ID")
     guardrail_version = os.getenv("BEDROCK_GUARDRAIL_VERSION", "DRAFT")
@@ -84,7 +107,9 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
     logger.info("ai.chat_request_received", length=len(payload.message))
 
     try:
-        response = client.converse(
+        # boto3 es síncrono: la llamada corre en un hilo para no bloquear el servidor.
+        response = await asyncio.to_thread(
+            client.converse,
             modelId=model_id,
             messages=[{"role": "user", "content": [{"text": payload.message}]}],
             guardrailConfig={
@@ -102,10 +127,24 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
         intervened = stop_reason == "guardrail_intervened"
 
         if intervened:
-            logger.warn("ai.guardrail_intervened", stop_reason=stop_reason)
+            logger.warning("ai.guardrail_intervened", stop_reason=stop_reason)
         else:
             logger.info("ai.query_processed_successfully")
 
+        await audit.record(
+            action="AI_CHAT",
+            user_id=current.id,
+            company_id=_company_from(request),
+            resource_type="ai_assistant",
+            metadata={
+                "model": model_id,
+                "stop_reason": stop_reason,
+                "guardrail_intervened": intervened,
+                "message_length": len(payload.message),
+            },
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
         return ChatResponse(
             reply=output_content,
             guardrail_intervened=intervened,

@@ -1701,7 +1701,10 @@ galería), que es intencional.
   - `ai_assistant.py` (#88): ruff y mypy (imports, `raise … from`, `logger.exception`, tipo de retorno).
   - Security gate: no era la imagen OCR sino `cross-spawn` 7.1.0 (CVE-2026-137197, HIGH) en
     `frontend/pnpm-lock.yaml`; el override sube a 7.1.1 (lock regenerado desde Windows).
-  - Pendiente de revisar aparte: `/ai/chat` no tiene `require_permission` ni bitácora.
+  - `/ai/chat` (pedido del usuario: «también arregla los errores que encontraste»): ahora pide sesión y
+    `ai_assistant:use` (catálogo + migración 0151, solo `SUPER_ADMIN`), registra `AI_CHAT` en la bitácora sin el
+    texto de la consulta y llama a Bedrock con `asyncio.to_thread` (boto3 bloqueaba el loop). Pruebas en
+    `tests/e2e/test_ai_assistant.py`. Ojo: quien use la demo en AWS necesita iniciar sesión y correr la migración.
 
 - **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». Paso en curso: U0/U1.
 
