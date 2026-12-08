@@ -17,7 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, text
 
 from tests.e2e.sales_quote_flow import order_from_quote
-from tests.e2e.test_sales_deliveries import _seed_receipt
+from tests.e2e.test_sales_deliveries import _seed_receipt, auto_delivery_off
 from tests.e2e.test_sales_quotations import AUTHORIZER, SELLER, _act, _post, _setup, _with_policy
 
 pytestmark = pytest.mark.e2e
@@ -147,6 +147,11 @@ async def _order_act(
 
 
 async def test_reservation_confirm_cancel_and_concurrency(e2e_client: AsyncClient) -> None:
+    async with auto_delivery_off():
+        await _reservation_confirm_cancel_and_concurrency(e2e_client)
+
+
+async def _reservation_confirm_cancel_and_concurrency(e2e_client: AsyncClient) -> None:
     admin, body, _unit = await _setup(e2e_client)
     item_id = await _stock(admin, body, "5")
     company_id = uuid.UUID(admin["X-Company-ID"])
@@ -320,7 +325,8 @@ async def test_invoiced_order_cannot_be_cancelled(e2e_client: AsyncClient) -> No
     await _stock(admin, body, "2")
     company_id = uuid.UUID(admin["X-Company-ID"])
     order = await _create(e2e_client, admin, _order_body(body, "1"))
-    order = (await _order_act(e2e_client, admin, order, "confirm")).json()
+    async with auto_delivery_off():
+        order = (await _order_act(e2e_client, admin, order, "confirm")).json()
 
     # Un intento fallido no cuenta como facturado.
     await _fiscal_document(company_id, order, "failed")
