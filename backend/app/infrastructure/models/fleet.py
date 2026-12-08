@@ -913,7 +913,10 @@ class FleetInspectionResultModel(UUIDPKMixin, TimestampMixin, Base):
     is_critical: Mapped[bool] = mapped_column(Boolean, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     notes: Mapped[str | None] = mapped_column(String(500))
-    photo_url: Mapped[str | None] = mapped_column(String(2048))
+    #: Fotos de la falla, en el orden en que se tomaron (hasta 5, migración 0154).
+    photo_urls: Mapped[list[str]] = mapped_column(
+        ARRAY(String(2048)), nullable=False, server_default="{}"
+    )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[uuid.UUID | None] = _user_fk()
     resolution: Mapped[str | None] = mapped_column(String(500))

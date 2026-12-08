@@ -1785,6 +1785,11 @@ Pasos:
   Hecho. El selector de existentes ofrece solo reportes de accidente, «Otros» y la póliza. Probado en vivo en
   VEH-HQ-01: accidente con dos fotos subidas a la vez y la póliza; en el seguimiento se quitó la póliza y se
   subió el parte policial en PDF. Sin desborde a 375 px. Base local migrada a 0153.
+- [ ] Paso F12 (pedido del usuario, 08/12/2026): varias fotos por falla en la inspección. Migración 0154:
+  `fleet_inspection_results.photo_url` pasa a `photo_urls` (hasta 5; copia la foto actual; el downgrade se niega si
+  hay más de una). API `photo_urls` en la respuesta de cada punto y en el detalle; cada URL se valida y se liga como
+  antes. Frontend: varias `ImageUpload` por falla y «Ver foto N» en el detalle. Verificar: pytest e2e y migración,
+  vitest, navegador con dos fotos.
 
 ## Estado actual
 
