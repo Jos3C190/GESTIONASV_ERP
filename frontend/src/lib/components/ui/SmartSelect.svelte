@@ -45,6 +45,8 @@
   let root: HTMLDivElement;
   let anchor = $state<HTMLDivElement>();
   let listbox = $state<HTMLDivElement>();
+  // El botón para limpiar solo ocupa espacio cuando hay algo elegido.
+  const clearable = $derived(Boolean(value) && !disabled);
   const describedBy = $derived(
     [describedby ?? '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined
   );
@@ -140,10 +142,10 @@
       }}
       onkeydown={keydown}
       class="w-full border border-border bg-surface text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 {compact
-        ? 'h-10 rounded-md px-2.5 pr-16 text-base sm:h-8 sm:text-[13px]'
-        : 'min-h-11 rounded-lg px-3 py-2.5 pr-[4.5rem] text-base sm:min-h-0 sm:text-sm'}"
+        ? `h-10 rounded-md px-2.5 text-[13px] sm:h-8 ${clearable ? 'pr-16' : 'pr-9'}`
+        : `min-h-11 rounded-lg px-3 py-2.5 text-base sm:min-h-0 sm:text-sm ${clearable ? 'pr-[4.5rem]' : 'pr-10'}`}"
     />
-    {#if value && !disabled}<button
+    {#if clearable}<button
         type="button"
         aria-label={`Limpiar ${ariaLabel || label || 'selección'}`}
         class="absolute right-8 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle hover:bg-surface-hover hover:text-foreground"

@@ -1832,7 +1832,14 @@ Pasos:
   16 px y 44 px de alto en el teléfono (sin zoom en iOS), Tab cierra la lista, la opción activa se desplaza a la
   vista y la lista lleva nombre. Helper `lib/features/drivers/options.ts` (nombre + código de empleado). Verificar:
   vitest de `SmartSelect` y de cada pantalla cambiada, svelte-check y eslint.
-- [ ] Paso B4: lint, svelte-check, vitest, pytest; navegador (claro y oscuro, 375 px y escritorio); PR a develop.
+- [x] Paso B4: lint, svelte-check, vitest, pytest; navegador (claro y oscuro, 375 px y escritorio); PR #100 a
+  develop. Revisado en el navegador desde el worktree (backend en 8001, frontend en 5174, misma base de desarrollo):
+  bitácora (columna, filtro y detalle), «Agregar al expediente» (ayuda de Interno y Restringido), conductor en
+  asignación, combustible e incidentes, producto de promociones, unidades de Hacienda y responsable de privacidad.
+  Arreglo encontrado ahí: el filtro compacto usaba 16 px y reservaba el espacio del botón «limpiar» sin selección,
+  y cortaba «Todos los usuarios» a 375 px; ahora usa 13 px como los filtros vecinos y el espacio solo con selección.
+  Seguimiento: sin unidades con posición en la base local, el selector sale deshabilitado (la elección la cubre
+  vitest). No se guardó nada en esas pantallas.
 
 ### Análisis: ¿select nativo o con búsqueda? (Paso B3)
 
