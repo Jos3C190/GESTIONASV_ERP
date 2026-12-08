@@ -1703,7 +1703,11 @@ galería), que es intencional.
   77 px a 768 (vitest en `FiscalDocumentList.test.ts`); líneas del pedido y la cotización en 2 columnas hasta `lg`
   (a 768 el producto se recortaba); botón de renta por defecto (libros) y miga del estado de cuenta de 32 px.
   Auditoría de 22 rutas en 375 y 768 sin desborde ni recortes; quedan como SMALL los enlaces dentro de tablas.
-- [ ] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos.
+- [x] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos. Hecho: auditoría de las 5
+  rutas en 375, 768 y 1280 sin desborde ni recortes (la caja y la devolución ya usaban `minmax(0,1fr)` desde V6);
+  rejilla del resumen del turno con columna base y botón «Reimprimir» de 32 px. Los diálogos heredan lo de `Modal`
+  (U1). Sin verificar en el navegador: la pantalla de venta con turno abierto, porque CAJA-01 la usa la cajera
+  demo y su contraseña solo está en `.env` (no se lee); queda para que alguien la revise con esa sesión.
 - [ ] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento.
 - [ ] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan.
 
@@ -1718,7 +1722,7 @@ galería), que es intencional.
   `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
   (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
   de ruido.
-  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales`. Sigue U6 (POS). Vitest: 2 fallas
+  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales` (PR #93); U6 en `feature/ux-responsive-pos`. Sigue U7 (flota). Vitest: 2 fallas
   previas en `SalesDeliveryPanel.test.ts` (entregas parciales de la PR #88; el archivo no se tocó aquí), igual
   que los 7 tests de backend que tienen develop en rojo. Pregunta abierta a la sesión principal: si se fusionan
   las PR de UX con develop en rojo; mientras tanto, las PR se abren sin `--auto`.
