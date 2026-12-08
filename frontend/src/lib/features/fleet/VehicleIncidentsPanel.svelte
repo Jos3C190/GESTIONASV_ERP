@@ -326,10 +326,22 @@
           {#if incident.status === 'closed'}
             <small>Cerrado por {incident.closed_by_name ?? '—'}: {incident.resolution}</small>
           {/if}
+          {#if incident.documents.length}
+            <ul class="attachments" aria-label="Adjuntos del incidente">
+              <li class="attachments-label">Adjuntos</li>
+              {#each incident.documents as document (document.id)}
+                <li>
+                  <ReceiptLink
+                    vehicleId={vehicle.id}
+                    documentId={document.id}
+                    label={document.title}
+                    chip
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/if}
           <div class="row-actions">
-            {#each incident.documents as document (document.id)}
-              <ReceiptLink vehicleId={vehicle.id} documentId={document.id} label={document.title} />
-            {/each}
             {#if canRecord}
               <button
                 type="button"
@@ -628,7 +640,7 @@
     gap: 10px;
     list-style: none;
   }
-  .incidents li {
+  .incidents > li {
     display: grid;
     gap: 4px;
     padding: 12px 14px;
@@ -666,6 +678,22 @@
   .closed {
     background: rgb(var(--surface-hover));
     color: rgb(var(--foreground-muted));
+  }
+  .attachments {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .attachments li {
+    max-width: 100%;
+  }
+  .attachments-label {
+    color: rgb(var(--foreground-muted));
+    font-size: 12px;
   }
   .row-actions {
     display: flex;

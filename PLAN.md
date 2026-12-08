@@ -1795,6 +1795,9 @@ Pasos:
 - [x] Paso F13 (pedido del usuario, 08/12/2026): en el detalle de la inspección las fotos se ven como
   miniaturas separadas «Foto N» (`InspectionPhotos.svelte`) que se abren en una pestaña nueva; antes eran
   enlaces «Ver foto 1Ver foto 2» pegados. Prueba: `InspectionPhotos.test.ts`, navegador con tres fotos.
+- [x] Paso F14 (pedido del usuario, 08/12/2026): los adjuntos del incidente van en su propio grupo
+  «Adjuntos» como etiquetas (`ReceiptLink` con `chip`), separados de «Dar seguimiento». Navegador: los tres
+  adjuntos piden su enlace (200) y abren pestaña nueva. Se corrigió el tipado de `InspectionPhotos.test.ts`.
 
 ## Estado actual
 

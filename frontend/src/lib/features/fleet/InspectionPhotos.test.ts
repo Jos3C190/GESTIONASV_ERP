@@ -10,12 +10,12 @@ describe('InspectionPhotos', () => {
       urls: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
       item: 'Espejos'
     });
-    const links = screen.getAllByRole('link');
-    expect(links).toHaveLength(2);
-    expect(links[1].getAttribute('href')).toBe('https://cdn.test/b.jpg');
-    expect(links[1].getAttribute('target')).toBe('_blank');
-    expect(links[1].getAttribute('rel')).toContain('noopener');
-    expect(links[1].textContent?.trim()).toBe('Foto 2');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    const second = screen.getByRole('link', { name: /Abrir foto 2 de Espejos/ });
+    expect(second.getAttribute('href')).toBe('https://cdn.test/b.jpg');
+    expect(second.getAttribute('target')).toBe('_blank');
+    expect(second.getAttribute('rel')).toContain('noopener');
+    expect(second.textContent?.trim()).toBe('Foto 2');
     expect(screen.getByRole('list', { name: 'Fotos de Espejos' })).toBeTruthy();
   });
 
