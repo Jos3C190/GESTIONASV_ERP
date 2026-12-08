@@ -305,7 +305,7 @@
 </script>
 
 <div class="min-h-full">
-  <header class="mb-6 flex items-center gap-3 border-b border-border pb-4">
+  <header class="mb-6 flex flex-wrap items-center gap-3 border-b border-border pb-4">
     <a
       href={`/purchase-requests/${requestId}`}
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"

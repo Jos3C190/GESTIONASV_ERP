@@ -330,7 +330,7 @@
           <button
             type="button"
             onclick={() => (statusFilter = option[0] as typeof statusFilter)}
-            class="rounded-full border px-3 py-1.5 text-xs font-medium transition-colors {statusFilter ===
+            class="min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0 {statusFilter ===
             option[0]
               ? 'border-primary bg-primary/10 text-primary'
               : 'border-border bg-surface text-foreground-muted hover:bg-surface-hover'}"
@@ -359,14 +359,14 @@
         <div class="flex rounded-lg border border-border p-0.5">
           <button
             type="button"
-            class="rounded-md px-2.5 py-1.5 text-xs {viewMode === 'grid'
+            class="min-h-8 rounded-md px-2.5 py-1.5 text-xs lg:min-h-0 {viewMode === 'grid'
               ? 'bg-primary/10 text-primary'
               : 'text-foreground-muted'}"
             onclick={() => (viewMode = 'grid')}>Cuadrícula</button
           >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1.5 text-xs {viewMode === 'list'
+            class="min-h-8 rounded-md px-2.5 py-1.5 text-xs lg:min-h-0 {viewMode === 'list'
               ? 'bg-primary/10 text-primary'
               : 'text-foreground-muted'}"
             onclick={() => (viewMode = 'list')}>Lista</button

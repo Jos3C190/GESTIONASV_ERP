@@ -343,7 +343,7 @@
   <div>
     <a
       href={orderId ? `/purchase-orders/${orderId}` : '/purchase-orders'}
-      class="text-sm font-medium text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline"
     >
       ← Volver a orden de compra
     </a>

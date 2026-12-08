@@ -171,7 +171,7 @@
   <header>
     <a
       href="/sales/price-lists"
-      class="text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
       >← Listas de precios</a
     >
     <div class="mt-1 flex flex-wrap items-center gap-2">

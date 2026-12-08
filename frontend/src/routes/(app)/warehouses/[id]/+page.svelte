@@ -242,7 +242,7 @@
 
 <div>
   <!-- Header con back -->
-  <div class="mb-6 flex items-center gap-3">
+  <div class="mb-6 flex flex-wrap items-center gap-3">
     <a
       href="/warehouses"
       class="flex h-8 w-8 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
@@ -261,7 +261,7 @@
         ><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg
       >
     </a>
-    <div class="flex-1">
+    <div class="min-w-0 flex-1 basis-48">
       <h1 class="text-xl font-bold text-foreground">Detalle del almacén</h1>
       <p class="text-sm text-foreground-muted">Información completa del almacén.</p>
     </div>
@@ -388,7 +388,7 @@
                 {#if warehouse.branchId}
                   <button
                     onclick={() => warehouse && goto(`/branches/${warehouse.branchId}`)}
-                    class="hover:text-primary transition-colors underline-offset-2 hover:underline"
+                    class="-my-1.5 inline-flex min-h-8 items-center hover:text-primary transition-colors underline-offset-2 hover:underline"
                     >{warehouse.branchName}</button
                   >
                 {:else}

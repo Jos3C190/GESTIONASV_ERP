@@ -74,7 +74,7 @@
 >
 
 <div class="min-h-full">
-  <header class="mb-6 flex items-center gap-3 border-b border-border pb-4 pt-5 md:pt-8">
+  <header class="mb-6 flex flex-wrap items-center gap-3 border-b border-border pb-4 pt-5 md:pt-8">
     <button
       type="button"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
@@ -94,9 +94,9 @@
         ><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg
       >
     </button>
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1 basis-48">
       <h1 class="text-xl font-bold text-foreground">Detalle del proveedor</h1>
-      <p class="text-sm text-foreground-muted">
+      <p class="hidden text-sm text-foreground-muted sm:block">
         Información comercial, fiscal y operativa completa.
       </p>
     </div>

@@ -113,7 +113,7 @@
         {#each segments as segment (segment.id ?? segment.label)}
           {#if segment.filterable}<button
               type="button"
-              class="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-surface-hover focus:outline-none focus:ring-1 focus:ring-primary"
+              class="flex min-h-9 w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-surface-hover lg:min-h-0 focus:outline-none focus:ring-1 focus:ring-primary"
               onclick={() => choose(segment)}
               title={`Filtrar por ${segment.label}`}
               ><span

@@ -165,7 +165,7 @@
 >
 
 <div class="space-y-5">
-  <a class="text-sm text-primary hover:underline" href="/sales/quotations"
+  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href="/sales/quotations"
     >← Cotizaciones de venta</a
   >
   {#if error}

@@ -612,7 +612,7 @@
   <div>
     <a
       href={retaceoId ? `/retaceos/${retaceoId}` : '/retaceos'}
-      class="text-sm font-medium text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline"
     >
       ← Volver al retaceo
     </a>

@@ -137,7 +137,9 @@
           kr.width &&
           kr.right > r.right + 2 &&
           w.getComputedStyle(k).textOverflow !== 'ellipsis' &&
-          !k.closest('[class*=truncate]')
+          !k.closest('[class*=truncate]') &&
+          // A child inside its own scroll container (a table that scrolls) is not clipped.
+          scrollAncestor(k) === el
         );
       });
       if (kids.length) clips.push(`${describe(el)} -> ${describe(kids[0])}`);

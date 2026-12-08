@@ -164,7 +164,7 @@
 >
 
 <div class="min-h-full">
-  <header class="mb-6 flex items-center gap-3 border-b border-border pb-4 pt-5 md:pt-8">
+  <header class="mb-6 flex flex-wrap items-center gap-3 border-b border-border pb-4 pt-5 md:pt-8">
     <button
       type="button"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"

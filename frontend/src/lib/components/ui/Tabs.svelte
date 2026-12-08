@@ -37,8 +37,8 @@
   });
 </script>
 
-<div class="{sticky ? 'sticky top-0 z-50 bg-surface/95 backdrop-blur-md border-b border-border shadow-xs' : ''}">
-  <div role="tablist" class="flex items-center gap-1 overflow-x-auto {sticky ? 'px-6 md:px-8 pt-3 pb-0 -mx-6 md:-mx-8 px-6 md:px-8' : 'border-b border-border'}">
+<div class="{sticky ? 'sticky top-0 z-50 -mx-page-x bg-surface/95 px-page-x backdrop-blur-md border-b border-border shadow-xs' : ''}">
+  <div role="tablist" class="flex items-center gap-1 overflow-x-auto {sticky ? 'pt-3 pb-0' : 'border-b border-border'}">
     {#each items as item (item.id)}
       {@const isActive = active === item.id}
       <button

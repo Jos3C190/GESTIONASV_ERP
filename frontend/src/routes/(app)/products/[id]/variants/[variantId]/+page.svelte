@@ -219,7 +219,7 @@
     </div>
   {:else}
     <header class="mb-6">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <a
           href={`/products/${product.id_product}`}
           class="flex h-8 w-8 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
@@ -238,7 +238,7 @@
             ><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg
           >
         </a>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 basis-48">
           <h1 class="text-xl font-bold text-foreground">Detalle de la variante</h1>
           <div
             class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground-muted"

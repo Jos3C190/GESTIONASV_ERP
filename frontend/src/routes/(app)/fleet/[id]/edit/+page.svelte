@@ -21,7 +21,7 @@
 <svelte:head><title>Editar vehículo — GestionaSV</title></svelte:head>
 
 <div class="page">
-  <a class="back" href={`/fleet/${page.params.id}`}>← Ficha del vehículo</a>
+  <a class="-my-1.5 inline-flex min-h-8 items-center back" href={`/fleet/${page.params.id}`}>← Ficha del vehículo</a>
   <h1>Editar {vehicle?.code ?? 'vehículo'}</h1>
   {#if error}
     <p class="error" role="alert">{error}</p>

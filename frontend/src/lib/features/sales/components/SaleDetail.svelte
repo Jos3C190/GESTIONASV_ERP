@@ -234,7 +234,7 @@
 >
 
 <div class="space-y-4 sm:space-y-5">
-  <a class="text-sm text-primary hover:underline" href="/sales">← Pedidos de venta</a>
+  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href="/sales">← Pedidos de venta</a>
   {#if error}
     <div
       class="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"

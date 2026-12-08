@@ -79,7 +79,7 @@
   <div class="print-controls mb-5 flex flex-wrap items-center justify-between gap-3">
     <a
       href={`/purchase-quotations/${id}${consolidationId ? `?consolidation_id=${consolidationId}` : ''}`}
-      class="text-sm font-medium text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline"
     >
       ← Volver a la RFQ
     </a>

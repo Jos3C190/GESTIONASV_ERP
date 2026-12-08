@@ -50,7 +50,7 @@
 <svelte:head><title>Editar ubicación — GestionaSV</title></svelte:head>
 
 <div class="space-y-5">
-  <header class="flex items-start gap-3">
+  <header class="flex flex-wrap items-start gap-3">
     <a
       href={`/warehouses/${warehouseId}/locations`}
       class="flex h-8 w-8 flex-none items-center justify-center rounded-md text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"

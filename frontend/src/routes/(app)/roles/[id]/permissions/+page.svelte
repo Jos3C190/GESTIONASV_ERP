@@ -222,7 +222,7 @@
 <div class="min-h-full">
   <div>
     <header class="mb-7 flex flex-wrap items-start justify-between gap-4">
-      <div class="flex min-w-0 items-start gap-3">
+      <div class="flex flex-wrap min-w-0 items-start gap-3">
         <button
           type="button"
           class="mt-1 flex h-9 w-9 flex-none items-center justify-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
