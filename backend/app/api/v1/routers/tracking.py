@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import Select, or_, select
+from sqlalchemy.orm import aliased
 
 from app.api.v1.company_access import effective_company_id
 from app.api.v1.deps import (
@@ -495,6 +496,7 @@ def _alert_out(alert: TrackingAlertModel, trip: dict[str, Any] | None = None) ->
     return {
         "id": alert.id,
         "transfer_id": alert.transfer_id,
+        "vehicle_id": alert.vehicle_id,
         "transfer_code": (trip or {}).get("code"),
         "vehicle_code": (trip or {}).get("vehicle_code"),
         "kind": alert.kind,
@@ -537,6 +539,8 @@ async def list_tracking_alerts(
         conditions.append(TrackingAlertModel.resolved_at.is_(None))
     else:
         conditions.append(TrackingAlertModel.opened_at >= datetime.now(UTC) - timedelta(days=7))
+    # Una alerta de vehículo (sin traslado) toma el código del vehículo dueño.
+    owner = aliased(FleetVehicleModel)
     rows = (
         await session.execute(
             select(
@@ -544,8 +548,9 @@ async def list_tracking_alerts(
                 InventoryTransferModel.code,
                 InventoryVehicleModel.code,
                 FleetVehicleModel.code,
+                owner.code,
             )
-            .join(
+            .outerjoin(
                 InventoryTransferModel, InventoryTransferModel.id == TrackingAlertModel.transfer_id
             )
             .outerjoin(
@@ -557,6 +562,7 @@ async def list_tracking_alerts(
                 (FleetVehicleModel.company_id == InventoryTransferModel.company_id)
                 & (FleetVehicleModel.inventory_vehicle_id == InventoryTransferModel.vehicle_id),
             )
+            .outerjoin(owner, owner.id == TrackingAlertModel.vehicle_id)
             .where(*conditions)
             .execution_options(include_deleted=True)
             .order_by(TrackingAlertModel.opened_at.desc())
@@ -564,8 +570,8 @@ async def list_tracking_alerts(
         )
     ).all()
     items = [
-        _alert_out(alert, {"code": code, "vehicle_code": fleet_code or vehicle_code})
-        for alert, code, vehicle_code, fleet_code in rows
+        _alert_out(alert, {"code": code, "vehicle_code": owner_code or fleet_code or vehicle_code})
+        for alert, code, vehicle_code, fleet_code, owner_code in rows
     ]
     unacknowledged = sum(
         1 for item in items if item["resolved_at"] is None and item["acknowledged_at"] is None
