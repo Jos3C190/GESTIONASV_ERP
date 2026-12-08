@@ -538,6 +538,7 @@
   .back {
     display: inline-flex;
     align-items: center;
+    min-height: 32px;
     gap: 4px;
     font-size: 12px;
     color: rgb(var(--foreground-muted));

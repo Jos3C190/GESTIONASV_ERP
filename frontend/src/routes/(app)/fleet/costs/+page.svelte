@@ -123,7 +123,8 @@
       {#if !hasCosts}
         <p class="notice" class:busy={loading} aria-busy={loading}>
           No hay costos entre el {formatDate(report.date_from)} y el {formatDate(report.date_to)}.
-          Se registran en la ficha de cada vehículo: <a href="/fleet">ir a Flota</a>.
+          Se registran en la ficha de cada vehículo:
+          <a href="/fleet" class="inline-flex min-h-8 items-center">ir a Flota</a>.
         </p>
       {:else}
         <div class="results" class:busy={loading} aria-busy={loading}>
