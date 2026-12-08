@@ -788,9 +788,6 @@ class FleetIncidentModel(UUIDPKMixin, TimestampMixin, Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     insurance_claim: Mapped[str | None] = mapped_column(String(80))
-    document_id: Mapped[uuid.UUID | None] = mapped_column(
-        PGUUID(as_uuid=True), ForeignKey("document_records.id", ondelete="SET NULL")
-    )
     resolution: Mapped[str | None] = mapped_column(String(1000))
     reported_by: Mapped[uuid.UUID | None] = _user_fk()
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -823,6 +820,30 @@ class FleetIncidentModel(UUIDPKMixin, TimestampMixin, Base):
         Index("ix_fleet_incidents_vehicle", "vehicle_id", "occurred_at"),
         Index("ix_fleet_incidents_driver", "driver_id", "occurred_at"),
         Index("ix_fleet_incidents_company", "company_id", "occurred_at"),
+    )
+
+
+class FleetIncidentDocumentModel(UUIDPKMixin, Base):
+    """Una foto o un documento del vehículo que respalda un incidente (migración 0153)."""
+
+    __tablename__ = "fleet_incident_documents"
+
+    company_id: Mapped[uuid.UUID] = _company_fk()
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("fleet_incidents.id", ondelete="CASCADE"), nullable=False
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("document_records.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("incident_id", "document_id", name="uq_fleet_incident_documents_document"),
+        CheckConstraint("position >= 0", name="ck_fleet_incident_documents_position"),
+        Index("ix_fleet_incident_documents_incident", "incident_id", "position"),
     )
 
 
@@ -892,7 +913,10 @@ class FleetInspectionResultModel(UUIDPKMixin, TimestampMixin, Base):
     is_critical: Mapped[bool] = mapped_column(Boolean, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     notes: Mapped[str | None] = mapped_column(String(500))
-    photo_url: Mapped[str | None] = mapped_column(String(2048))
+    #: Fotos de la falla, en el orden en que se tomaron (hasta 5, migración 0154).
+    photo_urls: Mapped[list[str]] = mapped_column(
+        ARRAY(String(2048)), nullable=False, server_default="{}"
+    )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[uuid.UUID | None] = _user_fk()
     resolution: Mapped[str | None] = mapped_column(String(500))

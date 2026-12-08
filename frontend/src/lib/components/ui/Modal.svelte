@@ -146,7 +146,7 @@
       <div
         class="flex items-center justify-between gap-3 border-b border-border py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4 {inline
           ? ''
-          : 'sticky top-0 z-10 rounded-t-3xl bg-surface-elevated'}"
+          : 'modal-sticky-header sticky z-10 rounded-t-3xl bg-surface-elevated'}"
       >
         <h2 id={titleId} class="min-w-0 break-words text-lg font-bold text-foreground">{title}</h2>
         <button
@@ -180,7 +180,7 @@
         <div
           class="flex flex-wrap items-center justify-end gap-2 rounded-b-3xl border-t border-border px-4 py-3 sm:px-6 {inline
             ? 'bg-surface-muted/50'
-            : 'sticky bottom-0 z-10 bg-surface-elevated'}"
+            : 'modal-sticky-footer sticky z-10 bg-surface-elevated'}"
         >
           {@render footer()}
         </div>
@@ -190,6 +190,25 @@
 {/if}
 
 <style>
+  /*
+   * The backdrop scrolls and has padding (pt-6 / sm:pt-16, p-3 / sm:p-4). A sticky offset counts
+   * from inside that padding, so with top: 0 the content scrolled into the band above the header.
+   * Negative offsets equal to the padding pin the header and footer to the edges of the screen.
+   */
+  .modal-sticky-header {
+    top: -1.5rem;
+  }
+  .modal-sticky-footer {
+    bottom: -0.75rem;
+  }
+  @media (min-width: 640px) {
+    .modal-sticky-header {
+      top: -4rem;
+    }
+    .modal-sticky-footer {
+      bottom: -1rem;
+    }
+  }
   .modal-flush {
     display: flex;
     max-height: calc(100dvh - 5rem);
