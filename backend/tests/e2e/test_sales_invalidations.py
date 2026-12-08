@@ -41,9 +41,9 @@ REQUESTER = {"name": "María Fernanda Rivas", "document_type": "13", "document_n
 
 
 async def _issued(
-    client: AsyncClient, stock: str = "5"
+    client: AsyncClient, stock: str = "5", *, deliver: bool = False
 ) -> tuple[dict[str, str], dict, uuid.UUID, dict]:
-    admin, order, point = await _confirmed_order(client, stock)
+    admin, order, point = await _confirmed_order(client, stock, deliver=deliver)
     saved = await client.put(
         "/api/v1/sales/contingencies/responsible", json=RESPONSIBLE, headers=admin
     )
