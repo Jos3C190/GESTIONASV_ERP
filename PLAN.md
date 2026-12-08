@@ -1799,6 +1799,41 @@ Pasos:
   «Adjuntos» como etiquetas (`ReceiptLink` con `chip`), separados de «Dar seguimiento». Navegador: los tres
   adjuntos piden su enlace (200) y abren pestaña nueva. Se corrigió el tipado de `InspectionPhotos.test.ts`.
 
+## Alerta de vehículo sin reportar (pedido del usuario, 08/12/2026)
+
+Pregunta del usuario: ¿el GPS distingue si alguien apagó el equipo o si perdió la señal? Hoy no: tras 10 min
+sin reportes el vehículo solo se ve «sin señal», y solo los traslados en curso alertan. Pidió agregar una
+alerta cuando un vehículo deje de reportar. Rama `feature/fleet-gps-silence` desde develop (tras PR #98).
+
+Decisiones:
+- Se reutiliza `tracking_alerts` (campana del encabezado, reconocer, monitor cada minuto con candado):
+  `transfer_id` pasa a opcional, se agrega `vehicle_id` y el tipo `gps_silent`. La sucursal del vehículo va en
+  `origin_branch_id` para el alcance por sucursal.
+- Umbral 30 min sin reportes (los rastreadores reportan cada pocos minutos aun detenidos; 30 evita ruido). Un
+  vehículo en traslado no la recibe: su traslado ya alerta «Sin señal GPS».
+- Causa probable, sin inventar (lo que el equipo reportó antes de callar):
+  - alarma `powerCut`, `powerOff` o `tampering` → crítica, «posible desconexión del equipo»;
+  - último reporte con motor apagado → informativa, puede ser normal si el equipo ahorra batería;
+  - motor encendido o sin dato → advertencia, perdió cobertura o el equipo se apagó.
+- Se resuelve sola cuando el equipo vuelve a reportar.
+
+- [x] Paso G1: backend. Migración 0155 (`transfer_id` opcional, `vehicle_id`, tipo `gps_silent`, un dueño
+  obligatorio), regla pura `evaluate_vehicle_signal` con pruebas unitarias, monitor que evalúa los vehículos con
+  GPS fuera de traslado, endpoint de alertas con vehículo. Pruebas e2e con el Traccar falso y de migración.
+  Hecho: `app/application/tracking/vehicle_signal.py`, `app/api/v1/vehicle_tracking.py`, monitor
+  (`_watch_vehicles`), `gps-status` trae `silent_alert`. Solo vehículos `active`, sin traslado en ruta ni
+  simulación. Sin servidor GPS el ciclo no abre ni cierra nada. Pruebas: unit (6), e2e
+  `test_tracking_vehicle_silence.py`, migración `test_tracking_vehicle_alerts_migration.py`; las 94 de
+  seguimiento siguen pasando. Base local migrada a 0155.
+- [x] Paso G2: frontend. Tipo `gps_silent` «Vehículo sin reportar», la campana y el panel muestran el vehículo
+  y llevan a su pestaña GPS; la pestaña GPS muestra la alerta abierta. Vitest.
+  Hecho: `alertSubject`/`alertHref` en `alerts.svelte.ts`; la campana pasa a «Alertas de seguimiento»;
+  `VehicleFile` abre `?tab=gps`. Vitest completo: 1343. En vivo (alerta insertada a mano en VEH-HQ-01 y
+  borrada después, porque ningún vehículo local tiene GPS): la campana la muestra y lleva a la pestaña GPS.
+  Pendiente fuera de este cambio: los mensajes de las alertas de traslado dan la hora en UTC (`_clock` de
+  `alerts.py`).
+- [ ] Paso G3: prueba en vivo, PR y merge con la CI en verde.
+
 ## Estado actual
 
 - **Gastos de flota en el libro de compras (08/12/2026)**: fusionado (#97); arreglo del desborde de Combustible en `feature/fleet-fuel-responsive`, PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.

@@ -1,10 +1,17 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { api, type GeofenceOut, type SitesOut, type TrackedVehicleOut } from '#lib/api/client.ts';
+  import { goto } from '$app/navigation';
+  import {
+    api,
+    type GeofenceOut,
+    type SitesOut,
+    type TrackedVehicleOut,
+    type TrackingAlertOut
+  } from '#lib/api/client.ts';
   import FleetIcon from '#lib/features/fleet/FleetIcon.svelte';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import AlertsPanel from './AlertsPanel.svelte';
-  import { ALERT_KIND_LABELS, trackingAlerts } from './alerts.svelte';
+  import { ALERT_KIND_LABELS, alertHref, trackingAlerts } from './alerts.svelte';
   import EventsPanel from './EventsPanel.svelte';
   import { fromTraccarEvents, type TrackingEvent } from './events';
   import GeofencePanel from './GeofencePanel.svelte';
@@ -488,7 +495,11 @@
     }
   });
 
-  function openAlert(alert: { transfer_id: string }) {
+  function openAlert(alert: TrackingAlertOut) {
+    if (!alert.transfer_id) {
+      void goto(alertHref(alert));
+      return;
+    }
     openTab('transfers');
     selectTransfer(alert.transfer_id);
   }

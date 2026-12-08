@@ -7,8 +7,27 @@ export const ALERT_KIND_LABELS: Record<TrackingAlertKind, string> = {
   delayed: 'Retraso',
   long_stop: 'Parada larga',
   gps_lost: 'Sin señal GPS',
-  off_route: 'Fuera de ruta'
+  off_route: 'Fuera de ruta',
+  gps_silent: 'Vehículo sin reportar'
 };
+
+type AlertOwner = Pick<
+  TrackingAlertOut,
+  'transfer_id' | 'vehicle_id' | 'transfer_code' | 'vehicle_code'
+>;
+
+/** De quién es la alerta: el traslado (con su vehículo) o el vehículo que dejó de reportar. */
+export function alertSubject(alert: AlertOwner): string {
+  if (alert.vehicle_id) return alert.vehicle_code ?? 'Vehículo';
+  const transfer = alert.transfer_code ?? 'Traslado';
+  return alert.vehicle_code ? `${transfer} · ${alert.vehicle_code}` : transfer;
+}
+
+/** Adónde lleva la alerta: el seguimiento del traslado o la pestaña GPS del vehículo. */
+export function alertHref(alert: AlertOwner): string {
+  if (alert.vehicle_id) return `/fleet/${alert.vehicle_id}?tab=gps`;
+  return alert.transfer_id ? `/tracking?transfer=${alert.transfer_id}` : '/tracking?tab=alerts';
+}
 
 const POLL_MS = 30_000;
 
