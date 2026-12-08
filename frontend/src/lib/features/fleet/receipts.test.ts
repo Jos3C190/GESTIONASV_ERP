@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiptOptions } from './receipts';
+import { receiptOptions, receiptTitle } from './receipts';
 
 const documents = [
   { id: 'policy', title: 'Póliza de seguro', category_code: 'insurance_policy' },
@@ -31,5 +31,15 @@ describe('receiptOptions', () => {
 
   it('queda vacío si el vehículo no tiene comprobantes', () => {
     expect(receiptOptions(documents.slice(0, 2), 'fuel')).toEqual([]);
+  });
+});
+
+describe('receiptTitle', () => {
+  it('usa el nombre del archivo sin la extensión', () => {
+    expect(receiptTitle('ticket-gasolinera.jpg', 'fuel')).toBe('ticket-gasolinera');
+  });
+
+  it('usa el nombre de la categoría si el archivo no tiene nombre', () => {
+    expect(receiptTitle('.png', 'maintenance')).toBe('Factura de mantenimiento');
   });
 });

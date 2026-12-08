@@ -38,3 +38,16 @@ export function receiptOptions<T extends ReceiptCandidate>(
       (document.category_code != null && allowed.includes(document.category_code))
   );
 }
+
+/** Categoría con la que se guarda un comprobante subido desde el formulario del gasto. */
+export const UPLOAD_CATEGORY: Record<ReceiptKind, string> = {
+  fuel: 'fuel_receipt',
+  maintenance: 'maintenance_invoice',
+  cost: 'purchase_invoice'
+};
+
+/** Título del documento: el nombre del archivo sin extensión, o el de la categoría. */
+export function receiptTitle(fileName: string, kind: ReceiptKind): string {
+  const base = fileName.replace(/\.[^.]+$/, '').trim();
+  return (base || RECEIPT_CATEGORY_LABEL[kind]).slice(0, 200);
+}

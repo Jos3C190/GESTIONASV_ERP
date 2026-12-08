@@ -1769,6 +1769,12 @@ Pasos:
   (póliza, tarjeta, revisión técnica). Ahora se llama «Comprobante adjunto (opcional)» y `receipts.ts` deja
   solo las categorías de comprobante (combustible: `fuel_receipt`; taller: `maintenance_invoice`; costos: esas
   y `purchase_invoice`; «Otros» en todos), conservando el documento ya ligado. Incidentes no cambia.
+- [x] Paso F9: pedido del usuario: subir el comprobante desde el mismo modal en lugar de ir a Documentos.
+  `ReceiptField` con `kind` muestra «Subir foto o PDF» (permiso `fleet_documents:upload`): sube con la
+  categoría del gasto (`UPLOAD_CATEGORY`), pasa el antivirus y queda elegido. Probado en vivo: ticket PNG en una
+  carga de VEH-HQ-01 con CCF 4522 ($149.00); «Ver comprobante» lo abre y aparece en Documentos.
+  Además `Modal.svelte`: el encabezado fijo quedaba a 64 px del borde y el formulario se veía por encima al
+  desplazarse (el `sticky` cuenta el relleno del fondo); ahora usa desplazamientos negativos iguales al relleno.
 
 ## Estado actual
 
