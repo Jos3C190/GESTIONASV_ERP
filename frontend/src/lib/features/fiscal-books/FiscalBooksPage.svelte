@@ -453,7 +453,7 @@
       <section class="rounded-xl border border-border bg-surface p-4" aria-label="Renta de compras">
         <button
           type="button"
-          class="text-sm font-medium text-foreground"
+          class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-foreground"
           aria-expanded={defaultsOpen}
           onclick={() => (defaultsOpen = !defaultsOpen)}
         >

@@ -595,9 +595,9 @@
               {@const result = previewLine(index)}
               <div class="space-y-2 p-4">
                 <div
-                  class="grid grid-cols-2 gap-3 sm:items-end {canOverride
-                    ? 'sm:grid-cols-[minmax(120px,1.2fr)_90px_100px_110px_auto]'
-                    : 'sm:grid-cols-[minmax(120px,1.2fr)_90px_100px_auto]'}"
+                  class="grid grid-cols-2 gap-3 lg:items-end {canOverride
+                    ? 'lg:grid-cols-[minmax(120px,1.2fr)_90px_100px_110px_auto]'
+                    : 'lg:grid-cols-[minmax(120px,1.2fr)_90px_100px_auto]'}"
                 >
                   <!-- El producto ocupa toda la fila: su nombre es lo que más se lee. -->
                   <div class="col-span-full text-xs font-medium text-foreground-muted">
