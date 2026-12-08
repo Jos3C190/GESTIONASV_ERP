@@ -81,11 +81,17 @@ def unit(quantity: str) -> dict[str, object]:
     return {"handling_unit_id": uuid.uuid4(), "quantity_base": D(quantity)}
 
 
-def test_whole_units_cover_exactly_or_nothing() -> None:
-    pick = SalesDeliveryService._whole_units_for
+def test_pending_is_covered_exactly_taking_part_of_the_last_box() -> None:
+    pick = SalesDeliveryService._quantities_for_pending
     boxes = [unit("3"), unit("2"), unit("5")]
-    assert [u["quantity_base"] for u in pick(D("5"), boxes)] == [D("3"), D("2")]
-    # Una caja más grande que lo que falta se salta: no se parte.
-    assert [u["quantity_base"] for u in pick(D("2"), boxes)] == [D("2")]
-    assert pick(D("2.5"), boxes) == []
+
+    def assigned(pending: str) -> list[D]:
+        return [u["assigned_quantity_base"] for u in pick(D(pending), boxes)]
+
+    assert assigned("5") == [D("3"), D("2")]
+    # La última caja puede entregarse en parte (entregas parciales, 05/12/2026).
+    assert assigned("2") == [D("2")]
+    assert assigned("2.5") == [D("2.5")]
+    assert assigned("7") == [D("3"), D("2"), D("2")]
+    # Si todo el inventario no cubre la línea, no se asigna nada automáticamente.
     assert pick(D("11"), boxes) == []

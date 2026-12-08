@@ -125,7 +125,7 @@ async def test_branch_promotion_replaces_other_discounts(e2e_client: AsyncClient
         await e2e_client.post(f"{PROMOTIONS}/{deep.json()['id']}/end", headers=admin)
 
 
-async def test_confirming_delivers_whole_units_and_reports_the_rest(
+async def test_confirming_delivers_from_stock_taking_part_of_a_box(
     e2e_client: AsyncClient,
 ) -> None:
     admin, body, _unit = await _setup(e2e_client)
@@ -145,15 +145,15 @@ async def test_confirming_delivers_whole_units_and_reports_the_rest(
     assert deliveries.status_code == 200, deliveries.text
     assert [d["status"] for d in deliveries.json()] == ["confirmed"]
 
-    # 2.5 unidades no se cubren con unidades completas: queda apartado y se avisa.
+    # 2.5 unidades salen de una parte de la caja de 5 (entregas parciales, 05/12/2026).
     await _stock(admin, body, "5")
     partial = await _create(e2e_client, admin, _order_body(body, "2.5"))
     confirmed = await _order_act(e2e_client, admin, partial, "confirm")
     assert confirmed.status_code == 200, confirmed.text
     auto = confirmed.json()["auto_delivery"]
-    assert auto["delivery_code"] is None
-    assert len(auto["pending_products"]) == 1
-    assert confirmed.json()["delivery_progress"] == "pending"
+    assert auto["delivery_code"].startswith("ENT-"), auto
+    assert auto["pending_products"] == []
+    assert confirmed.json()["delivery_progress"] == "complete"
 
 
 async def test_general_list_only_promotion_skips_customers_with_own_list(

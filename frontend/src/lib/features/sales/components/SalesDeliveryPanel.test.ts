@@ -200,7 +200,10 @@ describe('SalesDeliveryPanel', () => {
     await waitFor(() => expect(salesApi.createDelivery).toHaveBeenCalledOnce());
     expect(salesApi.createDelivery).toHaveBeenCalledWith(
       'sale-1',
-      { notes: null, assignments: [{ sale_line_id: 'sale-line-1', handling_unit_id: 'hu-1' }] },
+      {
+        notes: null,
+        assignments: [{ sale_line_id: 'sale-line-1', handling_unit_id: 'hu-1', quantity_base: '1' }]
+      },
       expect.any(String)
     );
     expect(salesApi.confirmDelivery).not.toHaveBeenCalled();

@@ -116,7 +116,7 @@ async def test_accepting_a_return_on_a_ccf_issues_a_credit_note(e2e_client: Asyn
 async def test_accepting_a_return_on_an_invoice_registers_a_return_event(
     e2e_client: AsyncClient,
 ) -> None:
-    admin, order, _point, invoice = await _issued(e2e_client, stock="2")
+    admin, order, _point, invoice = await _issued(e2e_client, stock="2", deliver=True)
     assert invoice["document_type"] == "01"
     return_id, line_id, per_unit = await _received_return(e2e_client, admin, order["id"], 1)
     resolved = await e2e_client.post(
@@ -137,7 +137,7 @@ async def test_accepting_a_return_on_an_invoice_registers_a_return_event(
 
 
 async def test_uninvoiced_order_records_why_no_adjustment(e2e_client: AsyncClient) -> None:
-    admin, order, _point = await _confirmed_order(e2e_client, stock="2")
+    admin, order, _point = await _confirmed_order(e2e_client, stock="2", deliver=True)
     return_id, line_id, per_unit = await _received_return(e2e_client, admin, order["id"], 1)
     resolved = await e2e_client.post(
         f"{SALES}/returns/{return_id}/resolve",
