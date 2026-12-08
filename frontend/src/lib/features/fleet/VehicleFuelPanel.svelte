@@ -330,7 +330,12 @@
         </label>
       {/if}
     </div>
-    <ReceiptField id="fuel-receipt" vehicleId={vehicle.id} bind:value={form.receipt_document_id} />
+    <ReceiptField
+      id="fuel-receipt"
+      kind="fuel"
+      vehicleId={vehicle.id}
+      bind:value={form.receipt_document_id}
+    />
     <FleetFiscalFields
       id="fuel-ccf"
       total={form.total_amount}

@@ -405,7 +405,7 @@
     />
     <ReceiptField
       id="cost-document"
-      label="Factura (opcional)"
+      kind="cost"
       vehicleId={vehicle.id}
       bind:value={form.document_id}
     />

@@ -1,16 +1,32 @@
 <script lang="ts">
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { fleetApi } from './api';
+  import {
+    RECEIPT_CATEGORY_LABEL,
+    receiptOptions,
+    type ReceiptCandidate,
+    type ReceiptKind
+  } from './receipts';
 
   let {
     id,
     vehicleId,
-    label = 'Factura',
-    noun = 'factura',
+    kind,
+    label = kind ? 'Comprobante adjunto (opcional)' : 'Factura',
+    noun = kind ? 'comprobante' : 'factura',
     value = $bindable('')
-  }: { id: string; vehicleId: string; label?: string; noun?: string; value?: string } = $props();
+  }: {
+    id: string;
+    vehicleId: string;
+    /** Con el tipo de gasto, solo se ofrecen los documentos que sirven de comprobante. */
+    kind?: ReceiptKind;
+    label?: string;
+    noun?: string;
+    value?: string;
+  } = $props();
 
-  let documents = $state<{ id: string; title: string }[]>([]);
+  let all = $state<ReceiptCandidate[]>([]);
+  const documents = $derived(kind ? receiptOptions(all, kind, value) : all);
   let status = $state<'loading' | 'ready' | 'failed'>('loading');
   const canRead = $derived(permissions.hasPermission('fleet_documents:read'));
 
@@ -21,10 +37,10 @@
   async function load(owner: string) {
     status = 'loading';
     try {
-      documents = (await fleetApi.documents(owner).list({ size: 100 })).items;
+      all = (await fleetApi.documents(owner).list({ size: 100 })).items;
       status = 'ready';
     } catch {
-      documents = [];
+      all = [];
       status = 'failed';
     }
   }
@@ -40,7 +56,12 @@
     {:else if status === 'ready' && documents.length === 0}
       <span>{label}</span>
       <small>
-        Este vehículo no tiene documentos. Para ligarlo, súbelo primero en la pestaña Documentos.
+        {#if kind}
+          Este vehículo no tiene comprobantes para ligar. Para adjuntarlo, súbelo primero en la
+          pestaña Documentos con la categoría «{RECEIPT_CATEGORY_LABEL[kind]}».
+        {:else}
+          Este vehículo no tiene documentos. Para ligarlo, súbelo primero en la pestaña Documentos.
+        {/if}
       </small>
     {:else}
       <label for={id}>{label}</label>

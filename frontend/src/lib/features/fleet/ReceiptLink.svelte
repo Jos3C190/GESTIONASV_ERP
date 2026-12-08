@@ -6,7 +6,7 @@
   let {
     vehicleId,
     documentId,
-    label = 'Ver factura'
+    label = 'Ver comprobante'
   }: { vehicleId: string; documentId: string; label?: string } = $props();
 
   let error = $state<string | null>(null);
@@ -21,7 +21,7 @@
       else window.location.href = url;
     } catch (err) {
       tab?.close();
-      error = err instanceof HttpError ? err.message : 'No se pudo abrir la factura.';
+      error = err instanceof HttpError ? err.message : 'No se pudo abrir el comprobante.';
     }
   }
 </script>

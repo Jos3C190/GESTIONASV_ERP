@@ -572,6 +572,7 @@
       />
       <ReceiptField
         id="close-receipt"
+        kind="maintenance"
         vehicleId={vehicle.id}
         bind:value={close.receipt_document_id}
       />

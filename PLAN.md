@@ -1765,6 +1765,10 @@ Pasos:
 - [x] Paso F7: rama `feature/fleet-fuel-responsive`. La tabla de cargas ensanchaba la página porque la columna
   implícita del grid `.panel` de `VehicleFuelPanel.svelte` crecía con la tabla; ahora es `minmax(0, 1fr)` y la
   tabla se desplaza dentro de su caja. Verificado sin desborde a 375, 768 y 1234 px en todas las pestañas.
+- [x] Paso F8: el campo «Factura» de combustible, taller y costos ofrecía todos los documentos del vehículo
+  (póliza, tarjeta, revisión técnica). Ahora se llama «Comprobante adjunto (opcional)» y `receipts.ts` deja
+  solo las categorías de comprobante (combustible: `fuel_receipt`; taller: `maintenance_invoice`; costos: esas
+  y `purchase_invoice`; «Otros» en todos), conservando el documento ya ligado. Incidentes no cambia.
 
 ## Estado actual
 
