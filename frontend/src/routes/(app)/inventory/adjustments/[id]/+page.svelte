@@ -369,7 +369,7 @@
 
 <div class="space-y-6">
   <header class="space-y-2">
-    <a class="text-sm font-medium text-primary hover:underline" href="/inventory/adjustments"
+    <a class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline" href="/inventory/adjustments"
       >← Ajustes de inventario</a
     >{#if adjustment}<div class="flex flex-wrap items-start justify-between gap-4">
         <div>

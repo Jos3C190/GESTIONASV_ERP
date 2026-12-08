@@ -133,7 +133,7 @@
 <div>
   <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
     <div>
-      <a href="/documents" class="text-xs font-medium text-primary hover:underline">← Documentos</a>
+      <a href="/documents" class="-my-1.5 inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline">← Documentos</a>
       <h1 class="mt-2 text-2xl font-bold text-foreground">Categorías documentales</h1>
       <p class="mt-1 text-sm text-foreground-muted">
         Catálogo editable para clasificar expedientes y documentos generales.

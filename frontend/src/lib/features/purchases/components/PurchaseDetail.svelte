@@ -222,7 +222,7 @@
 
 <section class="space-y-5">
   <div>
-    <a href="/purchases" class="text-sm font-medium text-primary hover:underline">
+    <a href="/purchases" class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline">
       ← Volver a compras
     </a>
   </div>
@@ -343,14 +343,14 @@
         </p>
         <a
           href={`/purchase-orders/${item.purchase_order_id}`}
-          class="mt-2 inline-block font-medium text-primary hover:underline"
+          class="mt-1 inline-flex min-h-8 items-center font-medium text-primary hover:underline"
         >
           {orderLabel || item.purchase_order_id}
         </a>
       </article>
     </div>
 
-    <div class="grid gap-5 xl:grid-cols-[2fr_1fr]">
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <article class="rounded-xl border border-border bg-surface">
         <div class="border-b border-border px-4 py-3">
           <h2 class="font-semibold text-foreground">Detalle recibido</h2>

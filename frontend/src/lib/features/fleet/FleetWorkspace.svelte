@@ -585,8 +585,8 @@
   .view-switch button {
     display: grid;
     place-items: center;
-    height: 27px;
-    width: 32px;
+    height: 32px;
+    width: 36px;
     border: 1px solid transparent;
     border-radius: 4px;
     color: rgb(var(--foreground-muted));

@@ -607,7 +607,7 @@
 <div class="purchase-consolidation-detail min-h-full">
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <a href="/purchase-requests" class="text-sm text-primary hover:underline">← Solicitudes y consolidados</a>
+      <a href="/purchase-requests" class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline">← Solicitudes y consolidados</a>
       <p class="mt-2 text-xs font-semibold uppercase tracking-wider text-primary">Consolidado de compra</p>
       <h1 class="mt-1 text-2xl font-semibold text-foreground">{item?.code ?? 'Cargando…'}</h1>
       {#if item}<p class="mt-1 text-sm text-foreground-muted">Período {formatDate(item.period_start)} — {formatDate(item.period_end)} · {item.status === 'draft' ? 'Borrador editable' : item.status === 'frozen' ? 'Enviado a cotización · Inmutable' : item.status === 'closed' ? 'Consolidación cerrada' : 'Cancelado'}</p>{/if}

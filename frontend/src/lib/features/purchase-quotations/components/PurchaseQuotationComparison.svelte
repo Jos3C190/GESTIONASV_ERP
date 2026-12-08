@@ -142,7 +142,7 @@
   <header class="mb-6 border-b border-border pb-4">
     <a
       href={`/purchase-requests/${requestId}`}
-      class="text-sm font-medium text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline"
     >
       ← Volver a la solicitud de compra
     </a>

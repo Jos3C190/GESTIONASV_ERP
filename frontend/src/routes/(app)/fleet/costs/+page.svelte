@@ -83,7 +83,7 @@
   </div>
 {:else}
   <div class="space-y-5">
-    <a href="/fleet" class="back">← Flota</a>
+    <a href="/fleet" class="-my-1.5 inline-flex min-h-8 items-center back">← Flota</a>
     <header>
       <h1 class="page-title-echo text-2xl font-bold tracking-tight text-foreground">
         Costos de flota
@@ -123,7 +123,8 @@
       {#if !hasCosts}
         <p class="notice" class:busy={loading} aria-busy={loading}>
           No hay costos entre el {formatDate(report.date_from)} y el {formatDate(report.date_to)}.
-          Se registran en la ficha de cada vehículo: <a href="/fleet">ir a Flota</a>.
+          Se registran en la ficha de cada vehículo:
+          <a href="/fleet" class="inline-flex min-h-8 items-center">ir a Flota</a>.
         </p>
       {:else}
         <div class="results" class:busy={loading} aria-busy={loading}>

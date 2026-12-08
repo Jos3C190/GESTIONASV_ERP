@@ -134,7 +134,7 @@
 </script>
 
 <div class="min-h-full">
-  <header class="mb-6 flex items-start gap-3 border-b border-border pb-4">
+  <header class="mb-6 flex flex-wrap items-start gap-3 border-b border-border pb-4">
     <a
       href={consolidationId ? `/purchase-consolidations/${consolidationId}` : '/purchase-requests'}
       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

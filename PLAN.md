@@ -1683,14 +1683,39 @@ galería), que es intencional.
   con encabezado que se parte, explorador de documentos con container queries (desbordaba 53 px a 768 px),
   `KebabMenu` táctil hasta `lg`, encabezado y pie fijos en `Modal`, y tablas con ancho mínimo de 44rem en el
   teléfono (`app.css`) para que las columnas no se aplasten.
-- [ ] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
-  traslados, con sus modales.
-- [ ] Paso U4 (compras, PR 4): proveedores, solicitudes, consolidados, cotizaciones, órdenes, compras y retaceos.
-- [ ] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
-  promociones, cobros, libros y contingencias, con sus formularios.
-- [ ] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos.
-- [ ] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento.
-- [ ] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan.
+- [x] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
+  traslados, con sus modales. Hecho: pestañas fijas (`Tabs` sticky) sin desborde de 8 px, enlaces «Volver» de 32 px
+  en todo el frontend (28 archivos, también compras, ventas y flota), encabezados de detalle que se parten
+  (`flex-wrap` + título `basis-48`), encabezados fijos de editores (17 archivos) con la descripción oculta en el
+  teléfono, chips de categoría del donut y de estado de bodegas, y selector cuadrícula/lista de 32 px. Auditoría
+  de 19 rutas en 375 y 768: sin desborde ni recortes; quedan como SMALL las casillas dentro de su etiqueta y los
+  marcadores del mapa (aceptados).
+- [x] Paso U4 (compras, PR 4): proveedores, solicitudes, consolidados, cotizaciones, órdenes, compras y retaceos.
+  Hecho: los detalles de cotización, orden, compra y retaceo desbordaban 234 a 873 px en el teléfono porque la
+  rejilla `xl:grid-cols-[2fr_1fr]` no tenía columna base y la tabla la ensanchaba: ahora `grid-cols-1` y
+  `minmax(0,…)`. Enlaces a documentos relacionados, «Volver» condicionales y acciones de contactos de 32 px.
+  Auditoría de 33 rutas en 375 y 768 sin desborde; claro y oscuro revisados en el detalle de compra. Quedan como
+  SMALL los enlaces de código dentro de tablas (la fila entera es el destino en escritorio).
+- [x] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
+  promociones, cobros, libros y contingencias, con sus formularios. Hecho: clientes con «Editar» (o «Ver» sin
+  `sales_customers:manage`) en la tabla y en las tarjetas del teléfono, y filtros que se acomodan en la tableta
+  (vitest en `Customers.test.ts`); documentos fiscales en tarjetas en el teléfono y filtros que ya no desbordan
+  77 px a 768 (vitest en `FiscalDocumentList.test.ts`); líneas del pedido y la cotización en 2 columnas hasta `lg`
+  (a 768 el producto se recortaba); botón de renta por defecto (libros) y miga del estado de cuenta de 32 px.
+  Auditoría de 22 rutas en 375 y 768 sin desborde ni recortes; quedan como SMALL los enlaces dentro de tablas.
+- [x] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos. Hecho: auditoría de las 5
+  rutas en 375, 768 y 1280 sin desborde ni recortes (la caja y la devolución ya usaban `minmax(0,1fr)` desde V6);
+  rejilla del resumen del turno con columna base y botón «Reimprimir» de 32 px. Los diálogos heredan lo de `Modal`
+  (U1). Sin verificar en el navegador: la pantalla de venta con turno abierto, porque CAJA-01 la usa la cajera
+  demo y su contraseña solo está en `.env` (no se lee); queda para que alguien la revise con esa sesión.
+- [x] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento. Hecho: auditoría de 12 rutas en 375 y
+  768 sin desborde ni recortes (el módulo ya era responsive); «Volver» de la ficha del vehículo y del conductor,
+  selector tarjetas/lista y enlace «ir a Flota» de 32 px; `aria-label` en los dos campos de la calibración. Quedan
+  como SMALL los marcadores del mapa y los pasos del simulador (29 px).
+- [x] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan. Hecho:
+  31 rutas representativas de todos los módulos en 1280 sin hallazgos; cada módulo ya se auditó en 375 y 768 en su
+  paso. Claro y oscuro revisados por muestreo (detalle de compra, clientes, documentos fiscales, modal de
+  departamento). Pendiente fuera de este plan: ver la pantalla de venta del POS con turno abierto (U6).
 
 ## Gastos de flota en el libro de compras (decidido el 08/12/2026)
 
@@ -1762,6 +1787,10 @@ Pasos:
   `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
   (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
   de ruido.
+  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales` (PR #93); U6 en `feature/ux-responsive-pos` (PR #94); U7 y U8 en `feature/ux-responsive-fleet` (PR #95). Plan U0–U8 terminado. Las PR #90 a #95 van apiladas (cada una sobre la anterior) y se fusionan en orden; abiertas sin `--auto` porque develop tiene el CI en rojo desde #88. Vitest: 2 fallas
+  previas en `SalesDeliveryPanel.test.ts` (entregas parciales de la PR #88; el archivo no se tocó aquí), igual
+  que los 7 tests de backend que tienen develop en rojo. Pregunta abierta a la sesión principal: si se fusionan
+  las PR de UX con develop en rojo; mientras tanto, las PR se abren sin `--auto`.
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
   `frontend` instala dependencias al arrancar y no llega a npm (TLS interceptado); `tar@8.0.2` se bajó en Windows,

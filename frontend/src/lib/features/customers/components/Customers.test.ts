@@ -115,6 +115,33 @@ describe('customers', () => {
     expect(screen.getAllByText('0614-010101-101-1').length).toBeGreaterThan(0);
   });
 
+  it('offers a visible edit action for each customer', async () => {
+    customersApi.list.mockResolvedValue({
+      items: [taxpayer],
+      meta: { page: 1, size: 20, total: 1, pages: 1 }
+    });
+    render(CustomerList);
+    const links = await screen.findAllByRole('link', {
+      name: 'Editar Cafetería ficticia, S.A. de C.V.'
+    });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toHaveAttribute('href', '/customers/customer-1');
+    expect(screen.getAllByText('Editar').length).toBeGreaterThan(0);
+  });
+
+  it('offers to view instead of edit without the manage permission', async () => {
+    grant('sales_customers:read');
+    customersApi.list.mockResolvedValue({
+      items: [taxpayer],
+      meta: { page: 1, size: 20, total: 1, pages: 1 }
+    });
+    render(CustomerList);
+    expect(
+      (await screen.findAllByRole('link', { name: 'Ver Cafetería ficticia, S.A. de C.V.' })).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('Editar')).not.toBeInTheDocument();
+  });
+
   it('shows the empty state with a call to action', async () => {
     customersApi.list.mockResolvedValue({
       items: [],

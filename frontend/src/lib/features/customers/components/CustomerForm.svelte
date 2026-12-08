@@ -156,7 +156,7 @@
 <div class="space-y-5">
   <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
-      <a href="/customers" class="text-xs font-semibold uppercase tracking-wider text-primary">
+      <a href="/customers" class="-my-1.5 inline-flex min-h-8 items-center text-xs font-semibold uppercase tracking-wider text-primary">
         ← Clientes
       </a>
       <h1 class="mt-1 break-words text-2xl font-bold tracking-tight text-foreground">

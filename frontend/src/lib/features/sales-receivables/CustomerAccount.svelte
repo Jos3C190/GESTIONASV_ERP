@@ -179,7 +179,7 @@
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <a
-          class="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+          class="-my-1.5 inline-flex min-h-8 items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
           href="/sales/receivables"
           ><svg
             class="h-3.5 w-3.5"
