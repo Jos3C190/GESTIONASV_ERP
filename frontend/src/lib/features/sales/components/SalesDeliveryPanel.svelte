@@ -112,13 +112,14 @@
         } else {
           pendingCreate = { ...pendingCreate, assignments: normalizedAssignments };
           sessionStorage.setItem(createStorageKey, JSON.stringify(pendingCreate));
-          selectedByLine = pendingCreate.assignments.reduce<
-            Record<string, Record<string, string>>
-          >((result, item) => {
-            const lineAssignments = result[item.sale_line_id] ??= {};
-            lineAssignments[item.handling_unit_id] = item.quantity_base ?? '';
-            return result;
-          }, {});
+          selectedByLine = pendingCreate.assignments.reduce<Record<string, Record<string, string>>>(
+            (result, item) => {
+              const lineAssignments = (result[item.sale_line_id] ??= {});
+              lineAssignments[item.handling_unit_id] = item.quantity_base ?? '';
+              return result;
+            },
+            {}
+          );
           deliveryNotes = pendingCreate.notes ?? '';
         }
       }
@@ -172,7 +173,10 @@
   ) {
     return JSON.stringify(
       assignments
-        .map((item) => `${item.sale_line_id}:${item.handling_unit_id}:${item.quantity_base}`)
+        // «1.000000» del servidor y «1» de la selección son la misma cantidad.
+        .map(
+          (item) => `${item.sale_line_id}:${item.handling_unit_id}:${Number(item.quantity_base)}`
+        )
         .sort()
     );
   }
@@ -478,8 +482,8 @@
                   : `Nueva entrega · ${sale.code}`}
             </h3>
             <p class="mt-1 text-sm text-foreground-muted">
-              Marca una caja y se propondrá solo lo pendiente del pedido. Puedes ajustar la cantidad;
-              lo que quede en la caja seguirá disponible en bodega.
+              Marca una caja y se propondrá solo lo pendiente del pedido. Puedes ajustar la
+              cantidad; lo que quede en la caja seguirá disponible en bodega.
             </p>
           </div>
           {#if pendingCreate}
@@ -536,7 +540,8 @@
                             type="checkbox"
                             class="mt-1 h-4 w-4 accent-primary"
                             aria-label={`Seleccionar unidad ${unit.code}`}
-                            checked={unit.handling_unit_id in (selectedByLine[line.sale_line_id] ?? {})}
+                            checked={unit.handling_unit_id in
+                              (selectedByLine[line.sale_line_id] ?? {})}
                             disabled={busy || !!pendingCreate}
                             onchange={(event) =>
                               toggleUnit(line, unit.handling_unit_id, event.currentTarget.checked)}
@@ -550,7 +555,9 @@
                               {formatUnitLabel(unit.base_unit_name)}
                             </p>
                             {#if unit.handling_unit_id in (selectedByLine[line.sale_line_id] ?? {})}
-                              <label class="mt-2 flex items-center gap-2 text-xs text-foreground-muted">
+                              <label
+                                class="mt-2 flex items-center gap-2 text-xs text-foreground-muted"
+                              >
                                 Cantidad para entregar
                                 <input
                                   type="number"
@@ -559,10 +566,16 @@
                                     Number(unit.quantity_base),
                                     Number(line.quantity_pending_base) -
                                       selectedQuantity(line) +
-                                      Number(selectedByLine[line.sale_line_id]?.[unit.handling_unit_id] ?? 0)
+                                      Number(
+                                        selectedByLine[line.sale_line_id]?.[
+                                          unit.handling_unit_id
+                                        ] ?? 0
+                                      )
                                   )}
                                   step="0.000001"
-                                  value={selectedByLine[line.sale_line_id]?.[unit.handling_unit_id] ?? ''}
+                                  value={selectedByLine[line.sale_line_id]?.[
+                                    unit.handling_unit_id
+                                  ] ?? ''}
                                   disabled={busy || !!pendingCreate}
                                   aria-label={`Cantidad a entregar de ${unit.code}`}
                                   class="w-28 rounded-md border border-border bg-background px-2 py-1 text-foreground"

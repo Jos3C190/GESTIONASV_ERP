@@ -30,6 +30,8 @@ PERMISSION_CATALOGUE: Sequence[PermissionSpec] = (
     PermissionSpec("users:restore", "Restaurar usuarios eliminados", "users"),
     PermissionSpec("users:force_password_reset", "Forzar reseteo de contraseña", "users"),
     PermissionSpec("users:unlock", "Desbloquear cuentas", "users"),
+    # --- ai ---
+    PermissionSpec("ai_assistant:use", "Consultar al asistente de IA", "ai"),
     # --- employees ---
     PermissionSpec("employees:read", "Ver empleados", "employees"),
     PermissionSpec("employees:create", "Crear empleados", "employees"),

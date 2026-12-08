@@ -415,7 +415,11 @@ class SalesDeliveryService:
                 handling_unit_id=uuid.UUID(str(item["handling_unit_id"])),
             )
             raw_quantity = item.get("quantity_base")
-            quantity = Decimal(str(raw_quantity)) if raw_quantity is not None else Decimal(unit.quantity_base)
+            quantity = (
+                Decimal(str(raw_quantity))
+                if raw_quantity is not None
+                else Decimal(unit.quantity_base)
+            )
             if quantity <= ZERO or quantity > Decimal(unit.quantity_base):
                 raise ValidationError(
                     f"La cantidad asignada no puede superar las existencias de la caja {unit.code}.",
