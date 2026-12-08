@@ -177,6 +177,7 @@
     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
       <!-- Filtros -->
       <select
+        aria-label="Filtrar por ciudad"
         bind:value={cityFilter}
         class="h-9 rounded-md border border-border bg-surface px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
       >
@@ -185,6 +186,7 @@
       </select>
 
       <select
+        aria-label="Filtrar por estado"
         bind:value={statusFilter}
         class="h-9 rounded-md border border-border bg-surface px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none hidden sm:block"
       >

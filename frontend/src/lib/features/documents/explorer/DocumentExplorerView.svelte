@@ -864,7 +864,7 @@
   .explorer-success { color: rgb(var(--success)); font-size: 0.75rem; font-weight: 600; }
   .explorer-refreshing { margin-left: auto; color: rgb(var(--foreground-muted)); font-size: 0.6875rem; font-weight: 650; }
   @media (max-width: 900px) {
-    .explorer-workspace { flex-direction: column; }
+    .explorer-workspace { flex-direction: column; align-items: stretch; }
   }
   @media (max-width: 640px) {
     .explorer-loading-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

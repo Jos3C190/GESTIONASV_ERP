@@ -72,6 +72,18 @@
   function applyFilters() {
     page = 1;
   }
+  const hasFilters = $derived(
+    Boolean(actionFilter || userFilter || statusFilter || resourceFilter || startDate || endDate)
+  );
+  function clearFilters() {
+    actionFilter = '';
+    userFilter = '';
+    statusFilter = '';
+    resourceFilter = '';
+    startDate = '';
+    endDate = '';
+    applyFilters();
+  }
   function goToPage(p: number) {
     if (p < 1 || (meta && p > meta.pages)) return;
     page = p;
@@ -199,18 +211,19 @@
 <svelte:head><title>Bitácora — GestionaSV</title></svelte:head>
 
 <div>
-  <div class="mb-5 flex items-center justify-between gap-4">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-sm text-foreground-muted">{meta ? `${meta.total} evento(s)` : 'Cargando...'}</p>
     {#if permissions.hasPermission('logs.export')}
       <Button variant="secondary" size="sm" onclick={exportCsv}>Exportar CSV</Button>
     {/if}
   </div>
 
-  <div class="mb-4 flex flex-wrap items-center gap-2">
+  <div class="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
     <select
+      aria-label="Filtrar por acción"
       bind:value={actionFilter}
       onchange={applyFilters}
-      class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+      class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
     >
       <option value="">Todas las acciones</option>
       {#each [['LOGIN_SUCCESS', 'Login exitoso'], ['LOGIN_FAILED', 'Login fallido'], ['LOGOUT', 'Cierre de sesión'], ['PASSWORD_CHANGE', 'Cambio de contraseña'], ['PASSWORD_RESET', 'Restablecimiento de contraseña'], ['CREATE', 'Creación'], ['UPDATE', 'Actualización'], ['DELETE', 'Eliminación'], ['LOGICAL_DELETE', 'Enviado a la papelera'], ['RESTORE', 'Restauración'], ['ACTIVATE', 'Activación'], ['DEACTIVATE', 'Desactivación'], ['DUPLICATE', 'Duplicación'], ['SET_PERMISSIONS', 'Cambio de permisos'], ['ASSIGN_ROLE', 'Asignación de rol'], ['REVOKE_ROLE', 'Revocación de rol'], ['LINK_USER', 'Vinculación de usuario'], ['UNLINK_USER', 'Desvinculación de usuario'], ['UNLOCK', 'Desbloqueo de usuario']] as option}
@@ -222,7 +235,7 @@
         bind:value={userFilter}
         onchange={applyFilters}
         aria-label="Usuario"
-        class="h-8 max-w-56 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+        class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto sm:max-w-56 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
       >
         <option value="">Todos los usuarios</option>
         {#each users as user (user.id)}
@@ -231,18 +244,20 @@
       </select>
     {/if}
     <select
+      aria-label="Filtrar por resultado"
       bind:value={statusFilter}
       onchange={applyFilters}
-      class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+      class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
     >
       <option value="">Todos los estados</option><option value="success">Éxito</option><option
         value="failure">Fallo</option
       >
     </select>
     <select
+      aria-label="Filtrar por recurso"
       bind:value={resourceFilter}
       onchange={applyFilters}
-      class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+      class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
     >
       <option value="">Todos los recursos</option><option value="auth">Auth</option><option
         value="users">Usuarios</option
@@ -255,14 +270,14 @@
       bind:value={startDate}
       onchange={applyFilters}
       aria-label="Fecha inicial"
-      class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:outline-none"
+      class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto text-[13px] text-foreground focus:border-primary focus:outline-none"
     />
     <input
       type="date"
       bind:value={endDate}
       onchange={applyFilters}
       aria-label="Fecha final"
-      class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:outline-none"
+      class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto text-[13px] text-foreground focus:border-primary focus:outline-none"
     />
   </div>
 
@@ -283,8 +298,33 @@
           </div>{/each}
       </div>
     {:else if filteredLogs.length === 0}
-      <div class="flex flex-col items-center justify-center py-16">
-        <p class="text-sm text-foreground-muted">No hay entradas para los filtros seleccionados.</p>
+      <div class="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+        <div
+          class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-foreground-subtle"
+          aria-hidden="true"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path
+              d="M14 2v6h6M8 13h8M8 17h5"
+            /></svg
+          >
+        </div>
+        <p class="text-sm text-foreground-muted">
+          {hasFilters
+            ? 'No hay eventos que coincidan con los filtros.'
+            : 'Todavía no hay eventos en la bitácora.'}
+        </p>
+        {#if hasFilters}
+          <Button variant="secondary" size="sm" onclick={clearFilters}>Limpiar filtros</Button>
+        {/if}
       </div>
     {:else}
       <div class="overflow-x-auto">

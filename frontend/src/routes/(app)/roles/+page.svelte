@@ -330,16 +330,18 @@
     </p>
     <div class="flex flex-wrap items-center gap-2">
       <select
+        aria-label="Filtrar por tipo de rol"
         bind:value={systemFilter}
-        class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+        class="h-10 flex-auto rounded-md border border-border bg-surface-muted sm:h-8 sm:flex-none px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
       >
         <option value="">Todos</option>
         <option value="system">Sistema</option>
         <option value="custom">Personalizados</option>
       </select>
       <select
+        aria-label="Filtrar por módulo"
         bind:value={moduleFilter}
-        class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+        class="h-10 flex-auto rounded-md border border-border bg-surface-muted sm:h-8 sm:flex-none px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
       >
         <option value="">Todos los módulos</option>
         {#each permModules as m (m)}<option value={m}>{m}</option>{/each}
@@ -497,7 +499,7 @@
                 {#if permissions.hasAnyPermission(['permissions:read', 'permissions:manage'])}
                   <button
                     type="button"
-                    class="flex items-center justify-center rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-[11px] font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    class="flex min-h-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-[11px] font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label={`Ver ${hiddenPermissionCount} permisos adicionales de ${role.name}`}
                     onclick={() => openPermissions(role)}>+{hiddenPermissionCount} permisos</button
                   >

@@ -1675,8 +1675,14 @@ galería), que es intencional.
   máximo con scroll del cuerpo), `KebabMenu` (40 px en móvil, ítems de 40 px), `SmartSelect`/`AsyncSmartSelect`
   (botones de 32 px), casillas y radios de 18 px en `app.css`, `ConfirmActionDialog`, layout/navbar/cajón móvil,
   login, splash y empresas. Verificar: auditoría sin SMALL de estos componentes; vitest de `Modal` y `KebabMenu`.
-- [ ] Paso U2 (administración, PR 2): filtros con `aria-label`, Dashboard (rangos y +9 px), Empleados (+15 px),
+- [x] Paso U2 (administración, PR 2): filtros con `aria-label`, Dashboard (rangos y +9 px), Empleados (+15 px),
   usuarios, roles y permisos, bitácora, departamentos, documentos, privacidad y papelera; modales de cada uno.
+  Hecho: filtros con `aria-label` y barras que se apilan (bitácora en 2 columnas en el teléfono), estado vacío
+  de la bitácora con «Limpiar filtros» (vitest `audit-log/page.test.ts`), tarjetas KPI del Dashboard que no
+  desbordan, rangos 7D/30D/90D y enlaces de 32 px, KPI en 2 columnas (empleados, documentos), ficha del empleado
+  con encabezado que se parte, explorador de documentos con container queries (desbordaba 53 px a 768 px),
+  `KebabMenu` táctil hasta `lg`, encabezado y pie fijos en `Modal`, y tablas con ancho mínimo de 44rem en el
+  teléfono (`app.css`) para que las columnas no se aplasten.
 - [ ] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
   traslados, con sus modales.
 - [ ] Paso U4 (compras, PR 4): proveedores, solicitudes, consolidados, cotizaciones, órdenes, compras y retaceos.
@@ -1715,7 +1721,15 @@ galería), que es intencional.
     texto de la consulta y llama a Bedrock con `asyncio.to_thread` (boto3 bloqueaba el loop). Pruebas en
     `tests/e2e/test_ai_assistant.py`. Ojo: quien use la demo en AWS necesita iniciar sesión y correr la migración.
 
-- **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». Paso en curso: U0/U1.
+- **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». U0–U1 en la PR #89;
+  U2 en `feature/ux-responsive-admin`. Notas: (1) el contenedor `frontend` se recreó con
+  `VITE_USE_POLLING=true COMPOSE_PROJECT_NAME=proyecto_erp docker compose up -d frontend` para ver los cambios
+  sin reiniciar; (2) auditoría: servir `docs/ux-audit/responsive-audit.js` como `frontend/static/__ux-audit.js`
+  (excluido en `.git/info/exclude`) y cargarlo con un `<script>` en la pestaña visible; las pestañas de fondo van
+  muy lentas y los iframes de la auditoría tapan la página (ocultarlos antes de una captura); (3) en jsdom el
+  `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
+  (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
+  de ruido.
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
   `frontend` instala dependencias al arrancar y no llega a npm (TLS interceptado); `tar@8.0.2` se bajó en Windows,

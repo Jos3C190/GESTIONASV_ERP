@@ -397,16 +397,17 @@
 <svelte:head><title>Usuarios — GestionaSV</title></svelte:head>
 
 <div>
-  <div class="mb-5 flex items-center justify-between gap-4">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-sm text-foreground-muted">{meta ? `${meta.total} usuario(s)` : 'Cargando...'}</p>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <select
+        aria-label="Filtrar por estado"
         bind:value={statusFilter}
         onchange={() => {
           page = 1;
           loadUsers();
         }}
-        class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
+        class="h-10 flex-auto rounded-md border border-border bg-surface-muted sm:h-8 sm:flex-none px-2.5 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
       >
         <option value="">Todos</option>
         <option value="active">Activos</option>

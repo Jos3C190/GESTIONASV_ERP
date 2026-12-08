@@ -174,7 +174,8 @@
   </div>
 </div>
 <style>
-  .explorer-toolbar { overflow: visible; }
+  /* Sized by the space the explorer gets (sidebar open or not), not by the viewport. */
+  .explorer-toolbar { overflow: visible; container-type: inline-size; }
   .explorer-filterbar {
     position: relative;
     display: grid;
@@ -247,11 +248,11 @@
   .view-toggle-group button:focus-visible,
   .view-toggle-active { background: rgb(var(--surface-hover)); color: rgb(var(--foreground)); }
   .view-toggle-group button:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--primary)); }
-  @media (max-width: 1150px) {
+  @container (max-width: 900px) {
     .explorer-filterbar { grid-template-columns: minmax(220px, 1fr) auto; }
     .explorer-filter-controls { grid-column: 1 / -1; justify-content: flex-start; }
   }
-  @media (max-width: 760px) {
+  @container (max-width: 600px) {
     .explorer-filterbar { grid-template-columns: 1fr; align-items: stretch; }
     .explorer-commandbar-actions,
     .explorer-filter-controls { width: 100%; }
@@ -259,7 +260,7 @@
     .explorer-filter-controls { justify-content: stretch; }
     .explorer-filter-controls > :global(.explorer-filter) { flex: 1 1 9rem; }
   }
-  @media (max-width: 480px) {
+  @container (max-width: 440px) {
     .explorer-filter-controls > :global(.explorer-filter) { flex-basis: calc(50% - 0.25rem); }
     .view-toggle-group { margin-left: auto; }
   }

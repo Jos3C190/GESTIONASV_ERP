@@ -294,6 +294,7 @@
             >{/each}</select
         >
         <select
+        aria-label="Filtrar por estado"
           bind:value={statusFilter}
           onchange={resetAndLoad}
           class="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs text-foreground"

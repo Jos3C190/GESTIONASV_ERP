@@ -253,6 +253,17 @@ select option,
   accent-color: rgb(var(--primary));
 }
 
+/* Tables that scroll inside their own container keep readable columns on phones instead of squeezing
+ * every cell into a narrow word column. Zero specificity: an explicit `min-w-*` on the table wins. */
+@media (max-width: 767px) {
+  :where(.overflow-x-auto, .overflow-auto) > :where(table) {
+    min-width: 44rem;
+  }
+  :where(.overflow-x-auto, .overflow-auto) > :where(table) :where(th) {
+    white-space: nowrap;
+  }
+}
+
 select optgroup { color: rgb(var(--foreground)); background-color: rgb(var(--surface-elevated)); }
 /* Focus ring — Geist blue glow */
 :focus-visible {
