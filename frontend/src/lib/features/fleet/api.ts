@@ -543,6 +543,12 @@ export interface GpsStatus {
   last_update: string | null;
   battery_level: number | null;
   readings?: GpsReadings;
+  /** Alerta abierta «Vehículo sin reportar», con la causa probable. */
+  silent_alert?: {
+    severity: 'info' | 'warning' | 'critical';
+    message: string;
+    opened_at: string;
+  } | null;
 }
 
 export interface GpsReadings {

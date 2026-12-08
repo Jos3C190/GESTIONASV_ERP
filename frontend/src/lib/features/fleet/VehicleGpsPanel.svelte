@@ -116,6 +116,11 @@
         <div class="text">
           <h2 tabindex="-1" bind:this={cardHeading}>{view.title}</h2>
           <p>{view.detail}</p>
+          {#if status?.silent_alert && status.state !== 'reporting'}
+            <p class="silent-alert {status.silent_alert.severity}" role="alert">
+              {status.silent_alert.message}
+            </p>
+          {/if}
           {#if status?.battery_level != null && status.state === 'reporting'}
             <p class="meta">
               <FleetIcon name="battery" size={14} />Batería {Math.round(status.battery_level)} %
@@ -232,6 +237,23 @@
     border: 1px solid rgb(var(--border));
     border-radius: 14px;
     background: rgb(var(--surface));
+  }
+  .silent-alert {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid rgb(var(--warning) / 0.3);
+    border-radius: 8px;
+    background: rgb(var(--warning) / 0.1);
+    color: rgb(var(--foreground));
+    font-size: 13px;
+  }
+  .silent-alert.critical {
+    border-color: rgb(var(--danger) / 0.3);
+    background: rgb(var(--danger) / 0.1);
+  }
+  .silent-alert.info {
+    border-color: rgb(var(--border));
+    background: rgb(var(--surface-muted));
   }
   .status {
     display: flex;

@@ -59,10 +59,13 @@
   let vehicle = $state<FleetVehicle | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
-  // El reporte de costos abre directo su pestaña.
+  // El reporte de costos y la alerta «Vehículo sin reportar» abren directo su pestaña.
   const linkedTab = page.url?.searchParams.get('tab');
   let tab = $state<Tab>(
-    linkedTab === 'costs' || linkedTab === 'incidents' || linkedTab === 'maintenance'
+    linkedTab === 'costs' ||
+      linkedTab === 'incidents' ||
+      linkedTab === 'maintenance' ||
+      linkedTab === 'gps'
       ? linkedTab
       : 'summary'
   );

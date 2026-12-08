@@ -544,6 +544,21 @@ describe('VehicleGpsPanel', () => {
     expect(screen.getByText('Apagado')).toBeInTheDocument();
   });
 
+  it('explains the likely cause of the silence', async () => {
+    const message = 'Sin reportar desde las 08:20 (40 min). Posible desconexión del equipo.';
+    apiMock.gpsStatus.mockResolvedValue(
+      status({
+        state: 'silent',
+        kind: 'tracker',
+        last_update: new Date(Date.now() - 2_400_000).toISOString(),
+        silent_alert: { severity: 'critical', message, opened_at: new Date().toISOString() }
+      })
+    );
+    render(VehicleGpsPanel, { vehicle, onchanged: vi.fn() });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
   it('asks before unlinking', async () => {
     apiMock.gpsStatus.mockResolvedValue(status({ state: 'silent', kind: 'tracker' }));
     apiMock.unlinkGps.mockResolvedValue({ ...vehicle });
