@@ -255,7 +255,7 @@ describe('vehicle inspections', () => {
     is_critical: true,
     passed: false,
     notes: 'No frena',
-    photo_url: null,
+    photo_urls: [],
     resolved_at: null,
     resolved_by_name: null,
     resolution: null

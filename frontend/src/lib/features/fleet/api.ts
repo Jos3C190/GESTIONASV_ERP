@@ -454,7 +454,8 @@ export interface InspectionResult {
   is_critical: boolean;
   passed: boolean;
   notes: string | null;
-  photo_url: string | null;
+  /** Fotos de la falla, en el orden en que se tomaron. */
+  photo_urls: string[];
   resolved_at: string | null;
   resolved_by_name: string | null;
   resolution: string | null;
@@ -472,7 +473,7 @@ export interface FleetInspection {
 export interface FleetInspectionInput {
   driver_id?: string | null;
   notes?: string | null;
-  results: { item_id: string; passed: boolean; notes?: string | null; photo_url?: string | null }[];
+  results: { item_id: string; passed: boolean; notes?: string | null; photo_urls?: string[] }[];
 }
 
 export interface FleetSettings {
