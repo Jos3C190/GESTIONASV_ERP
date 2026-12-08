@@ -71,7 +71,7 @@
       aria-describedby="confirm-action-description"
       tabindex="-1"
     >
-      <div class="flex gap-4 px-6 pb-5 pt-6">
+      <div class="flex gap-3 px-4 pb-5 pt-5 sm:gap-4 sm:px-6 sm:pt-6">
         <div
           class="flex h-10 w-10 flex-none items-center justify-center rounded-full {isDanger
             ? 'bg-danger/10 text-danger'
@@ -148,7 +148,7 @@
           {/if}
         </div>
         <div class="min-w-0 flex-1">
-          <h2 id="confirm-action-title" class="text-base font-semibold text-foreground">
+          <h2 id="confirm-action-title" class="break-words text-base font-semibold text-foreground">
             {confirmation.current.title}
           </h2>
           <p id="confirm-action-description" class="mt-1.5 text-sm leading-6 text-foreground-muted">
@@ -190,7 +190,7 @@
 
       {#if confirmation.error}
         <div
-          class="mx-6 mb-5 rounded-lg border border-danger/25 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          class="mx-4 mb-5 rounded-lg sm:mx-6 border border-danger/25 bg-danger/10 px-3 py-2.5 text-sm text-danger"
           role="alert"
           aria-live="assertive"
         >
@@ -199,14 +199,14 @@
       {/if}
 
       <div
-        class="flex items-center justify-end gap-2 border-t border-border bg-surface-muted/50 px-6 py-4"
+        class="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-muted/50 px-4 py-4 sm:px-6"
       >
         <button
           bind:this={cancelButton}
           type="button"
           disabled={confirmation.loading}
           onclick={() => confirmation.cancel()}
-          class="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface-elevated px-3.5 text-sm font-medium text-foreground shadow-soft transition-colors hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
+          class="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface-elevated px-3.5 sm:h-9 text-sm font-medium text-foreground shadow-soft transition-colors hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
           >Cancelar</button
         >
         <Button

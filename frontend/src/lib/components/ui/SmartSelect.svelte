@@ -123,13 +123,13 @@
       }}
       onkeydown={keydown}
       class="w-full border border-border bg-surface text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 {compact
-        ? 'h-8 rounded-md px-2.5 pr-14 text-[13px]'
-        : 'rounded-lg px-3 py-2.5 pr-16 text-sm'}"
+        ? 'h-8 rounded-md px-2.5 pr-16 text-[13px]'
+        : 'rounded-lg px-3 py-2.5 pr-[4.5rem] text-sm'}"
     />
     {#if value && !disabled}<button
         type="button"
         aria-label={`Limpiar ${ariaLabel || label || 'selección'}`}
-        class="absolute right-9 top-1/2 -translate-y-1/2 rounded p-1 text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+        class="absolute right-8 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
         onclick={() => {
           value = '';
           onselect?.('');
@@ -140,7 +140,7 @@
       tabindex="-1"
       aria-label={`Abrir ${ariaLabel || label || 'selección'}`}
       {disabled}
-      class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-foreground-subtle"
+      class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle"
       onclick={() => (open = !open)}>⌄</button
     >
   </div>
