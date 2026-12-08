@@ -1913,7 +1913,113 @@ Decisiones:
   `alerts.py`).
 - [ ] Paso G3: prueba en vivo, PR y merge con la CI en verde.
 
+## Auditoría de pantallas sin implementar o a medias (pedido del usuario, 08/12/2026)
+
+Barrido de `frontend/src/routes/**`, `frontend/src/lib/features/**` y `backend/app/**` buscando KPIs con texto
+fijo, columnas siempre en «—», secciones vacías aunque el dato exista en otro módulo, botones sin acción y valores
+escritos a mano. El origen casi todo está en dos funciones del backend que rellenan campos con ceros
+(`_branches_out` y `_warehouses_out` en `backend/app/api/v1/routers/organization.py`) y en el mapeador del front
+(`frontend/src/lib/services/branches.ts`). Los botones, enlaces y servicios del resto de módulos están conectados.
+
+**Estado: inventario pendiente de aprobación del usuario. No se toca código hasta que elija qué y en qué orden.**
+
+### A. Sucursales (`/branches`, `/branches/[id]`)
+
+| # | Pantalla | Archivo | Qué falta |
+|---|---|---|---|
+| A1 | Lista: KPI «Ventas» | `routes/(app)/branches/+page.svelte:313-342` | Texto fijo «Integración pendiente · Disponible al implementar Ventas». Mostrar ventas netas del mes de la red. |
+| A2 | Lista: columna «Ventas mes» y barras de tendencia | `lib/features/branches/components/BranchTable.svelte:267-287`; backend `organization.py:567-570` | El backend manda `sales_this_month: 0` y `trend: []`; siempre «—». |
+| A3 | Lista: panel de detalle (Ventas y tendencia) | `lib/features/branches/components/BranchDetail.svelte:93-130` | Mismo origen: siempre «—» y sin sparkline. |
+| A4 | Detalle: «Ventas del mes», «% vs mes anterior», «Ticket», «YTD» | `routes/(app)/branches/[id]/+page.svelte:278-295, 403-417` | Muestra **$0**, **$0.00** y **$0k** fijos (`salesLastMonth: 0`, `salesYTD: 0`, `avgTicket: 0` en `services/branches.ts:30-32, 88`) y sin control de permiso: cualquiera ve el bloque. |
+| A5 | Detalle › Infraestructura: «Capacidad de almacenamiento» | `routes/(app)/branches/[id]/+page.svelte:963-1053`; `services/branches.ts:61` | `warehousesDetail: []` fijo: siempre «Sin almacenes asignados» aunque la sucursal tenga almacenes (Roosevelt → Bodega de tienda San Miguel). Los datos existen en `GET /warehouses?branch_id=` y `GET /inventory/warehouses/{id}/capacity-summary`. |
+| A6 | Detalle: calificación y «visitas/mes» | `[id]/+page.svelte:221-273` | `customerRating` y `monthlyVisitors` en 0 fijo; no hay fuente de datos en el sistema. Se ocultan solos (rating 0), pero el código y los campos sobran. |
+| A7 | Detalle › Descripción: «Rotación inventario» | `[id]/+page.svelte:1335-1345` | `inventoryTurnover` siempre 0 → «—». |
+| A8 | Detalle › Infraestructura: valores inventados | `services/branches.ts:49-80` | Si el campo está vacío, el mapeador pone «Concreto», «Bueno», «Fibra», «Red pública», «Mini split», «LED», «Sin control», «Mixta», «Porcelanato», «Alquilado»: se muestran como datos reales. Además se ven etiquetas crudas («Sin_control», «Red Publica»). Debe mostrar «—» cuando no hay dato y etiquetas en español. |
+
+Permisos de A1–A4: los montos salen de `GET /sales/analytics` (ya protegido con `sales_analytics:read` y con
+`by_branch`, `by_day`, `average_ticket`). En el front se ocultan columna, KPI y bloque sin ese permiso.
+
+### B. Almacenes (`/warehouses`, `/warehouses/[id]`)
+
+El backend (`organization.py:642-658`) devuelve fijos `total_skus: 0`, `inventory_value: 0`, `inventory_turnover: 0`,
+`low_stock_items: 0`, `expiring_items: 0`, `top_categories: []`, `top_products: []`, `operators: 0`,
+`inbound/outbound_this_month: 0`, `daily_movements_avg: 0`, `shelves_occupied: None`. Ya conectados a datos
+reales: capacidad física, ocupación proyectada (`capacity-summary`), unidades logísticas, movimientos recientes e
+historial (`/inventory/warehouses/{id}/movements`), seguridad y cumplimiento (datos del propio almacén).
+
+| # | Pantalla | Archivo | Qué falta |
+|---|---|---|---|
+| B1 | Detalle: tarjeta «Valor inventario» y «SKUs · rotación» | `routes/(app)/warehouses/[id]/+page.svelte:636-652` | Siempre «—», «— SKUs», «rotación no calculada». Hay saldos por almacén (`/inventory/warehouses/{id}/balances`) y costo promedio por artículo (`inventory_valuation`): valor = existencia × costo promedio (solo con `inventory:valuation`). |
+| B2 | Inventario: «Total SKUs», «Bajo mínimo», «Por vencer», «Rotación» | `[id]/+page.svelte:912-955` | Siempre 0 / «—». SKUs y por vencer (lotes con `expiry_date` en 30 días) se pueden calcular. **No existe stock mínimo en el sistema**: «Bajo mínimo» no se puede calcular sin agregar ese dato al producto/almacén. |
+| B3 | Inventario: «Categorías principales» y «Productos principales» | `[id]/+page.svelte:988-1080` | Listas vacías fijas: las secciones nunca aparecen. La pestaña no muestra qué hay en el almacén. Se pueden armar con los saldos. |
+| B4 | Resumen: «Alertas de existencias» | `[id]/+page.svelte:731-845` | Siempre «Sin alertas» porque bajo mínimo y por vencer valen 0. |
+| B5 | Resumen y Operaciones: «operarios», ocupación de estantes | `[id]/+page.svelte:677-725, 899, 1301` | `operators: 0` y `shelves_occupied: None` fijos (la tarjeta de estantes nunca aparece). Operarios podría salir de empleados asignados; estantes ocupados de las ubicaciones con existencia. |
+| B6 | Lista: KPI «Ocupación real» | `routes/(app)/warehouses/+page.svelte:319-323` | «—» fijo con «Desconocida hasta medir inventario». La ocupación por almacén ya se calcula (`capacity-summary`); falta agregarla para la red (o mostrar cuántos tienen medición completa). |
+| B7 | Comentario obsoleto | `lib/services/warehouses.ts:121-124` | Dice que «cae a datos de prueba»; ya no lo hace. |
+
+### C. Otros módulos
+
+| # | Pantalla | Archivo | Qué falta |
+|---|---|---|---|
+| C1 | Menú «Sistema › Configuración» | `lib/navigation.ts:495-500`, `routes/(app)/placeholder/+page.svelte` | Lleva a «Este módulo está en desarrollo. Estará disponible próximamente». Quitarlo del menú o definir qué contiene. |
+| C2 | Dashboard: tarjetas KPI | `routes/(app)/dashboard/+page.svelte:18-19, 44-73` | `change: 0` y sparkline plano fijos; comentario «MOCK_DATA = true» obsoleto (los datos ya son reales). Quitar la variación o calcularla. |
+| C3 | Detalle de cliente | `routes/(app)/customers/[id]/+page.svelte` | Solo el formulario: no muestra saldo por cobrar, últimas ventas ni documentos, que existen en Cuentas por cobrar y Ventas. (Mejora, no plantilla.) |
+| C4 | Detalle de producto | `routes/(app)/products/[id]/+page.svelte` | No muestra existencias por almacén ni precio de lista, que existen en Inventario y Listas de precios. (Mejora.) |
+| C5 | Detalle de proveedor | `routes/(app)/suppliers/[id]/+page.svelte` | No muestra órdenes ni compras del proveedor. (Mejora.) |
+
+### Propuesta de bloques (una PR por bloque)
+
+1. **Bloque S — Sucursales con ventas y almacenes** (A1–A5, A8; A6–A7 se quitan): ventas del mes, mes anterior,
+   ticket, YTD y tendencia desde `/sales/analytics` con permiso; capacidad de almacenamiento con los almacenes
+   reales; infraestructura sin valores inventados.
+2. **Bloque W — Almacén con inventario real** (B1–B5, B7): endpoint de resumen de inventario por almacén (SKUs,
+   valor con permiso, por vencer, categorías y productos principales, movimientos del mes); ocultar «Bajo mínimo»
+   y «Rotación» o calcular rotación con salidas valoradas de 12 meses.
+3. **Bloque L — Limpieza** (B6, C1, C2): ocupación de la red, menú Configuración y KPIs del dashboard.
+4. **Opcional — Detalles cruzados** (C3–C5).
+
+## Implementación de S, W y C3–C5 (decidido el 08/12/2026)
+
+Decisiones del usuario: bloques S, W y C3–C5 ahora; L (ocupación de la red, menú Configuración, KPIs del
+dashboard) después. «Bajo mínimo» se quita (no existe stock mínimo). La rotación del almacén se calcula. Una PR por
+bloque. Plan detallado aprobado: ventas desde `GET /sales/analytics` (permiso `sales_analytics:read`, cifra sin IVA
+igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
+
+### Bloque S — `feature/branches-sales-capacity`
+- [x] Paso 0: este plan en `PLAN.md`.
+- [ ] Paso S1: `/branches` sin `sales_this_month`, `sales_last_month`, `sales_ytd`, `trend` (`organization.py`,
+  esquema) + prueba e2e. Verificar: pytest.
+- [ ] Paso S2: `features/branches/sales.ts` (ventas del mes por sucursal; detalle: mes, mes anterior al mismo día,
+  año, serie diaria) + vitest.
+- [ ] Paso S3: lista `/branches` (KPI, columna «Ventas mes», panel lateral) con permiso; tipo `Branch` sin campos
+  falsos.
+- [ ] Paso S4: detalle `/branches/[id]` (ventas, ticket, año, % vs mes anterior; sin calificación, visitas ni
+  rotación).
+- [ ] Paso S5: «Capacidad de almacenamiento» con almacenes reales (`getWarehouses`, `getCapacitySummary`) + vitest.
+- [ ] Paso S6: infraestructura sin valores inventados (`features/branches/labels.ts`, mapeador con `null`, editor)
+  + vitest.
+- [ ] Paso S7: navegador y PR.
+
+### Bloque W — `feature/warehouse-inventory-summary`
+- [ ] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
+  categorías y productos principales, movimientos del mes, usuarios 30 días, valor y rotación 12 meses solo con
+  `inventory:valuation`) + e2e.
+- [ ] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front.
+- [ ] Paso W3: `inventoryApi.getInventorySummary` + vitest.
+- [ ] Paso W4: detalle `/warehouses/[id]` reconectado (componentes nuevos en `features/warehouses/components/`).
+- [ ] Paso W5: navegador y PR.
+
+### Bloque C — `feature/entity-detail-activity`
+- [ ] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
+  pedidos, documentos según permiso).
+- [ ] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
+  de existencias y precios.
+- [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
+- [ ] Paso C4: navegador y PR.
+
 ## Estado actual
+
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Rama en curso: `feature/branches-sales-capacity`.
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
