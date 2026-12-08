@@ -1760,7 +1760,44 @@ Pasos:
   inventa cargas, porque el seed de operaciones está apagado en local y el gasto con CCF se registra en vivo
   en la demo.
 
+## Bitácora con nombres, ayuda de visibilidad y selects con búsqueda (decidido el 08/12/2026)
+
+Pedido del usuario (tres mejoras de UI), rama `feature/audit-docs-combobox` desde develop, en el worktree
+`.claude/worktrees/audit-docs-combobox` (la copia principal está en `feature/fleet-fuel-responsive` con trabajo
+sin commit de GPS; no se toca).
+
+Decisiones:
+- **Bitácora.** El DTO `AuditLogOut` suma `user_username` y `user_employee_name`. El repositorio une `users`
+  (aunque esté en la papelera: la bitácora es histórica) y `employees` **solo de la empresa del evento** y vigente,
+  para no revelar el vínculo del usuario con otra empresa. Un evento sin empresa (inicio de sesión) muestra solo
+  el usuario; sin usuario, «Sistema». La lista gana la columna «Usuario» (empleado y `@usuario`) y el detalle
+  reemplaza «Usuario ID» por el nombre, con el id debajo.
+- **Visibilidad del expediente.** Reglas del backend: `restricted` solo importa en el módulo `employees`; sin el
+  permiso `employee_documents:restricted` («Consultar documentos restringidos del expediente», rol Recursos
+  Humanos) o superadmin, el documento no aparece (ni en listas ni por id: 404) y no se puede cargar ni
+  reclasificar como restringido. «Interno» lo ve quien pueda consultar el expediente. `FormField` gana `hint`
+  (texto bajo el campo, en `aria-describedby`) y la ayuda cambia con la opción en la carga del expediente
+  (`DocumentUploadQueue` con `employeeId`) y en «Editar metadatos» de un documento de empleado. En documentos
+  generales, de vehículos o de conductores no se muestra (allí las dos opciones no cambian el acceso).
+
+Pasos:
+- [x] Paso B1: bitácora con usuario y empleado. Backend: `domain/entities/audit.py`,
+  `infrastructure/repositories/audit_repository.py`, `api/v1/schemas/audit.py`, `routers/audit_logs.py`;
+  e2e en `tests/e2e/test_audit_logs.py`. Frontend: `client.ts`, `routes/(app)/audit-log/+page.svelte` y su
+  prueba. Verificar: pytest de la bitácora y vitest de la página.
+- [x] Paso B2: ayuda de «Interno» y «Restringido». `lib/features/documents/confidentiality.ts`,
+  `FormField.svelte` (`hint`), `DocumentUploadQueue.svelte`, `DocumentMetadataModal.svelte`; prueba en
+  `DocumentUploadQueue.test.ts`. Verificar: vitest de documentos.
+- [ ] Paso B3: análisis de selects con búsqueda (abajo) y cambios en las pantallas que lo ameritan.
+- [ ] Paso B4: lint, svelte-check, vitest, pytest; navegador (claro y oscuro, 375 px y escritorio); PR a develop.
+
 ## Estado actual
+
+- **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
+  `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
+  `docker run --rm --network proyecto_erp_default` con la imagen `proyecto_erp-backend` (env copiado del
+  contenedor `backend`) o `proyecto_erp-frontend` (volumen `proyecto_erp_frontend-node-modules`), montando la
+  carpeta del worktree en `/app`.
 
 - **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 

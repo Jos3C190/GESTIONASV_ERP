@@ -36,6 +36,8 @@ def _to_output(log: AuditLog) -> AuditLogOut:
     return AuditLogOut(
         id=log.id,
         user_id=log.user_id,
+        user_username=log.user_username,
+        user_employee_name=log.user_employee_name,
         company_id=log.company_id,
         branch_id=log.branch_id,
         action=log.action,

@@ -119,6 +119,14 @@
       error = err instanceof HttpError ? err.message : 'No se pudo exportar la bitácora.';
     }
   }
+  /** Quién hizo la acción: el empleado si lo hay, si no el usuario; «Sistema» sin usuario. */
+  function actorTitle(entry: AuditLogOut): string {
+    if (!entry.user_id) return 'Sistema';
+    return entry.user_employee_name || entry.user_username || 'Usuario eliminado';
+  }
+  function actorSubtitle(entry: AuditLogOut): string | null {
+    return entry.user_employee_name && entry.user_username ? `@${entry.user_username}` : null;
+  }
   function formatState(state: Record<string, unknown> | null): string {
     return state ? JSON.stringify(state, null, 2) : '—';
   }
@@ -337,6 +345,10 @@
               >
               <th
                 class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-foreground-subtle"
+                >Usuario</th
+              >
+              <th
+                class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-foreground-subtle"
                 >Acción</th
               >
               <th
@@ -375,6 +387,12 @@
                   </p>
                   <p class="text-xs text-foreground-subtle">{timeAgo(entry.created_at)}</p></td
                 >
+                <td class="max-w-56 px-5 py-3" data-testid="audit-actor">
+                  <p class="truncate text-sm font-medium text-foreground">{actorTitle(entry)}</p>
+                  {#if actorSubtitle(entry)}
+                    <p class="truncate text-xs text-foreground-subtle">{actorSubtitle(entry)}</p>
+                  {/if}
+                </td>
                 <td class="px-5 py-3"
                   ><span
                     class="{actionBadgeClass(
@@ -494,9 +512,17 @@
         </div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-foreground-subtle">
-            Usuario ID
+            Usuario
           </p>
-          <p class="mt-1 font-mono text-xs text-foreground">{modalEntry.user_id ?? '—'}</p>
+          <p class="mt-1 break-words text-sm text-foreground">{actorTitle(modalEntry)}</p>
+          {#if actorSubtitle(modalEntry)}
+            <p class="break-words text-xs text-foreground-muted">{actorSubtitle(modalEntry)}</p>
+          {/if}
+          {#if modalEntry.user_id}
+            <p class="mt-0.5 break-all font-mono text-[11px] text-foreground-subtle">
+              {modalEntry.user_id}
+            </p>
+          {/if}
         </div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-foreground-subtle">

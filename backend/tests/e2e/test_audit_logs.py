@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from tests.e2e.conftest import seed_user
@@ -106,3 +108,64 @@ async def test_audit_logs_no_write_endpoints(e2e_client) -> None:
     assert r.status_code == 405  # Method Not Allowed
     r = await e2e_client.delete("/api/v1/audit-logs", headers=headers)
     assert r.status_code == 405
+
+
+async def test_audit_logs_show_username_and_employee_name(e2e_client) -> None:
+    """Cada evento trae el usuario y, en su empresa, el nombre del empleado vinculado."""
+    from app.infrastructure.db.session import async_session_factory
+    from app.infrastructure.models.audit import AuditLog
+    from app.infrastructure.models.employee import Employee
+    from sqlalchemy import select
+
+    from tests.e2e.conftest import get_test_company_id
+
+    headers = await _login_superadmin(e2e_client)
+    uid = await seed_user(username="cajera.ana", email="cajera.ana@e.com")
+    company_id = await get_test_company_id()
+    async with async_session_factory() as session:
+        # seed_user ya vincula al usuario con un empleado de la empresa de prueba.
+        employee = await session.scalar(select(Employee).where(Employee.user_id == uuid.UUID(uid)))
+        assert employee is not None
+        employee.first_name, employee.last_name = "Ana", "Martínez"
+        in_company = AuditLog(
+            user_id=uid, company_id=company_id, action="UPDATE", resource_type="products"
+        )
+        without_company = AuditLog(user_id=uid, company_id=None, action="LOGOUT")
+        session.add_all([in_company, without_company])
+        await session.commit()
+        in_company_id, without_company_id = str(in_company.id), str(without_company.id)
+
+    r = await e2e_client.get(
+        f"/api/v1/audit-logs?size=50&user_id={uid}&company_id={company_id}", headers=headers
+    )
+    assert r.status_code == 200
+    item = next(i for i in r.json()["items"] if i["id"] == in_company_id)
+    assert item["user_username"] == "cajera.ana"
+    assert item["user_employee_name"] == "Ana Martínez"
+
+    r = await e2e_client.get(f"/api/v1/audit-logs/{in_company_id}", headers=headers)
+    assert r.status_code == 200
+    assert r.json()["user_employee_name"] == "Ana Martínez"
+
+    # Sin empresa no se busca el empleado: el vínculo con una empresa no se revela fuera de ella.
+    r = await e2e_client.get(f"/api/v1/audit-logs/{without_company_id}", headers=headers)
+    assert r.status_code == 200
+    assert r.json()["user_username"] == "cajera.ana"
+    assert r.json()["user_employee_name"] is None
+
+
+async def test_audit_logs_without_user_have_no_actor(e2e_client) -> None:
+    from app.infrastructure.db.session import async_session_factory
+    from app.infrastructure.models.audit import AuditLog
+
+    headers = await _login_superadmin(e2e_client)
+    async with async_session_factory() as session:
+        log = AuditLog(user_id=None, action="LOGIN_FAILED", status="failure")
+        session.add(log)
+        await session.commit()
+        log_id = str(log.id)
+
+    r = await e2e_client.get(f"/api/v1/audit-logs/{log_id}", headers=headers)
+    assert r.status_code == 200
+    assert r.json()["user_username"] is None
+    assert r.json()["user_employee_name"] is None
