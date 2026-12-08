@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { company } from '#lib/stores/company.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
-  import { ALERT_KIND_LABELS, trackingAlerts } from './alerts.svelte';
+  import { ALERT_KIND_LABELS, alertHref, alertSubject, trackingAlerts } from './alerts.svelte';
 
   const PREVIEW = 5;
   let open = $state(false);
@@ -25,9 +25,9 @@
     if (visible) void trackingAlerts.refresh();
   });
 
-  function openTracking(transferId?: string) {
+  function openTracking(href = '/tracking?tab=alerts') {
     open = false;
-    void goto(transferId ? `/tracking?transfer=${transferId}` : '/tracking?tab=alerts');
+    void goto(href);
   }
 </script>
 
@@ -47,8 +47,10 @@
       class="trigger"
       aria-haspopup="true"
       aria-expanded={open}
-      aria-label={count ? `${count} alertas de traslados sin reconocer` : 'Alertas de traslados'}
-      title="Alertas de traslados"
+      aria-label={count
+        ? `${count} alertas de seguimiento sin reconocer`
+        : 'Alertas de seguimiento'}
+      title="Alertas de seguimiento"
       onclick={() => (open = !open)}
     >
       <svg
@@ -68,19 +70,17 @@
       {#if count}<span class="badge" class:critical>{count > 9 ? '9+' : count}</span>{/if}
     </button>
     {#if open}
-      <div class="menu" role="dialog" aria-label="Alertas de traslados">
+      <div class="menu" role="dialog" aria-label="Alertas de seguimiento">
         <header>
-          <strong>Alertas de traslados</strong>
+          <strong>Alertas de seguimiento</strong>
           <span>{trackingAlerts.items.length} abiertas</span>
         </header>
         {#if trackingAlerts.items.length}
           <ul>
             {#each trackingAlerts.items.slice(0, PREVIEW) as alert (alert.id)}
               <li class={alert.severity} class:seen={!!alert.acknowledged_at}>
-                <button type="button" onclick={() => openTracking(alert.transfer_id)}>
-                  <span class="kind"
-                    >{ALERT_KIND_LABELS[alert.kind]} · {alert.transfer_code ?? 'Traslado'}</span
-                  >
+                <button type="button" onclick={() => openTracking(alertHref(alert))}>
+                  <span class="kind">{ALERT_KIND_LABELS[alert.kind]} · {alertSubject(alert)}</span>
                   <span class="message">{alert.message}</span>
                 </button>
               </li>

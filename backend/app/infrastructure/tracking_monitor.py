@@ -2,7 +2,8 @@
 
 Runs as its own service (``python -m app.infrastructure.tracking_monitor``).
 Every cycle it evaluates each transfer on the road (arrival, delay, long stop,
-GPS silence, deviation), keeps one open alert per transfer and kind, and
+GPS silence, deviation), keeps one open alert per transfer and kind, warns when
+a vehicle with GPS outside a transfer stops reporting (``gps_silent``), and
 archives the trail of transfers closed while the GPS server was unreachable.
 Only one monitor works at a time (PostgreSQL advisory lock). The same service
 runs the tracking simulator engine (``tracking_simulator``) on a faster tick.
@@ -32,11 +33,19 @@ from app.api.v1.transfer_tracking import (
     trip_context,
     trip_snapshot,
 )
+from app.api.v1.vehicle_tracking import (
+    apply_vehicle_condition,
+    resolve_unwatched,
+    vehicle_signals,
+    watched_vehicles,
+)
 from app.application.tracking.alerts import evaluate_trip
 from app.application.tracking.simulation import TICK_SECONDS
+from app.application.tracking.vehicle_signal import evaluate_vehicle_signal
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.infrastructure.db.session import async_session_factory
+from app.infrastructure.models.fleet import FleetVehicleModel
 from app.infrastructure.models.inventory_transfer import InventoryTransferModel
 from app.infrastructure.models.tracking import TrackingAlertModel, TransferTrackModel
 from app.infrastructure.tracking_simulator import tick as simulator_tick
@@ -73,6 +82,25 @@ async def _watch_company(company_id: uuid.UUID) -> int:
         except Exception:
             log.exception("tracking_monitor_transfer_failed", transfer=ctx.transfer.code)
     return evaluated
+
+
+async def _watch_vehicles(company_id: uuid.UUID) -> int:
+    """Raise or clear «vehículo sin reportar» for the company's vehicles outside a transfer."""
+    async with async_session_factory() as session:
+        vehicles = await watched_vehicles(session, company_id)
+        try:
+            signals = await vehicle_signals(vehicles, datetime.now(UTC))
+        except HTTPException as exc:
+            # Sin servidor GPS no se sabe nada de los equipos: no se abre ni se cierra nada.
+            log.warning("tracking_monitor_vehicles_skipped", detail=exc.detail)
+            return 0
+        for vehicle in vehicles:
+            signal = signals.get(vehicle.id)
+            condition = evaluate_vehicle_signal(signal) if signal is not None else None
+            await apply_vehicle_condition(session, vehicle, condition)
+        await resolve_unwatched(session, company_id, {vehicle.id for vehicle in vehicles})
+        await session.commit()
+    return len(vehicles)
 
 
 async def _archive_pending() -> int:
@@ -123,8 +151,34 @@ async def run_once() -> None:
             evaluated = 0
             for company_id in companies:
                 evaluated += await _watch_company(company_id)
+            with_gps = (
+                await lock_session.scalars(
+                    select(FleetVehicleModel.company_id)
+                    .where(FleetVehicleModel.traccar_device_id.is_not(None))
+                    .distinct()
+                )
+            ).all()
+            # También las empresas con alertas de vehículo abiertas, para cerrarlas si ya no aplica.
+            with_alerts = (
+                await lock_session.scalars(
+                    select(TrackingAlertModel.company_id)
+                    .where(
+                        TrackingAlertModel.vehicle_id.is_not(None),
+                        TrackingAlertModel.resolved_at.is_(None),
+                    )
+                    .distinct()
+                )
+            ).all()
+            vehicles = 0
+            for company_id in sorted(set(with_gps) | set(with_alerts)):
+                try:
+                    vehicles += await _watch_vehicles(company_id)
+                except Exception:
+                    log.exception("tracking_monitor_vehicles_failed", company_id=str(company_id))
             archived = await _archive_pending()
-            log.info("tracking_monitor_cycle", transfers=evaluated, archived=archived)
+            log.info(
+                "tracking_monitor_cycle", transfers=evaluated, vehicles=vehicles, archived=archived
+            )
         finally:
             await lock_session.execute(
                 text("SELECT pg_advisory_unlock(hashtext('tracking-monitor'))")

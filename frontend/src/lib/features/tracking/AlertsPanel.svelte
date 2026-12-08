@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { TrackingAlertOut } from '#lib/api/client.ts';
   import FleetIcon from '#lib/features/fleet/FleetIcon.svelte';
-  import { ALERT_KIND_LABELS } from './alerts.svelte';
+  import { ALERT_KIND_LABELS, alertSubject } from './alerts.svelte';
   import { timeAgo } from './tracking';
 
   let {
@@ -54,11 +54,7 @@
             <span class="time">{timeAgo(new Date(alert.opened_at), now)}</span>
           </span>
           <strong>{alert.message}</strong>
-          <span class="meta"
-            >{alert.transfer_code ?? 'Traslado'}{alert.vehicle_code
-              ? ` · ${alert.vehicle_code}`
-              : ''}</span
-          >
+          <span class="meta">{alertSubject(alert)}</span>
         </button>
         {#if alert.acknowledged_at}
           <span class="seen" title="Reconocida"><FleetIcon name="check" size={13} /></span>
@@ -74,7 +70,7 @@
     {:else}
       <li class="empty">
         Sin alertas abiertas. Aquí aparecen llegadas, retrasos, paradas largas, desvíos y pérdida de
-        señal de los traslados en ruta.
+        señal de los traslados en ruta, y los vehículos con GPS que dejan de reportar.
       </li>
     {/each}
   </ul>

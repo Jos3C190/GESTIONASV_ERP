@@ -155,10 +155,12 @@ class TransferPositionOut(BaseModel):
 
 class TrackingAlertOut(BaseModel):
     id: uuid.UUID
-    transfer_id: uuid.UUID
+    #: Exactly one of ``transfer_id`` (alert of a trip) or ``vehicle_id`` (vehicle off a trip).
+    transfer_id: uuid.UUID | None = None
+    vehicle_id: uuid.UUID | None = None
     transfer_code: str | None = None
     vehicle_code: str | None = None
-    kind: Literal["arrived", "delayed", "long_stop", "gps_lost", "off_route"]
+    kind: Literal["arrived", "delayed", "long_stop", "gps_lost", "off_route", "gps_silent"]
     severity: Literal["info", "warning", "critical"]
     message: str
     details: dict[str, Any] = {}

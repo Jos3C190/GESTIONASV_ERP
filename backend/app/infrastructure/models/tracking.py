@@ -81,7 +81,7 @@ ALERT_KINDS = ("arrived", "delayed", "long_stop", "gps_lost", "off_route")
 
 
 class TrackingAlertModel(Base):
-    """A condition detected on a transfer in transit; one open alert per transfer and kind."""
+    """A condition on a transfer in transit or on a vehicle; one open alert per owner and kind."""
 
     __tablename__ = "tracking_alerts"
 
@@ -91,7 +91,11 @@ class TrackingAlertModel(Base):
     company_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("companies.id", ondelete="RESTRICT"), nullable=False
     )
-    transfer_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    #: Set instead of ``transfer_id`` for a vehicle that stopped reporting outside a transfer.
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("fleet_vehicles.id", ondelete="CASCADE")
+    )
     origin_branch_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
     destination_branch_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -120,8 +124,11 @@ class TrackingAlertModel(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "kind IN ('arrived', 'delayed', 'long_stop', 'gps_lost', 'off_route')",
+            "kind IN ('arrived', 'delayed', 'long_stop', 'gps_lost', 'off_route', 'gps_silent')",
             name="ck_tracking_alerts_kind",
+        ),
+        CheckConstraint(
+            "(transfer_id IS NULL) <> (vehicle_id IS NULL)", name="ck_tracking_alerts_owner"
         ),
         CheckConstraint(
             "severity IN ('info', 'warning', 'critical')", name="ck_tracking_alerts_severity"
@@ -132,6 +139,13 @@ class TrackingAlertModel(Base):
             "kind",
             unique=True,
             postgresql_where=text("resolved_at IS NULL"),
+        ),
+        Index(
+            "uq_tracking_alerts_vehicle_open",
+            "vehicle_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("resolved_at IS NULL AND vehicle_id IS NOT NULL"),
         ),
     )
 

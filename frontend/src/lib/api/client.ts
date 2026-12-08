@@ -993,11 +993,14 @@ export interface TrackedTransferOut {
   simulated?: boolean;
 }
 
-export type TrackingAlertKind = 'arrived' | 'delayed' | 'long_stop' | 'gps_lost' | 'off_route';
+export type TrackingAlertKind =
+  'arrived' | 'delayed' | 'long_stop' | 'gps_lost' | 'off_route' | 'gps_silent';
 
 export interface TrackingAlertOut {
   id: string;
-  transfer_id: string;
+  /** Exactamente uno: el traslado de la alerta o el vehículo que dejó de reportar. */
+  transfer_id: string | null;
+  vehicle_id?: string | null;
   transfer_code: string | null;
   vehicle_code: string | null;
   kind: TrackingAlertKind;

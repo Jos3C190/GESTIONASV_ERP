@@ -44,6 +44,7 @@ from app.application.tracking.traccar import build_tracked_devices
 from app.core.config import settings
 from app.core.exceptions import ConflictError
 from app.infrastructure.models.fleet import FleetVehicleModel
+from app.infrastructure.models.tracking import TrackingAlertModel
 from app.infrastructure.repositories.fleet_repository import FleetRepository
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,12 @@ class GpsSetupOut(BaseModel):
     trackers: list[TrackerModelOut]
 
 
+class GpsSilentAlertOut(BaseModel):
+    severity: Literal["info", "warning", "critical"]
+    message: str
+    opened_at: datetime
+
+
 class GpsStatusOut(BaseModel):
     state: Literal["unlinked", "waiting", "reporting", "silent", "unavailable"]
     kind: Literal["phone", "tracker"] | None
@@ -98,6 +105,8 @@ class GpsStatusOut(BaseModel):
     battery_level: float | None = None
     #: Only what the device actually sent; most phones send none of these.
     readings: dict[str, bool | float] = Field(default_factory=dict)
+    #: The open «vehículo sin reportar» alert: what the device did before falling silent.
+    silent_alert: GpsSilentAlertOut | None = None
 
 
 def _server_configured() -> bool:
@@ -202,7 +211,21 @@ async def get_gps_status(
         return GpsStatusOut(state="unavailable", kind=kind, server_configured=configured)
     tracked = build_tracked_devices([device], positions)[0]
     position = tracked["position"] or {}
+    alert = await session.scalar(
+        select(TrackingAlertModel).where(
+            TrackingAlertModel.vehicle_id == vehicle.id,
+            TrackingAlertModel.kind == "gps_silent",
+            TrackingAlertModel.resolved_at.is_(None),
+        )
+    )
     return GpsStatusOut(
+        silent_alert=None
+        if alert is None
+        else GpsSilentAlertOut(
+            severity=alert.severity,  # type: ignore[arg-type]
+            message=alert.message,
+            opened_at=alert.opened_at,
+        ),
         state=device_signal(tracked["last_update"], datetime.now(UTC)),
         kind=kind,
         server_configured=configured,

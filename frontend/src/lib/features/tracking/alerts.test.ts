@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TrackingAlertOut } from '#lib/api/client.ts';
 import AlertsPanel from './AlertsPanel.svelte';
-import { sortAlerts } from './alerts.svelte';
+import { ALERT_KIND_LABELS, alertHref, alertSubject, sortAlerts } from './alerts.svelte';
 
 function alert(patch: Partial<TrackingAlertOut>): TrackingAlertOut {
   return {
@@ -60,5 +60,42 @@ describe('tracking alerts', () => {
       onacknowledge: vi.fn()
     });
     expect(screen.getByText(/no se generan alertas/)).toBeVisible();
+  });
+});
+
+describe('vehicle alerts', () => {
+  const silent = alert({
+    id: 'v',
+    transfer_id: null,
+    transfer_code: null,
+    vehicle_id: 'veh-1',
+    vehicle_code: 'VEH-HQ-01',
+    kind: 'gps_silent',
+    severity: 'critical',
+    message: 'Sin reportar desde las 08:20 (40 min).'
+  });
+
+  it('names the vehicle and links to its GPS tab', () => {
+    expect(alertSubject(silent)).toBe('VEH-HQ-01');
+    expect(alertHref(silent)).toBe('/fleet/veh-1?tab=gps');
+    expect(ALERT_KIND_LABELS.gps_silent).toBe('Vehículo sin reportar');
+  });
+
+  it('keeps transfer alerts pointing to the trip', () => {
+    const trip = alert({});
+    expect(alertSubject(trip)).toBe('TR-1 · FL-001');
+    expect(alertHref(trip)).toBe('/tracking?transfer=t1');
+  });
+
+  it('lists the vehicle alert in the panel', () => {
+    render(AlertsPanel, {
+      alerts: [silent],
+      now: Date.parse('2026-10-30T15:00:00Z'),
+      monitorActive: true,
+      onopen: vi.fn(),
+      onacknowledge: vi.fn()
+    });
+    expect(screen.getByText('Vehículo sin reportar')).toBeTruthy();
+    expect(screen.getByText('VEH-HQ-01')).toBeTruthy();
   });
 });
