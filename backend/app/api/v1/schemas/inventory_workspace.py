@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -45,3 +45,40 @@ class ProductOpeningIn(BaseModel):
     idempotency_key: Annotated[str, StringConstraints(min_length=16, max_length=100)]
     lot_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
     expiry_date: date | None = None
+
+
+class WarehouseCategoryShare(BaseModel):
+    name: str
+    sku_count: int
+
+
+class WarehouseTopProduct(BaseModel):
+    inventory_item_id: uuid.UUID
+    product_id: int | None
+    product_name: str
+    sku: str | None
+    base_unit_symbol: str
+    quantity_base: Decimal
+    nearest_expiry: date | None
+    value: Decimal | None
+
+
+class WarehouseInventorySummaryOut(BaseModel):
+    """Existencia real del almacén. Valor y rotación solo con `inventory:valuation`."""
+
+    sku_count: int
+    occupied_locations: int
+    active_locations: int
+    expiry_window_days: int
+    expiring_soon: int
+    expired: int
+    top_categories: list[WarehouseCategoryShare]
+    top_products: list[WarehouseTopProduct]
+    incoming_movements_month: int
+    outgoing_movements_month: int
+    movements_30d: int
+    daily_movements_avg: Decimal
+    active_users_30d: int
+    valuation_status: Literal["visible", "restricted", "not_configured"]
+    inventory_value: Decimal | None
+    turnover_12m: Decimal | None

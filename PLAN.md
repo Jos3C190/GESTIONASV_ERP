@@ -2002,7 +2002,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   Revisado en 5173 (superadmin): lista con KPI y columna, panel con serie diaria, detalle de Roosevelt con ventas y «Bodega de tienda San Miguel» en capacidad; claro, oscuro y teléfono. Ajustes: sin `capitalize` en etiquetas, «Zona» no se repite, venta del mes visible en el teléfono. Sin permiso: cubierto por `BranchTable.test.ts` (no se probó con otro usuario: el usuario inicia sesión).
 
 ### Bloque W — `feature/warehouse-inventory-summary`
-- [ ] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
+- [x] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
   categorías y productos principales, movimientos del mes, usuarios 30 días, valor y rotación 12 meses solo con
   `inventory:valuation`) + e2e.
 - [ ] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front.
