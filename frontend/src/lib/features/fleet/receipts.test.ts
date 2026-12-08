@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { receiptOptions, receiptTitle } from './receipts';
+import {
+  fileTitle,
+  incidentOptions,
+  incidentUploadCategory,
+  receiptOptions,
+  receiptTitle
+} from './receipts';
 
 const documents = [
   { id: 'policy', title: 'Póliza de seguro', category_code: 'insurance_policy' },
@@ -41,5 +47,26 @@ describe('receiptTitle', () => {
 
   it('usa el nombre de la categoría si el archivo no tiene nombre', () => {
     expect(receiptTitle('.png', 'maintenance')).toBe('Factura de mantenimiento');
+  });
+});
+
+describe('incident attachments', () => {
+  it('ofrece fotos, reportes y la póliza, sin comprobantes ni lo ya elegido', () => {
+    const vehicleFile = [
+      ...documents,
+      { id: 'crash', title: 'Reporte', category_code: 'accident_report' }
+    ];
+    expect(ids(incidentOptions(vehicleFile, ['photo']))).toEqual(['policy', 'crash']);
+  });
+
+  it('guarda un accidente como reporte de accidente y lo demás como «Otros»', () => {
+    expect(incidentUploadCategory('accident')).toBe('accident_report');
+    expect(incidentUploadCategory('theft')).toBe('other');
+    expect(incidentUploadCategory('')).toBe('other');
+  });
+
+  it('titula el adjunto con el nombre del archivo', () => {
+    expect(fileTitle('golpe-puerta.jpeg', 'Foto del incidente')).toBe('golpe-puerta');
+    expect(fileTitle('.jpg', 'Foto del incidente')).toBe('Foto del incidente');
   });
 });

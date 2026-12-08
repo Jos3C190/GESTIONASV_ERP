@@ -50,7 +50,7 @@ const incident = (overrides = {}) => ({
   description: 'Golpe en la puerta',
   cost: null,
   insurance_claim: null,
-  document_id: null,
+  documents: [],
   resolution: null,
   reported_by_name: 'ana',
   closed_at: null,
@@ -173,6 +173,68 @@ describe('vehicle incidents', () => {
         'v1',
         'i1',
         expect.objectContaining({ status: 'closed', resolution: 'Pagó el seguro' })
+      )
+    );
+  });
+
+  it('shows every attachment and keeps the ones not removed', async () => {
+    permissionMock.codes = new Set(['fleet:incidents', 'fleet_documents:read']);
+    apiMock.documents.mockReturnValue({ list: vi.fn().mockResolvedValue({ items: [] }) });
+    apiMock.incidents.mockResolvedValue([
+      incident({
+        documents: [
+          { id: 'd1', title: 'Foto frontal' },
+          { id: 'd2', title: 'Parte policial' }
+        ]
+      })
+    ]);
+    render(VehicleIncidentsPanel, { vehicle, onchanged: vi.fn() });
+    expect(await screen.findByRole('button', { name: 'Foto frontal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Parte policial' })).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: /^Dar seguimiento/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Quitar Foto frontal' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await vi.waitFor(() =>
+      expect(apiMock.updateIncident).toHaveBeenCalledWith(
+        'v1',
+        'i1',
+        expect.objectContaining({ document_ids: ['d2'] })
+      )
+    );
+  });
+
+  it('attaches documents already in the vehicle file', async () => {
+    permissionMock.codes = new Set(['fleet:incidents', 'fleet_documents:read']);
+    apiMock.documents.mockReturnValue({
+      list: vi.fn().mockResolvedValue({
+        items: [
+          { id: 'd3', title: 'Foto del golpe', category_code: 'accident_report' },
+          { id: 'd4', title: 'Ticket gasolinera', category_code: 'fuel_receipt' }
+        ]
+      })
+    });
+    render(VehicleIncidentsPanel, { vehicle, onchanged: vi.fn() });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Registrar incidente' }));
+    await choose(/^Tipo/, 'damage');
+    await choose(/^Gravedad/, 'minor');
+    await fireEvent.input(screen.getByLabelText(/¿Qué pasó?/), {
+      target: { value: 'Raspón en la puerta' }
+    });
+    const existing = (await screen.findByLabelText(
+      /ya está en los documentos/
+    )) as HTMLSelectElement;
+    existing.value = 'd3';
+    await fireEvent.change(existing);
+    expect(await screen.findByText('Foto del golpe')).toBeInTheDocument();
+    expect([...existing.options].map((option) => option.textContent)).not.toContain(
+      'Ticket gasolinera'
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    await vi.waitFor(() =>
+      expect(apiMock.addIncident).toHaveBeenCalledWith(
+        'v1',
+        expect.objectContaining({ document_ids: ['d3'] })
       )
     );
   });

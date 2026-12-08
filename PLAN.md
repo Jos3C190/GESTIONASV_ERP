@@ -1776,12 +1776,15 @@ Pasos:
   Además `Modal.svelte`: el encabezado fijo quedaba a 64 px del borde y el formulario se veía por encima al
   desplazarse (el `sticky` cuenta el relleno del fondo); ahora usa desplazamientos negativos iguales al relleno.
 - [x] Paso F10: cierre de taller probado en vivo subiendo un PDF (CCF 1187, $84.75): queda ligado y «Ver comprobante».
-- [ ] Paso F11 (pedido del usuario, 08/12/2026): un incidente admite varias fotos o documentos y se suben desde
+- [x] Paso F11 (pedido del usuario, 08/12/2026): un incidente admite varias fotos o documentos y se suben desde
   su modal. Backend: migración 0153 `fleet_incident_documents` (incidente, documento, orden; copia el
   `document_id` actual y quita esa columna), `document_ids` en alta y edición, `documents` en la salida, auditoría.
   Frontend: `AttachmentsField.svelte` (varios archivos, quitar, elegir de los documentos del vehículo; categoría
   «Reporte de accidente» si es accidente, «Otros» si no) y la lista muestra cada adjunto. Verificar: pytest e2e
   y de migración, vitest, navegador subiendo dos archivos.
+  Hecho. El selector de existentes ofrece solo reportes de accidente, «Otros» y la póliza. Probado en vivo en
+  VEH-HQ-01: accidente con dos fotos subidas a la vez y la póliza; en el seguimiento se quitó la póliza y se
+  subió el parte policial en PDF. Sin desborde a 375 px. Base local migrada a 0153.
 
 ## Estado actual
 

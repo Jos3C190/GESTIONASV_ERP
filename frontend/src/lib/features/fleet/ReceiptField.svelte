@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { api, HttpError } from '#lib/api/client.ts';
+  import { HttpError } from '#lib/api/client.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
-  import { documentContentType, isSupportedDocumentFile } from '../documents/document-upload';
+  import { isSupportedDocumentFile } from '../documents/document-upload';
   import { fleetApi } from './api';
   import {
     RECEIPT_CATEGORY_LABEL,
     UPLOAD_CATEGORY,
     receiptOptions,
     receiptTitle,
+    uploadVehicleDocument,
     type ReceiptCandidate,
     type ReceiptKind
   } from './receipts';
@@ -56,13 +57,6 @@
     }
   }
 
-  async function sha256(file: File): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
-      ''
-    );
-  }
-
   async function upload(file: File) {
     if (!kind) return;
     uploadError = null;
@@ -72,21 +66,12 @@
     }
     uploading = file.name;
     try {
-      const owner = fleetApi.documents(vehicleId);
-      const code = UPLOAD_CATEGORY[kind];
-      const category = (await owner.categories()).find((item) => item.code === code);
-      if (!category) throw new Error(`Falta la categoría ${code}`);
-      const ticket = await owner.initiate({
-        file_name: file.name,
-        content_type: documentContentType(file),
-        size_bytes: file.size,
-        checksum_sha256: await sha256(file),
-        category_id: category.id,
-        title: receiptTitle(file.name, kind),
-        confidentiality: 'internal'
-      });
-      await api.documents.uploadDirect(ticket, file);
-      const record = await owner.complete(ticket.document_id);
+      const record = await uploadVehicleDocument(
+        vehicleId,
+        file,
+        UPLOAD_CATEGORY[kind],
+        receiptTitle(file.name, kind)
+      );
       all = [record, ...all.filter((item) => item.id !== record.id)];
       status = 'ready';
       value = record.id;
