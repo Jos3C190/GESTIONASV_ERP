@@ -1610,7 +1610,85 @@ lista las sucursales autorizadas, que para el superadmin son todas. Rama `featur
 - [x] Paso P2: `PromotionsPage.svelte`: casilla «Solo lista general», etiqueta en la tabla; con una sucursal de
   trabajo elegida, el formulario y la lista se limitan a ella. Prueba vitest.
 
+## UX/UI responsive de todo el frontend (decidido el 07/12/2026)
+
+Pedido: antes de la demostración a una empresa interesada en comprar el sistema, revisar TODAS las pantallas,
+modales y formularios: mobile first, sin scroll horizontal accidental, sin recortes, formularios que se apilan,
+modales que caben y hacen scroll, controles con etiqueta y objetivo táctil suficiente, estados Loading/Empty/Error
+y contraste en claro y oscuro. Anchos: 375 px, 768 px y escritorio (1280 px). Una PR por módulo hacia develop.
+
+**Método.** Auditoría automática en el navegador (sesión de superadmin con Grupo Lorena): cada ruta se carga en un
+iframe del ancho pedido y se mide (1) scroll horizontal del contenedor `[data-app-scroll-container]`, (2) elementos
+que salen del viewport fuera de un contenedor con scroll propio, (3) recortes: hijos que exceden un contenedor con
+`overflow: hidden` sin `text-overflow: ellipsis`, (4) controles < 32 px a 375/768, (5) campos sin nombre accesible,
+(6) tablas más anchas que la pantalla sin scroll propio. El script está en
+`docs/ux-audit/responsive-audit.js` (Paso U0). Después, revisión visual con capturas de cada pantalla.
+
+**Hallazgos de la primera pasada (375 px, rutas estáticas).** Casi no hay scroll horizontal (Dashboard +9 px,
+Empleados +15 px). Lo repetido: disparador de `KebabMenu` de 28 px; botones «×» y «⌄» de `SmartSelect` de 16 px;
+casillas nativas de 13 px; filtros `<select>` sin etiqueta (bitácora, sucursales, departamentos, empleados, roles,
+usuarios, calibrar); enlaces «← Volver» de 16 px; botones de rango del Dashboard de 24 px; pie de `Modal` sin
+`flex-wrap` y con `px-6` en móvil. Modo oscuro: los colores son tokens salvo impresión (etiquetas, código de barras,
+galería), que es intencional.
+
+### Inventario
+
+- **Base y estructura**: `+layout.svelte` (raíz y `(app)`: sidebar, navbar, cajón móvil), `login`, `splash`,
+  `companies`, `placeholder`; `lib/components/ui/*`: `Modal`, `ConfirmActionDialog`, `KebabMenu`, `SmartSelect`,
+  `AsyncSmartSelect`, `FormField`, `Tabs`, `Callout`, `ImageUpload`, `ChipInput`, `ReportDownloads`, `UserMenu`,
+  `Sidebar`; `TrackingAlertsBell`.
+- **Administración y RR. HH.**: `dashboard`, `users`, `roles`, `roles/[id]/permissions`, `audit-log`,
+  `departments`, `employees` (+ `new`, `[id]`, `[id]/edit`, `EmployeeForm`, `EmployeeDocumentsPanel`), `documents`
+  (+ `categories`, `employees`, `employees/[employeeId]`, `…/categories/[categoryId]`, `general`,
+  `general/categories/[categoryId]`; `DocumentMetadataModal`, `DocumentDetailPanel`, `MoveDialog`, `RenameDialog`,
+  `DocumentFolderImportDialog`, `ExplorerOverlays`, `CaptureDialog`, `CaptureReviewForm`), `privacy` (4 paneles),
+  `trash`.
+- **Catálogos e inventario**: `branches` (+ `new`, `[id]`, `[id]/edit`, `ImageGallery`), `products` (+ `new`,
+  `[id]`, `[id]/edit`, `variants`, `variants/[variantId]`, `…/edit`, `ProductFiscalCard`, `PackagingManager`,
+  `ProductStockOpening`), `inventory` (+ `adjustments`, `adjustments/new`, `adjustments/[id]`, `categories`,
+  `kardex`, `units`, `valuation`, `handling-units/[id]`, `trace`), `warehouses` (+ `new`, `[id]`, `[id]/edit`,
+  `locations`, `locations/new`, `locations/[locationId]/edit`, `locations/generate`, `locations/import`,
+  `structures`; `LocationFormModal`, `BatchGeneratorModal`, `LocationCodeSchemeModal`, `LocationImportModal`,
+  `WarehouseCapacityGroupModal`), `warehouse-categories`, `transfers` (+ `settings`; `TransferPreparationDialog`,
+  `HandlingUnitLabelDialog`, `MovementDetailsModal`).
+- **Compras**: `suppliers` (+ `new`, `[id]`, `[id]/edit`, `[id]/contacts`), `expense-types`, `purchase-requests`
+  (+ `new`, `[id]`, `[id]/edit`), `purchase-consolidations` (`new`, `[id]`), `purchase-quotations` (+ `new`, `[id]`,
+  `[id]/request`, `[id]/response`, `comparison/[requestId]`, `from-consolidation/[id]`), `purchase-orders` (+ `new`,
+  `[id]`, `[id]/edit`), `purchases` (+ `new`, `[id]`, `[id]/edit`), `retaceos` (+ `new`, `[id]`, `[id]/edit`),
+  `PurchaseFiscalForm`.
+- **Ventas y DTE**: `customers` (+ `new`, `[id]`; `CustomerForm`, `CustomerDeliveryAddresses`), `sales` (+ `new`,
+  `[id]`, `[id]/edit`, `analytics`, `contingencies`, `discount-policies`, `fiscal-books`, `fiscal-documents`,
+  `fiscal-documents/[id]`, `fiscal-settings`, `price-lists`, `price-lists/[id]`, `promotions`, `quotations` (+ `new`,
+  `[id]`, `[id]/edit`), `receivables`, `receivables/[customerId]`, `returns`); `ReceiptForm`, `RefundForm`,
+  `CategoryMarginsDialog`, `VolumeDiscountsDialog`, paneles fiscales.
+- **POS**: `pos`, `pos/showcase`, `pos/registers`, `pos/shifts`, `pos/deposits`; `PaymentDialog`, `PinDialog`,
+  `CountDialog`, `MovementDialog`, `TaxpayerPicker`, `ReturnPanel`, `SaleDone`, `ShiftReview`.
+- **Flota y seguimiento**: `fleet` (+ `new`, `[id]`, `[id]/edit`, `calibrate`, `costs`, `inspection-items`,
+  `settings`, `types`; paneles del vehículo, `VehicleForm`, `VehicleTypeForm`, `MoveToTrashDialog`, `GpsSetupDialog`,
+  `ImageLightbox`), `drivers` (+ `[id]`; `CreateDriverDialog`, `LicenseCaptureDialog`), `tracking` (`GeofencePanel`,
+  `SimulatorDock`).
+
+### Pasos (rama por módulo desde develop)
+
+- [x] Paso U0: script de auditoría en `docs/ux-audit/responsive-audit.js` y este plan. Rama `feature/ux-responsive-base`.
+- [ ] Paso U1 (base, PR 1): `Modal` (pie con `flex-wrap`, `px-4 sm:px-6`, margen superior menor en móvil, alto
+  máximo con scroll del cuerpo), `KebabMenu` (40 px en móvil, ítems de 40 px), `SmartSelect`/`AsyncSmartSelect`
+  (botones de 32 px), casillas y radios de 18 px en `app.css`, `ConfirmActionDialog`, layout/navbar/cajón móvil,
+  login, splash y empresas. Verificar: auditoría sin SMALL de estos componentes; vitest de `Modal` y `KebabMenu`.
+- [ ] Paso U2 (administración, PR 2): filtros con `aria-label`, Dashboard (rangos y +9 px), Empleados (+15 px),
+  usuarios, roles y permisos, bitácora, departamentos, documentos, privacidad y papelera; modales de cada uno.
+- [ ] Paso U3 (catálogos e inventario, PR 3): sucursales, productos y variantes, inventario, bodegas, ubicaciones y
+  traslados, con sus modales.
+- [ ] Paso U4 (compras, PR 4): proveedores, solicitudes, consolidados, cotizaciones, órdenes, compras y retaceos.
+- [ ] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
+  promociones, cobros, libros y contingencias, con sus formularios.
+- [ ] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos.
+- [ ] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento.
+- [ ] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan.
+
 ## Estado actual
+
+- **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». Paso en curso: U0/U1.
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor
   `frontend` instala dependencias al arrancar y no llega a npm (TLS interceptado); `tar@8.0.2` se bajó en Windows,
