@@ -6,15 +6,15 @@ Integración segura de agente conversacional para GESTIONASV_ERP.
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Optional
-import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pathlib import Path
+from typing import Any
 
 import boto3
-from botocore.exceptions import BotoCoreError, ClientError
-from pathlib import Path
+import structlog
+from botocore.exceptions import ClientError
 from dotenv import find_dotenv, load_dotenv
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel, Field
 
 # Cargar .env buscando en cwd, padres y raíz del proyecto
 load_dotenv(find_dotenv(usecwd=True))
@@ -39,10 +39,10 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     guardrail_intervened: bool
-    details: Optional[Dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
-def get_bedrock_runtime_client():
+def get_bedrock_runtime_client() -> Any:
     """
     Obtiene el cliente de Amazon Bedrock Runtime.
     Lee automáticamente credenciales y región desde variables de entorno o rol IAM.
@@ -51,11 +51,11 @@ def get_bedrock_runtime_client():
     try:
         return boto3.client("bedrock-runtime", region_name=aws_region)
     except Exception as exc:
-        logger.error("ai.bedrock_client_init_failed", error=str(exc))
+        logger.exception("ai.bedrock_client_init_failed", error=str(exc))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo inicializar la conexión con el servicio de IA."
-        )
+            detail="No se pudo inicializar la conexión con el servicio de IA.",
+        ) from exc
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -76,7 +76,7 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
         logger.error("ai.configuration_missing", detail="BEDROCK_GUARDRAIL_ID not set")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="El servicio de asistente de IA no está configurado en este entorno."
+            detail="El servicio de asistente de IA no está configurado en este entorno.",
         )
 
     client = get_bedrock_runtime_client()
@@ -86,23 +86,20 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
     try:
         response = client.converse(
             modelId=model_id,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [{"text": payload.message}]
-                }
-            ],
+            messages=[{"role": "user", "content": [{"text": payload.message}]}],
             guardrailConfig={
                 "guardrailIdentifier": guardrail_id,
                 "guardrailVersion": guardrail_version,
-                "trace": "enabled"
-            }
+                "trace": "enabled",
+            },
         )
 
         stop_reason = response.get("stopReason")
-        output_content = response.get("output", {}).get("message", {}).get("content", [{}])[0].get("text", "")
-        
-        intervened = (stop_reason == "guardrail_intervened")
+        output_content = (
+            response.get("output", {}).get("message", {}).get("content", [{}])[0].get("text", "")
+        )
+
+        intervened = stop_reason == "guardrail_intervened"
 
         if intervened:
             logger.warn("ai.guardrail_intervened", stop_reason=stop_reason)
@@ -112,23 +109,20 @@ async def chat_with_erp_agent(payload: ChatRequest) -> ChatResponse:
         return ChatResponse(
             reply=output_content,
             guardrail_intervened=intervened,
-            details={
-                "model": model_id,
-                "stop_reason": stop_reason
-            }
+            details={"model": model_id, "stop_reason": stop_reason},
         )
 
     except ClientError as e:
         error_code = e.response.get("Error", {}).get("Code", "Unknown")
         error_msg = e.response.get("Error", {}).get("Message", str(e))
-        logger.error("ai.bedrock_client_error", code=error_code, message=error_msg)
+        logger.exception("ai.bedrock_client_error", code=error_code, message=error_msg)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Error en el servicio de Amazon Bedrock ({error_code}): {error_msg}"
-        )
+            detail=f"Error en el servicio de Amazon Bedrock ({error_code}): {error_msg}",
+        ) from e
     except Exception as exc:
-        logger.error("ai.unexpected_error", error=str(exc))
+        logger.exception("ai.unexpected_error", error=str(exc))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error interno al procesar la solicitud con el asistente de IA."
-        )
+            detail="Error interno al procesar la solicitud con el asistente de IA.",
+        ) from exc

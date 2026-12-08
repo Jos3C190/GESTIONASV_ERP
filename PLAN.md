@@ -1688,6 +1688,21 @@ galería), que es intencional.
 
 ## Estado actual
 
+- **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
+  (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
+  decisión del 05/12 en `docs/ers-v1/decisiones-arquitectura.md`). Rama `feature/fix-develop-ci`:
+  - Pruebas de backend actualizadas a la regla nueva: `_quantities_for_pending` (unitaria), salida automática que
+    toma parte de la caja, y la vitrina sin la prohibición de venta parcial fuera de ella. Las pruebas de reserva,
+    facturación e invalidación confirman con la salida automática apagada (`auto_delivery_off` en
+    `test_sales_deliveries.py`), porque ahora un pedido menor que la caja sale entregado al confirmar.
+  - `SalesDeliveryPanel`: «1.000000» del servidor y «1» de la selección contaban como cambio y dejaban
+    «Confirmar entrega» deshabilitado al deshacer una edición (error real, cubierto por su prueba).
+  - `SalesDocumentEditor`: dos errores de `svelte-check` (`bytes[6]` posiblemente indefinido).
+  - `ai_assistant.py` (#88): ruff y mypy (imports, `raise … from`, `logger.exception`, tipo de retorno).
+  - Security gate: no era la imagen OCR sino `cross-spawn` 7.1.0 (CVE-2026-137197, HIGH) en
+    `frontend/pnpm-lock.yaml`; el override sube a 7.1.1 (lock regenerado desde Windows).
+  - Pendiente de revisar aparte: `/ai/chat` no tiene `require_permission` ni bitácora.
+
 - **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». Paso en curso: U0/U1.
 
 - **Selector y README (02/12/2026)**: hecho en `feature/selector-sin-recorte` (ver su sección). Ojo: el contenedor

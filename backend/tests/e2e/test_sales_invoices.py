@@ -27,6 +27,7 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 
 from tests.e2e.test_fiscal_settings import _second_company
+from tests.e2e.test_sales_deliveries import auto_delivery_off
 from tests.e2e.test_sales_orders import ORDER_SELLER, _create, _order_act, _order_body, _stock
 from tests.e2e.test_sales_quotations import _setup, _with_policy
 
@@ -135,7 +136,9 @@ async def _confirmed_order(
     company_id = uuid.UUID(admin["X-Company-ID"])
     point = await _issuer(company_id, uuid.UUID(str(body["branch_id"])))
     order = await _create(client, admin, _order_body(body, "2"))
-    confirmed = await _order_act(client, admin, order, "confirm")
+    # Sin entregar: estas pruebas facturan y cancelan un pedido con la reserva viva.
+    async with auto_delivery_off():
+        confirmed = await _order_act(client, admin, order, "confirm")
     assert confirmed.status_code == 200, confirmed.text
     return admin, confirmed.json(), point
 

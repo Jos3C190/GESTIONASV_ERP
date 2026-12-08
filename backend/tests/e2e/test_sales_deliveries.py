@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -17,6 +19,37 @@ from tests.e2e.sales_quote_flow import accept_quote, enable_invoice, order_from_
 pytestmark = pytest.mark.e2e
 
 
+async def set_auto_delivery(enabled: bool) -> None:
+    """Enciende o apaga la salida automática al confirmar en la empresa de prueba."""
+
+    from app.infrastructure.db.session import async_session_factory
+    from app.infrastructure.models.sales_pricing import SalesSettingsModel
+
+    async with async_session_factory() as session:
+        company_id = await get_test_company_id(session=session)
+        row = await session.get(SalesSettingsModel, company_id)
+        if row is None:
+            row = SalesSettingsModel(company_id=company_id)
+            session.add(row)
+        row.auto_deliver_on_confirm = enabled
+        await session.commit()
+
+
+@asynccontextmanager
+async def auto_delivery_off() -> AsyncIterator[None]:
+    """Confirma pedidos sin entregarlos: deja la reserva viva para probarla.
+
+    Desde las entregas parciales (05/12/2026) la salida automática toma parte de una caja, así
+    que un pedido menor que la caja ya sale entregado al confirmar.
+    """
+
+    await set_auto_delivery(False)
+    try:
+        yield
+    finally:
+        await set_auto_delivery(True)
+
+
 @pytest.fixture(autouse=True)
 async def manual_deliveries(e2e_client):  # noqa: ANN001, ARG001
     """Estas pruebas recorren «Preparar entrega»: apagan la salida automática al confirmar.
@@ -25,22 +58,8 @@ async def manual_deliveries(e2e_client):  # noqa: ANN001, ARG001
     cliente libere la pool: así ninguna conexión cruza al loop de la prueba siguiente.
     """
 
-    from app.infrastructure.db.session import async_session_factory
-    from app.infrastructure.models.sales_pricing import SalesSettingsModel
-
-    async def set_auto(enabled: bool) -> None:
-        async with async_session_factory() as session:
-            company_id = await get_test_company_id(session=session)
-            row = await session.get(SalesSettingsModel, company_id)
-            if row is None:
-                row = SalesSettingsModel(company_id=company_id)
-                session.add(row)
-            row.auto_deliver_on_confirm = enabled
-            await session.commit()
-
-    await set_auto(False)
-    yield
-    await set_auto(True)
+    async with auto_delivery_off():
+        yield
 
 
 PASSWORD = "Strong!Passw0rd2026"
