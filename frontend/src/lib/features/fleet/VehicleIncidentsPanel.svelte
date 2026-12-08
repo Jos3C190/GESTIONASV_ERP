@@ -2,9 +2,11 @@
   import { tick } from 'svelte';
   import { HttpError } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import FormField from '#lib/components/ui/FormField.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
   import { driversApi, type Driver } from '#lib/features/drivers/api.ts';
+  import { driverOptions } from '#lib/features/drivers/options.ts';
   import { confirmation } from '#lib/stores/confirmation.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import {
@@ -42,6 +44,7 @@
 
   let incidents = $state<FleetIncident[]>([]);
   let drivers = $state<Driver[]>([]);
+  const driverChoices = $derived(driverOptions(drivers));
   let loading = $state(true);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
@@ -430,12 +433,13 @@
       {#if drivers.length}
         <div class="field">
           <label for="incident-driver">Conductor (opcional)</label>
-          <select id="incident-driver" bind:value={form.driver_id}>
-            <option value="">Sin conductor</option>
-            {#each drivers as driver (driver.id)}
-              <option value={driver.id}>{driver.employee.name}</option>
-            {/each}
-          </select>
+          <SmartSelect
+            id="incident-driver"
+            ariaLabel="Conductor (opcional)"
+            placeholder="Sin conductor · buscar…"
+            bind:value={form.driver_id}
+            options={driverChoices}
+          />
         </div>
       {/if}
     </div>
@@ -707,8 +711,7 @@
     color: rgb(var(--danger));
     font-weight: 400;
   }
-  textarea,
-  select {
+  textarea {
     width: 100%;
     padding: 10px 12px;
     border: 1px solid rgb(var(--control-border));
@@ -717,10 +720,6 @@
     color: rgb(var(--foreground));
     font-size: 16px;
     font-weight: 400;
-  }
-  select {
-    min-height: 44px;
-    padding-block: 0;
   }
   .form :global(input:not([type='checkbox'])),
   .form :global(select) {
@@ -762,7 +761,6 @@
   }
   @media (min-width: 768px) {
     textarea,
-    select,
     .form :global(input:not([type='checkbox'])),
     .form :global(select) {
       font-size: 13px;

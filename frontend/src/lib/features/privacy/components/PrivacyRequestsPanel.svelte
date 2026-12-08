@@ -5,6 +5,7 @@
   } from '#lib/components/ui/AsyncSmartSelect.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import PrivacyEmptyState from './PrivacyEmptyState.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
   import { HttpError } from '#lib/api/client.ts';
@@ -40,6 +41,7 @@
   let scope = $state<'open' | 'closed' | 'all'>('open');
   let requests = $state<SubjectRequest[]>([]);
   let users = $state<UserOption[]>([]);
+  const userOptions = $derived(users.map((user) => ({ value: user.id, label: user.name })));
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let notice = $state<string | null>(null);
@@ -384,17 +386,14 @@
       </div>
       <div class="sm:col-span-2">
         <label for="request-assignee" class={labelClass}>Responsable</label>
-        <select
+        <SmartSelect
           id="request-assignee"
+          ariaLabel="Responsable"
+          placeholder="Sin asignar · buscar…"
           value={form.assignee_id ?? ''}
-          onchange={(e) => (form.assignee_id = e.currentTarget.value || null)}
-          class={inputClass}
-        >
-          <option value="">Sin asignar</option>
-          {#each users as user (user.id)}
-            <option value={user.id}>{user.name}</option>
-          {/each}
-        </select>
+          options={userOptions}
+          onselect={(value) => (form.assignee_id = value || null)}
+        />
       </div>
     </div>
     <div class="flex justify-end gap-2 border-t border-border pt-4">
@@ -470,17 +469,14 @@
         <div class="space-y-3 border-t border-border pt-4">
           <div>
             <label for="request-assign" class={labelClass}>Responsable</label>
-            <select
+            <SmartSelect
               id="request-assign"
+              ariaLabel="Responsable"
+              placeholder="Sin asignar · buscar…"
               value={selected.assignee_id ?? ''}
-              onchange={(e) => void assign(e.currentTarget.value)}
-              class={inputClass}
-            >
-              <option value="">Sin asignar</option>
-              {#each users as user (user.id)}
-                <option value={user.id}>{user.name}</option>
-              {/each}
-            </select>
+              options={userOptions}
+              onselect={(value) => void assign(value)}
+            />
           </div>
           {#if selected.customer_id}
             <div class="flex flex-wrap gap-2">

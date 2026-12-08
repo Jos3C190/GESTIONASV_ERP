@@ -65,9 +65,12 @@ it('crea una promoción con sucursal, producto y porcentaje', async () => {
     await screen.findByText('No hay promociones vigentes ni programadas.')
   ).toBeInTheDocument();
   await fireEvent.click(screen.getByRole('button', { name: 'Nueva promoción' }));
-  const product = await screen.findByLabelText('Producto');
+  const product = await screen.findByRole('combobox', { name: 'Producto' });
+  // El producto se busca por código o nombre y se elige de la lista.
+  await fireEvent.focus(product);
+  await fireEvent.input(product, { target: { value: 'prd-007' } });
   await waitFor(() => expect(screen.getAllByRole('option', { name: /PRD-007/ })).toHaveLength(1));
-  await fireEvent.change(product, { target: { value: '7' } });
+  await fireEvent.click(screen.getByRole('option', { name: /PRD-007/ }));
   await fireEvent.input(screen.getByLabelText('Descuento de la promoción (%)'), {
     target: { value: '10' }
   });
@@ -107,8 +110,9 @@ it('con una sucursal de trabajo solo ofrece esa y puede limitarse a la lista gen
   expect(branchSelect).toBeDisabled();
   expect(screen.queryByRole('option', { name: 'Norte' })).not.toBeInTheDocument();
 
-  await waitFor(() => expect(screen.getAllByRole('option', { name: /PRD-007/ })).toHaveLength(1));
-  await fireEvent.change(screen.getByLabelText('Producto'), { target: { value: '7' } });
+  const product = screen.getByRole('combobox', { name: 'Producto' });
+  await fireEvent.focus(product);
+  await fireEvent.click(await screen.findByRole('option', { name: /PRD-007/ }));
   await fireEvent.input(screen.getByLabelText('Descuento de la promoción (%)'), {
     target: { value: '10' }
   });

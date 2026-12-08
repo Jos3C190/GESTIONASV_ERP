@@ -64,4 +64,72 @@ describe('SmartSelect', () => {
       document.removeEventListener('keydown', outside);
     }
   });
+
+  it('se maneja con el teclado: flechas, Enter elige y la opción activa se anuncia', async () => {
+    const onselect = vi.fn();
+    render(SmartSelect, { id: 'pick', label: 'Bodega', value: '', options, onselect });
+    const input = screen.getByRole('combobox', { name: 'Bodega' });
+    await fireEvent.focus(input);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-activedescendant', 'pick-option-0');
+
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input).toHaveAttribute('aria-activedescendant', 'pick-option-2');
+    await fireEvent.keyDown(input, { key: 'ArrowUp' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onselect).toHaveBeenCalledWith('a2');
+    expect(input).toHaveValue('Sucursal Norte · Bodega 2');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('Tab cierra la lista para seguir con el siguiente campo', async () => {
+    render(SmartSelect, { id: 'pick', label: 'Bodega', value: '', options });
+    const input = screen.getByRole('combobox', { name: 'Bodega' });
+    await fireEvent.focus(input);
+    expect(screen.getByRole('listbox', { name: 'Bodega' })).toBeInTheDocument();
+    await fireEvent.keyDown(input, { key: 'Tab' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('avisa cuando la búsqueda no encuentra nada y no elige opciones deshabilitadas', async () => {
+    const onselect = vi.fn();
+    render(SmartSelect, {
+      id: 'pick',
+      label: 'Conductor',
+      value: '',
+      options: [
+        { value: 'd1', label: 'Ana', disabled: true },
+        { value: 'd2', label: 'Luis' }
+      ],
+      onselect
+    });
+    const input = screen.getByRole('combobox', { name: 'Conductor' });
+    await fireEvent.focus(input);
+    expect(screen.getByRole('option', { name: 'Ana' })).toBeDisabled();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onselect).not.toHaveBeenCalled();
+
+    await fireEvent.input(input, { target: { value: 'zzz' } });
+    expect(screen.getByText('Sin resultados')).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('limpia la selección con su botón y enlaza la ayuda externa', async () => {
+    const onselect = vi.fn();
+    render(SmartSelect, {
+      id: 'pick',
+      label: 'Bodega',
+      value: 'b1',
+      options,
+      describedby: 'pick-help',
+      onselect
+    });
+    const input = screen.getByRole('combobox', { name: 'Bodega' });
+    expect(input).toHaveAttribute('aria-describedby', 'pick-help');
+    await fireEvent.click(screen.getByRole('button', { name: 'Limpiar Bodega' }));
+    expect(onselect).toHaveBeenCalledWith('');
+    expect(input).toHaveValue('');
+  });
 });

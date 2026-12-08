@@ -39,14 +39,14 @@ describe('independent tracking views', () => {
       });
       await waitFor(() =>
         expect(screen.getByRole('combobox', { name: 'Vehículo de la vista 1' })).toHaveValue(
-          'unit-3'
+          'FL-003'
         )
       );
       expect(screen.getAllByRole('combobox')).toHaveLength(count);
       expect(container.querySelectorAll('.tracking-map')).toHaveLength(count);
       const selected = screen
         .getAllByRole('combobox')
-        .map((item) => (item as HTMLSelectElement).value);
+        .map((item) => (item as HTMLInputElement).value);
       expect(new Set(selected).size).toBe(count);
     }
   );
@@ -54,15 +54,22 @@ describe('independent tracking views', () => {
   it('changes one unit and following state without changing the other panes', async () => {
     render(TrackingSplitView, { count: 4, vehicles, now });
     const first = screen.getByRole('combobox', { name: 'Vehículo de la vista 1' });
-    await waitFor(() => expect(first).toHaveValue('unit-1'));
-    expect(
-      within(screen.getByRole('combobox', { name: 'Vehículo de la vista 2' })).getByRole('option', {
-        name: /FL-001/
-      })
-    ).toBeDisabled();
-    await fireEvent.change(first, { target: { value: 'unit-5' } });
-    expect(first).toHaveValue('unit-5');
-    expect(screen.getByRole('combobox', { name: 'Vehículo de la vista 2' })).toHaveValue('unit-2');
+    await waitFor(() => expect(first).toHaveValue('FL-001'));
+    const second = screen.getByRole('combobox', { name: 'Vehículo de la vista 2' });
+    await fireEvent.focus(second);
+    const secondList = screen.getByRole('listbox', { name: 'Vehículo de la vista 2' });
+    expect(within(secondList).getByRole('option', { name: /FL-001/ })).toBeDisabled();
+    expect(within(secondList).getByRole('option', { name: /FL-001/ })).toHaveTextContent(
+      'en la vista 1'
+    );
+    await fireEvent.keyDown(second, { key: 'Escape' });
+
+    // El vehículo se busca por nombre y se elige de la lista.
+    await fireEvent.focus(first);
+    await fireEvent.input(first, { target: { value: '005' } });
+    await fireEvent.click(screen.getByRole('option', { name: /FL-005/ }));
+    expect(first).toHaveValue('FL-005');
+    expect(second).toHaveValue('FL-002');
     await fireEvent.click(screen.getByRole('button', { name: 'Pausar seguimiento en vista 1' }));
     expect(screen.getByRole('button', { name: 'Seguir vehículo en vista 1' })).toHaveAttribute(
       'aria-pressed',

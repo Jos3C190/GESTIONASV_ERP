@@ -1,8 +1,10 @@
 <script lang="ts">
   import { HttpError } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
   import { driversApi, type Driver } from '#lib/features/drivers/api.ts';
+  import { driverOptions } from '#lib/features/drivers/options.ts';
   import { confirmation } from '#lib/stores/confirmation.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { fleetApi, type FleetVehicle, type FuelLog, type FuelStats } from './api';
@@ -28,6 +30,7 @@
   let logs = $state<FuelLog[]>([]);
   let stats = $state<FuelStats | null>(null);
   let drivers = $state<Driver[]>([]);
+  const driverChoices = $derived(driverOptions(drivers));
   let loading = $state(true);
   let error = $state<string | null>(null);
   let open = $state(false);
@@ -319,15 +322,16 @@
         bind:text={form.station}
       />
       {#if drivers.length}
-        <label>
-          <span>Conductor</span>
-          <select bind:value={form.driver_id}>
-            <option value="">Sin conductor</option>
-            {#each drivers as driver (driver.id)}
-              <option value={driver.id}>{driver.employee.name}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="field">
+          <label for="fuel-driver">Conductor</label>
+          <SmartSelect
+            id="fuel-driver"
+            ariaLabel="Conductor"
+            placeholder="Sin conductor · buscar…"
+            bind:value={form.driver_id}
+            options={driverChoices}
+          />
+        </div>
       {/if}
     </div>
     <ReceiptField id="fuel-receipt" vehicleId={vehicle.id} bind:value={form.receipt_document_id} />
@@ -473,7 +477,8 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  label {
+  label,
+  .field {
     display: grid;
     gap: 6px;
     font-size: 12px;
@@ -484,8 +489,7 @@
     align-items: center;
     gap: 8px;
   }
-  input:not([type='checkbox']),
-  select {
+  input:not([type='checkbox']) {
     min-height: 38px;
     padding: 0 10px;
     border: 1px solid rgb(var(--border));

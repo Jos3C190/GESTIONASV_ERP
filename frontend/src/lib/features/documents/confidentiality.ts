@@ -14,8 +14,7 @@ export const CONFIDENTIALITY_OPTIONS: { value: Confidentiality; label: string }[
 ];
 
 const EMPLOYEE_HELP: Record<Confidentiality, string> = {
-  internal:
-    'Interno: lo ve cualquier usuario que pueda consultar los expedientes de empleados.',
+  internal: 'Interno: lo ve cualquier usuario que pueda consultar los expedientes de empleados.',
   restricted:
     'Restringido: solo lo ven quienes tienen el permiso «Consultar documentos restringidos del expediente» (por defecto, Recursos Humanos). Para los demás, el documento no aparece.'
 };

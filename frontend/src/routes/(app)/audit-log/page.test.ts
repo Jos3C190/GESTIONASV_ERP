@@ -1,18 +1,22 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { listAudit, getAudit, access } = vi.hoisted(() => ({
+const { listAudit, getAudit, listUsers, access } = vi.hoisted(() => ({
   listAudit: vi.fn(),
   getAudit: vi.fn(),
-  access: { detail: false }
+  listUsers: vi.fn(),
+  access: { detail: false, users: false }
 }));
 
 vi.mock('#lib/api/client.ts', () => ({
-  api: { audit: { list: listAudit, get: getAudit }, users: { list: vi.fn() } },
+  api: { audit: { list: listAudit, get: getAudit }, users: { list: listUsers } },
   HttpError: class HttpError extends Error {}
 }));
 vi.mock('#lib/stores/permissions.svelte.ts', () => ({
-  permissions: { hasPermission: (code: string) => code === 'logs.detail' && access.detail }
+  permissions: {
+    hasPermission: (code: string) =>
+      (code === 'logs.detail' && access.detail) || (code === 'users:read' && access.users)
+  }
 }));
 vi.mock('#lib/stores/company.svelte.ts', () => ({ company: { id: 'company-1' } }));
 vi.mock('#lib/stores/branch.svelte.ts', () => ({ branch: { id: null } }));
@@ -48,7 +52,32 @@ describe('AuditLogPage', () => {
     listAudit.mockReset();
     getAudit.mockReset();
     access.detail = false;
+    access.users = false;
     listAudit.mockResolvedValue(emptyPage);
+    listUsers.mockReset();
+    listUsers.mockResolvedValue({ items: [], meta: { page: 1, size: 100, total: 0, pages: 1 } });
+  });
+
+  it('finds a user to filter by typing part of the name or email', async () => {
+    access.users = true;
+    listUsers.mockResolvedValue({
+      items: [
+        { id: 'user-1', username: 'cajera.ana', email: 'ana@lorena.test' },
+        { id: 'user-2', username: 'admin', email: 'admin@lorena.test' }
+      ],
+      meta: { page: 1, size: 100, total: 2, pages: 1 }
+    });
+    render(AuditLogPage);
+    const filter = await screen.findByRole('combobox', { name: 'Usuario' });
+    await fireEvent.focus(filter);
+    await fireEvent.input(filter, { target: { value: 'ana@' } });
+    const list = screen.getByRole('listbox', { name: 'Usuario' });
+    expect(within(list).getAllByRole('option')).toHaveLength(1);
+    await fireEvent.click(within(list).getByRole('option', { name: /cajera\.ana/ }));
+
+    await waitFor(() =>
+      expect(listAudit).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: 'user-1' }))
+    );
   });
 
   it('shows who did each action: employee name with username, or the username alone', async () => {

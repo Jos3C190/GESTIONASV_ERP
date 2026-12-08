@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GeofenceOut, SiteOut } from '#lib/api/client.ts';
   import FleetIcon from '#lib/features/fleet/FleetIcon.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import TrackingMap from './TrackingMap.svelte';
   import { STATUS_LABELS, timeAgo, type TrackedVehicle } from './tracking';
   import { assignPane, initialAssignments, reconcileAssignments } from './split-view';
@@ -37,6 +38,22 @@
   let following = $state([true, true, true, true]);
   let expanded = $state<number | null>(null);
   let expandButtons = $state<(HTMLButtonElement | null)[]>([null, null, null, null]);
+  // Con una flota grande, el vehículo de cada vista se busca por nombre o placa.
+  function vehicleOptions(index: number) {
+    return vehicles.map((option) => {
+      const occupied = assignments.findIndex((key) => key === option.key);
+      const elsewhere = occupied !== -1 && occupied !== index && occupied < count;
+      return {
+        value: option.key,
+        label: option.name,
+        description:
+          [option.vehicle?.plate, elsewhere ? `en la vista ${occupied + 1}` : '']
+            .filter(Boolean)
+            .join(' · ') || undefined,
+        disabled: elsewhere
+      };
+    });
+  }
   const keys = $derived(vehicles.map((vehicle) => vehicle.key));
   const panes = $derived(
     assignments.map((key) => vehicles.find((vehicle) => vehicle.key === key) ?? null)
@@ -98,27 +115,18 @@
       <header class="pane-header">
         <div class="pane-controls">
           <span class="pane-number" aria-hidden="true">0{index + 1}</span>
-          <select
-            aria-label={`Vehículo de la vista ${index + 1}`}
-            value={assignments[index] ?? ''}
-            disabled={loading || !vehicles.length}
-            onchange={(event) => choose(index, event.currentTarget.value)}
-          >
-            <option value="">Seleccionar vehículo</option>
-            {#each vehicles as option (option.key)}
-              {@const occupied = assignments.findIndex((key) => key === option.key)}
-              <option
-                value={option.key}
-                disabled={occupied !== -1 && occupied !== index && occupied < count}
-              >
-                {option.name}{option.vehicle?.plate
-                  ? ` · ${option.vehicle.plate}`
-                  : ''}{occupied !== -1 && occupied !== index && occupied < count
-                  ? ` (vista ${occupied + 1})`
-                  : ''}
-              </option>
-            {/each}
-          </select>
+          <div class="pane-vehicle">
+            <SmartSelect
+              id={`tracking-pane-${index}-vehicle`}
+              ariaLabel={`Vehículo de la vista ${index + 1}`}
+              placeholder="Seleccionar vehículo"
+              compact
+              value={assignments[index] ?? ''}
+              disabled={loading || !vehicles.length}
+              options={vehicleOptions(index)}
+              onselect={(value) => choose(index, value)}
+            />
+          </div>
           <button
             type="button"
             class="pane-tool"
@@ -269,28 +277,9 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  select {
+  .pane-vehicle {
     flex: 1;
     min-width: 0;
-    height: 36px;
-    padding: 0 24px 0 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    background: rgb(var(--surface));
-    color: rgb(var(--foreground));
-    font-size: 13px;
-    font-weight: 650;
-    cursor: pointer;
-  }
-  select:hover:not(:disabled) {
-    border-color: rgb(var(--border));
-    background: rgb(var(--surface-hover));
-  }
-  select:disabled {
-    color: rgb(var(--foreground-muted));
-    cursor: default;
   }
   .pane-tool {
     display: grid;
@@ -315,8 +304,7 @@
     opacity: 0.4;
     cursor: default;
   }
-  button:focus-visible,
-  select:focus-visible {
+  button:focus-visible {
     outline: 2px solid rgb(var(--primary));
     outline-offset: 2px;
   }

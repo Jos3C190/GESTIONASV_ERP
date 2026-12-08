@@ -122,10 +122,25 @@ describe('product fiscal classification', () => {
     productFiscalApi.updateUnit.mockResolvedValue({ ...unit, hacienda_unit_code: '99' });
     render(FiscalUnitsPanel, { canManage: true });
     expect(await screen.findByText('Sugerido: 59 · Unidad')).toBeInTheDocument();
-    await fireEvent.change(screen.getByLabelText('Unidad de Hacienda de Unidad (u)'), {
-      target: { value: '99' }
-    });
+    // El catálogo de Hacienda es largo: la unidad se busca por código o nombre.
+    const field = screen.getByRole('combobox', { name: 'Unidad de Hacienda de Unidad (u)' });
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: '99' } });
+    await fireEvent.click(screen.getByRole('option', { name: /^99 · / }));
     await waitFor(() => expect(productFiscalApi.updateUnit).toHaveBeenCalledWith(1, '99'));
     expect(await screen.findByText('Elegida por la empresa')).toBeInTheDocument();
+  });
+
+  it('shows the saved unit again when the change is rejected', async () => {
+    productFiscalApi.listUnits.mockResolvedValue([unit]);
+    productFiscalApi.updateUnit.mockRejectedValue(new Error('offline'));
+    render(FiscalUnitsPanel, { canManage: true });
+    const field = await screen.findByRole('combobox', { name: 'Unidad de Hacienda de Unidad (u)' });
+    await fireEvent.focus(field);
+    await fireEvent.click(screen.getByRole('option', { name: /^99 · / }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el cambio.');
+    expect(screen.getByRole('combobox', { name: 'Unidad de Hacienda de Unidad (u)' })).toHaveValue(
+      ''
+    );
   });
 });

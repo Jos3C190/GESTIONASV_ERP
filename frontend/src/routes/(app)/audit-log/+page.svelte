@@ -12,6 +12,7 @@
   import Card from '#lib/components/ui/Card.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import { company } from '#lib/stores/company.svelte.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { queryClient } from '#lib/services/query-client.ts';
@@ -25,6 +26,10 @@
   let resourceFilter = $state('');
   let userFilter = $state('');
   let users = $state<UserOut[]>([]);
+  // Se busca por usuario o correo: la lista crece con la empresa.
+  const userOptions = $derived(
+    users.map((user) => ({ value: user.id, label: user.username, description: user.email }))
+  );
   let startDate = $state('');
   let endDate = $state('');
   let page = $state(1);
@@ -191,7 +196,9 @@
       (l) =>
         l.action.toLowerCase().includes(q) ||
         (l.resource_type ?? '').toLowerCase().includes(q) ||
-        (l.ip_address ?? '').toLowerCase().includes(q)
+        (l.ip_address ?? '').toLowerCase().includes(q) ||
+        (l.user_username ?? '').toLowerCase().includes(q) ||
+        (l.user_employee_name ?? '').toLowerCase().includes(q)
     );
   });
 
@@ -239,17 +246,20 @@
       {/each}
     </select>
     {#if users.length > 0}
-      <select
-        bind:value={userFilter}
-        onchange={applyFilters}
-        aria-label="Usuario"
-        class="h-10 w-full min-w-0 rounded-md border border-border bg-surface-muted px-2.5 sm:h-8 sm:w-auto sm:max-w-56 text-[13px] text-foreground focus:border-primary focus:shadow-glow focus:outline-none"
-      >
-        <option value="">Todos los usuarios</option>
-        {#each users as user (user.id)}
-          <option value={user.id}>{user.username}</option>
-        {/each}
-      </select>
+      <div class="w-full min-w-0 sm:w-56">
+        <SmartSelect
+          id="audit-user-filter"
+          ariaLabel="Usuario"
+          placeholder="Todos los usuarios"
+          compact
+          value={userFilter}
+          options={userOptions}
+          onselect={(value) => {
+            userFilter = value;
+            applyFilters();
+          }}
+        />
+      </div>
     {/if}
     <select
       aria-label="Filtrar por resultado"

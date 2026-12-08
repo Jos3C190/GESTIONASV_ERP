@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import { HttpError } from '#lib/api/client.ts';
   import { productFiscalApi } from '#lib/api/product-fiscal.ts';
   import type { CatalogEntry, UnitFiscal } from '#lib/types/product-fiscal.ts';
@@ -10,6 +11,11 @@
 
   let units = $state<UnitFiscal[]>([]);
   let catalog = $state<CatalogEntry[]>([]);
+  // El catálogo de unidades de Hacienda (CAT-014) es largo: se busca por código o nombre.
+  const catalogOptions = $derived(
+    catalog.map((entry) => ({ value: entry.code, label: `${entry.code} · ${entry.name}` }))
+  );
+  let revision = $state(0);
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let rowError = $state<{ id: number; message: string } | null>(null);
@@ -35,15 +41,16 @@
 
   onMount(() => void load());
 
-  async function change(unit: UnitFiscal, control: HTMLSelectElement) {
+  async function change(unit: UnitFiscal, code: string) {
     savingId = unit.unit_id;
     rowError = null;
-    const value = control.value === '' ? null : control.value;
+    const value = code === '' ? null : code;
     try {
       const saved = await productFiscalApi.updateUnit(unit.unit_id, value);
       units = units.map((u) => (u.unit_id === saved.unit_id ? saved : u));
     } catch (cause) {
-      control.value = unit.hacienda_unit_code ?? '';
+      // Vuelve a mostrar la unidad guardada.
+      revision += 1;
       rowError = {
         id: unit.unit_id,
         message: cause instanceof HttpError ? cause.message : 'No se pudo guardar el cambio.'
@@ -105,18 +112,19 @@
           <label class="sr-only" for="unit-code-{unit.unit_id}"
             >Unidad de Hacienda de {unit.name}</label
           >
-          <select
-            id="unit-code-{unit.unit_id}"
-            value={unit.hacienda_unit_code ?? ''}
-            disabled={!canManage || savingId === unit.unit_id}
-            onchange={(e) => void change(unit, e.currentTarget)}
-            class="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
-          >
-            <option value="">Usar la sugerida ({unit.suggested_code})</option>
-            {#each catalog as entry (entry.code)}
-              <option value={entry.code}>{entry.code} · {entry.name}</option>
-            {/each}
-          </select>
+          <div class="min-w-0 sm:w-72">
+            {#key `${unit.unit_id}:${unit.hacienda_unit_code ?? ''}:${revision}`}
+              <SmartSelect
+                id="unit-code-{unit.unit_id}"
+                ariaLabel="Unidad de Hacienda de {unit.name}"
+                placeholder="Usar la sugerida ({unit.suggested_code})"
+                value={unit.hacienda_unit_code ?? ''}
+                options={catalogOptions}
+                disabled={!canManage || savingId === unit.unit_id}
+                onselect={(value) => void change(unit, value)}
+              />
+            {/key}
+          </div>
         </li>
       {/each}
     </ul>

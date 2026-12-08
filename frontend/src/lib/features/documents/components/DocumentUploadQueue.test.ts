@@ -291,7 +291,9 @@ describe('employee document visibility help', () => {
       onclose: vi.fn()
     });
     expect(visibility()).toHaveValue('restricted');
-    expect(visibility()).toHaveAccessibleDescription(/Restringido: solo lo ven quienes tienen el permiso/);
+    expect(visibility()).toHaveAccessibleDescription(
+      /Restringido: solo lo ven quienes tienen el permiso/
+    );
     expect(screen.getByText(/Para los demás, el documento no aparece/)).toBeInTheDocument();
 
     await fireEvent.change(visibility(), { target: { value: 'internal' } });

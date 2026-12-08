@@ -21,6 +21,8 @@
     disabled?: boolean;
     error?: string;
     compact?: boolean;
+    /** Ids de textos de ayuda externos que describen el campo. */
+    describedby?: string;
     onselect?: (value: string) => void;
   }
   let {
@@ -34,6 +36,7 @@
     disabled = false,
     error,
     compact = false,
+    describedby,
     onselect
   }: Props = $props();
   let open = $state(false);
@@ -41,6 +44,16 @@
   let active = $state(0);
   let root: HTMLDivElement;
   let anchor = $state<HTMLDivElement>();
+  let listbox = $state<HTMLDivElement>();
+  const describedBy = $derived(
+    [describedby ?? '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined
+  );
+  // Con el teclado, la opción activa siempre queda a la vista dentro de la lista.
+  $effect(() => {
+    if (!open || !listbox) return;
+    const option = document.getElementById(`${id}-option-${active}`);
+    option?.scrollIntoView?.({ block: 'nearest' });
+  });
   let selected = $derived(options.find((option) => option.value === value));
   let selectedText = $derived(
     selected ? (selected.group ? `${selected.group} · ${selected.label}` : selected.label) : ''
@@ -60,6 +73,10 @@
     onselect?.(option.value);
   }
   function keydown(event: KeyboardEvent) {
+    if (event.key === 'Tab') {
+      open = false;
+      return;
+    }
     if (event.key === 'Escape') {
       if (open) {
         // Only the list closes; a surrounding dialog or form keeps its own Escape.
@@ -105,7 +122,7 @@
       aria-controls={`${id}-listbox`}
       aria-activedescendant={open && filtered[active] ? `${id}-option-${active}` : undefined}
       aria-invalid={error ? 'true' : undefined}
-      aria-describedby={error ? `${id}-error` : undefined}
+      aria-describedby={describedBy}
       aria-label={ariaLabel || label || undefined}
       {disabled}
       value={open ? query : selectedText}
@@ -123,8 +140,8 @@
       }}
       onkeydown={keydown}
       class="w-full border border-border bg-surface text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 {compact
-        ? 'h-8 rounded-md px-2.5 pr-16 text-[13px]'
-        : 'rounded-lg px-3 py-2.5 pr-[4.5rem] text-sm'}"
+        ? 'h-10 rounded-md px-2.5 pr-16 text-base sm:h-8 sm:text-[13px]'
+        : 'min-h-11 rounded-lg px-3 py-2.5 pr-[4.5rem] text-base sm:min-h-0 sm:text-sm'}"
     />
     {#if value && !disabled}<button
         type="button"
@@ -146,8 +163,10 @@
   </div>
   {#if open && anchor}<div
       use:floating={anchor}
+      bind:this={listbox}
       id={`${id}-listbox`}
       role="listbox"
+      aria-label={ariaLabel || label || undefined}
       class="z-[1200] max-h-64 overflow-y-auto rounded-xl border border-border bg-surface-elevated p-1.5 shadow-lifted"
     >
       {#if filtered.length === 0}<p class="px-3 py-6 text-center text-xs text-foreground-muted">
@@ -164,7 +183,7 @@
           role="option"
           aria-selected={option.value === value}
           disabled={option.disabled}
-          class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors {index ===
+          class="flex min-h-10 w-full flex-col justify-center rounded-lg px-3 py-2 text-left transition-colors {index ===
           active
             ? 'bg-surface-hover'
             : ''} {option.value === value ? 'text-primary' : 'text-foreground'} disabled:opacity-45"

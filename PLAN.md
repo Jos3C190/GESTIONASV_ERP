@@ -1788,8 +1788,49 @@ Pasos:
 - [x] Paso B2: ayuda de «Interno» y «Restringido». `lib/features/documents/confidentiality.ts`,
   `FormField.svelte` (`hint`), `DocumentUploadQueue.svelte`, `DocumentMetadataModal.svelte`; prueba en
   `DocumentUploadQueue.test.ts`. Verificar: vitest de documentos.
-- [ ] Paso B3: análisis de selects con búsqueda (abajo) y cambios en las pantallas que lo ameritan.
+- [x] Paso B3: selects con búsqueda donde la lista crece (análisis abajo). Se reutiliza `SmartSelect` (ya era un
+  combobox ARIA con teclado, grupos, opciones deshabilitadas y lista flotante) y se mejora: `describedby`, texto de
+  16 px y 44 px de alto en el teléfono (sin zoom en iOS), Tab cierra la lista, la opción activa se desplaza a la
+  vista y la lista lleva nombre. Helper `lib/features/drivers/options.ts` (nombre + código de empleado). Verificar:
+  vitest de `SmartSelect` y de cada pantalla cambiada, svelte-check y eslint.
 - [ ] Paso B4: lint, svelte-check, vitest, pytest; navegador (claro y oscuro, 375 px y escritorio); PR a develop.
+
+### Análisis: ¿select nativo o con búsqueda? (Paso B3)
+
+Criterio: con búsqueda cuando la lista sale de datos que crecen con el negocio (personas, vehículos, productos) o de
+un catálogo largo de Hacienda; nativo cuando la lista es corta y fija (estados, tipos, catálogos de menos de ~15
+opciones) o está acotada por un padre (sucursales de la empresa, bodegas de una sucursal, distritos de un
+municipio). Un select nativo sigue siendo mejor en el teléfono para listas cortas: abre el selector del sistema.
+
+Cambiados a `SmartSelect`:
+| Pantalla | Campo | Motivo |
+|---|---|---|
+| Flota › vehículo › Conductor (`VehicleDriverPanel`) | Conductor a asignar | Conductores de la sucursal: crece con la flota; busca por nombre o código y marca «no apto». |
+| Flota › Combustible (`VehicleFuelPanel`) | Conductor | Igual. |
+| Flota › Incidentes (`VehicleIncidentsPanel`) | Conductor (opcional) | Igual. |
+| Seguimiento en vistas (`TrackingSplitView`) | Vehículo de cada vista | Toda la flota con GPS; busca por nombre o placa; el ocupado en otra vista sale deshabilitado con «en la vista N». |
+| Ventas › Promociones (`PromotionsPage`) | Producto | Todo el catálogo de venta. |
+| Configuración fiscal › Unidades (`FiscalUnitsPanel`) | Unidad de Hacienda | CAT-014 tiene decenas de unidades; busca por código o nombre. Si guardar falla, vuelve a la guardada. |
+| Privacidad › Solicitudes (`PrivacyRequestsPanel`) | Responsable (alta y detalle) | Usuarios de la empresa. |
+| Bitácora (`audit-log`) | Filtro de usuario | Usuarios de la empresa; busca por usuario o correo. |
+
+Ya tenían búsqueda: clientes, actividad económica, país y vendedor (`CustomerForm`, `AsyncSmartSelect`), actividades
+fiscales, responsable y geografía de sucursales, departamento del empleado, bodegas de traslados, proveedor
+(`SupplierField`) y los buscadores de productos de compras, ventas y POS.
+
+Se quedan nativos (lista corta, fija o acotada): estados, tipos y clases de documento (`STATUS_OPTIONS`, DTE,
+renta, contingencia, formas de pago, naturaleza de nota, derechos y canales de privacidad, tipos de unidad y de
+empaque); sucursales y bodegas (pocas por empresa o por sucursal: compras, inventario, POS, precios, cobros,
+geocercas); geografía de clientes (14 departamentos; municipios y distritos filtrados por el padre); monedas;
+módulos de permisos y recursos de la papelera; categorías y visibilidad de documentos; tipo de vehículo y planes de
+mantenimiento; unidades y empaques de una línea; actividades propias de la empresa (`FiscalEstablishmentsPanel`,
+`TaxpayerPicker`); supervisores del POS; filtros de la bitácora (acción, resultado, recurso).
+
+Candidatos para después (no se cambian ahora): `TransferAssignmentPicker` (vehículo y conductor de un traslado:
+lista de la sucursal de origen con grupos «Disponibles/No disponibles», opción de respaldo y ayuda enlazada;
+`SmartSelect` ya soporta grupos, deshabilitadas y `describedby`, pero el flujo necesita su propia verificación con
+un traslado real) y las ubicaciones de bodega en acomodo, unidades de manejo y reubicación (pueden ser cientos en
+una bodega grande, pero se eligen dentro de flujos de inventario con datos de prueba propios).
 
 ## Estado actual
 

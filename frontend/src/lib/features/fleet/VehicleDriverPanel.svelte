@@ -1,7 +1,9 @@
 <script lang="ts">
   import { HttpError } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
+  import SmartSelect from '#lib/components/ui/SmartSelect.svelte';
   import { driversApi, type Assignment, type Driver } from '#lib/features/drivers/api.ts';
+  import { driverOptions } from '#lib/features/drivers/options.ts';
   import { confirmation } from '#lib/stores/confirmation.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import type { FleetVehicle } from './api';
@@ -26,6 +28,13 @@
   const today = localDate(new Date());
   const overdueCover = $derived(
     Boolean(vehicle.driver?.expected_end_on && vehicle.driver.expected_end_on < today)
+  );
+  // Búsqueda por nombre o código: una sucursal con flota propia puede tener decenas de conductores.
+  const driverChoices = $derived(
+    driverOptions(drivers, (driver) => [
+      LICENSE_LABELS[driver.license.license_class],
+      driver.compliance.state === 'blocked' ? 'no apto' : ''
+    ])
   );
   const candidate = $derived(drivers.find((item) => item.id === selectedDriver) ?? null);
   const candidateBlocking = $derived(
@@ -176,20 +185,16 @@
           >
         </p>
       {:else}
-        <label class="field">
-          <span>Conductor</span>
-          <select bind:value={selectedDriver}>
-            <option value="">Seleccione…</option>
-            {#each drivers as driver (driver.id)}
-              <option value={driver.id}
-                >{driver.employee.name} · {LICENSE_LABELS[driver.license.license_class]}{driver
-                  .compliance.state === 'blocked'
-                  ? ' · no apto'
-                  : ''}</option
-              >
-            {/each}
-          </select>
-        </label>
+        <div class="field">
+          <label for="vehicle-driver-assign">Conductor</label>
+          <SmartSelect
+            id="vehicle-driver-assign"
+            ariaLabel="Conductor"
+            placeholder="Buscar por nombre o código…"
+            bind:value={selectedDriver}
+            options={driverChoices}
+          />
+        </div>
         {#if candidate && candidateBlocking.length}
           <ul class="blocking">
             {#each candidateBlocking as issue, index (index)}
@@ -337,8 +342,7 @@
     font-size: 12px;
     font-weight: 500;
   }
-  input,
-  select {
+  input {
     min-height: 38px;
     padding: 0 10px;
     border: 1px solid rgb(var(--border));

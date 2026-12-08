@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { privacyApi } = vi.hoisted(() => ({
@@ -177,6 +177,26 @@ describe('PrivacyRequestsPanel', () => {
       text: 'No se acreditó la identidad del titular.',
       extension_reason: null
     });
+  });
+
+  it('finds the person in charge by name and assigns the request', async () => {
+    privacyApi.requests.mockResolvedValue([request]);
+    privacyApi.assigneeOptions.mockResolvedValue([
+      { id: 'user-1', name: 'Encargada' },
+      { id: 'user-2', name: 'Oficial de privacidad' }
+    ]);
+    privacyApi.assignRequest.mockResolvedValue({ ...request, assignee_id: 'user-2' });
+    render(PrivacyRequestsPanel, { canManage: true });
+
+    await fireEvent.click(await screen.findByRole('button', { name: /SOL-00001/ }));
+    const field = await screen.findByRole('combobox', { name: 'Responsable' });
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'oficial' } });
+    await fireEvent.click(screen.getByRole('option', { name: 'Oficial de privacidad' }));
+
+    await waitFor(() =>
+      expect(privacyApi.assignRequest).toHaveBeenCalledWith('request-1', 'user-2')
+    );
   });
 
   it('sends the extension reason in its own field', async () => {
