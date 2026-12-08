@@ -99,8 +99,9 @@
   </div>
 {:else}
   <p class="mb-4 text-xs text-foreground-muted">
-    Límites por almacén.{#if canSeeCapacity}
-      La ocupación es la proyectada (existencias más reservas) de la métrica que más limita.{/if}
+    Límites por almacén.{canSeeCapacity
+      ? ' La ocupación es la proyectada (existencias más reservas) de la métrica que más limita.'
+      : ''}
   </p>
   <div class="overflow-x-auto rounded-lg border border-border">
     <table class="w-full text-xs">

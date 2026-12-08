@@ -1998,7 +1998,8 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 - [x] Paso S5: «Capacidad de almacenamiento» con almacenes reales (`getWarehouses`, `getCapacitySummary`) + vitest.
 - [x] Paso S6: infraestructura sin valores inventados (`features/branches/labels.ts`, mapeador con `null`, editor)
   + vitest.
-- [ ] Paso S7: navegador y PR.
+- [x] Paso S7: navegador y PR.
+  Revisado en 5173 (superadmin): lista con KPI y columna, panel con serie diaria, detalle de Roosevelt con ventas y «Bodega de tienda San Miguel» en capacidad; claro, oscuro y teléfono. Ajustes: sin `capitalize` en etiquetas, «Zona» no se repite, venta del mes visible en el teléfono. Sin permiso: cubierto por `BranchTable.test.ts` (no se probó con otro usuario: el usuario inicia sesión).
 
 ### Bloque W — `feature/warehouse-inventory-summary`
 - [ ] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,

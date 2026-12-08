@@ -69,6 +69,11 @@
       });
   });
 
+  // La zona ya puede venir como «Zona oriental»: no repetir la palabra.
+  let zoneLabel = $derived(
+    !branch?.zone ? '' : /^zona\s/i.test(branch.zone) ? branch.zone : `Zona ${branch.zone}`
+  );
+
   let showSales = $derived(canSeeSales && branch !== null && !branch.isHeadquarters);
 
   // === Tab state (con hash sync) ===
@@ -240,18 +245,18 @@
                     d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
                   /></svg
                 >
-                Zona {branch.zone}
+                {zoneLabel}
               </span>
             </div>
           </div>
           {#if showSales}
-            <div class="hidden sm:flex flex-col gap-2 flex-none">
-              <div class="text-right">
+            <div class="flex flex-col gap-2 flex-none">
+              <div class="text-left sm:text-right">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-foreground-subtle">
                   Ventas del mes
                 </p>
                 {#if salesLoading}
-                  <div class="ml-auto mt-1 h-6 w-28 rounded skeleton" aria-hidden="true"></div>
+                  <div class="mt-1 sm:ml-auto h-6 w-28 rounded skeleton" aria-hidden="true"></div>
                 {:else if salesError}
                   <p class="mt-1 text-xs text-danger" role="alert">No se pudieron cargar</p>
                 {:else if sales}
@@ -567,7 +572,7 @@
                 <dl class="space-y-2.5 text-[12.5px]">
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de construcción</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('construction_type', branch.constructionType)}
                     </dd>
                   </div>
@@ -599,13 +604,13 @@
                     class="flex items-center justify-between gap-2 pt-2 border-t border-border/40"
                   >
                     <dt class="text-foreground-muted">Material de fachada</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('exterior_material', branch.exteriorMaterial)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Material de piso</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('floor_material', branch.floorMaterial)}
                     </dd>
                   </div>
@@ -651,13 +656,13 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de conexión</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('internet_type', branch.internetType)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Abastecimiento de agua</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('water_source', branch.waterSource)}
                     </dd>
                   </div>
@@ -665,13 +670,13 @@
                     class="flex items-center justify-between gap-2 pt-2 border-t border-border/40"
                   >
                     <dt class="text-foreground-muted">Climatización</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('ac_system', branch.acSystem)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de iluminación</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('lighting', branch.lighting)}
                     </dd>
                   </div>
@@ -704,7 +709,7 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Control de acceso</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
+                    <dd class="text-foreground text-right font-medium">
                       {branchEnumLabel('access_control', branch.accessControl)}
                     </dd>
                   </div>
