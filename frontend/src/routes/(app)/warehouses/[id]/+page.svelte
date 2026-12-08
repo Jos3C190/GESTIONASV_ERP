@@ -19,6 +19,13 @@
   import HandlingUnitsPanel from '#lib/features/inventory/components/HandlingUnitsPanel.svelte';
   import MovementDetailsModal from '#lib/features/inventory/components/MovementDetailsModal.svelte';
   import WarehouseCapacityGroupsSummary from '#lib/features/warehouses/components/WarehouseCapacityGroupsSummary.svelte';
+  import WarehouseInventoryOverview from '#lib/features/warehouses/components/WarehouseInventoryOverview.svelte';
+  import {
+    getWarehouseInventorySummary,
+    valuationNote,
+    type WarehouseInventorySummary
+  } from '#lib/features/warehouses/inventory-summary.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { company } from '#lib/stores/company.svelte.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
@@ -48,6 +55,11 @@
   let selectedMovement = $state<InventoryMovementHistory | null>(null);
   let movementsLoading = $state(false);
   let movementsError = $state<string | null>(null);
+  let summary = $state<WarehouseInventorySummary | null>(null);
+  let summaryLoading = $state(false);
+  let summaryError = $state<string | null>(null);
+  let summaryGeneration = 0;
+  let recentMovements = $derived(movementHistory.map(mapHistoryMovement));
 
   // A branch warehouse can start a transfer only when the company enabled a branch route.
   let branchRoutesEnabled = $state(false);

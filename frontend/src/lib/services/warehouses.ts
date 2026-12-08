@@ -1,8 +1,6 @@
 import { api, type PageMeta, type WarehouseListSummary, type WarehouseOut } from '#lib/api/client.ts';
 import {
   type Warehouse,
-  type WarehouseMovement,
-  type WarehouseProduct,
   type WarehouseStatus,
   type WarehouseType,
   type AccessControlType,
@@ -47,7 +45,6 @@ export function mapWarehouseOutToWarehouse(w: WarehouseOut): Warehouse {
     length: w.length ?? 0,
     width: w.width ?? 0,
     shelvesTotal: w.shelves_total ?? 0,
-    shelvesOccupied: w.shelves_occupied ?? null,
     certifiedMaxWeightKg: nullableNumber(w.certified_max_weight_kg),
     operationalMaxWeightKg: nullableNumber(w.operational_max_weight_kg),
     certifiedUsableVolumeM3: nullableNumber(w.certified_usable_volume_m3),
@@ -59,43 +56,10 @@ export function mapWarehouseOutToWarehouse(w: WarehouseOut): Warehouse {
     usableLengthM: nullableNumber(w.usable_length_m),
     usableWidthM: nullableNumber(w.usable_width_m),
     usableHeightM: nullableNumber(w.usable_height_m),
-    products: w.products ?? null,
     manager: w.manager ?? '',
     managerEmployeeId: w.manager_employee_id,
     managerInitials: w.manager_initials ?? '',
-    operators: w.operators ?? 0,
     shifts: w.shifts ?? [],
-    totalSKUs: w.total_skus ?? 0,
-    topCategories: w.top_categories ?? [],
-    lowStockItems: w.low_stock_items ?? 0,
-    expiringItems: w.expiring_items ?? 0,
-    inventoryValue: w.inventory_value ?? 0,
-    inventoryTurnover: w.inventory_turnover ?? 0,
-    lastMovement: w.last_movement,
-    inboundThisMonth: w.inbound_this_month ?? 0,
-    outboundThisMonth: w.outbound_this_month ?? 0,
-    dailyMovementsAvg: w.daily_movements_avg ?? 0,
-    trend: w.trend || undefined,
-    recentMovements: (w.recent_movements ?? []).map((m): WarehouseMovement => ({
-      id: m.id,
-      date: m.date,
-      type: m.type,
-      productSku: m.product_sku,
-      productName: m.product_name,
-      quantity: m.quantity,
-      operator: m.operator,
-      reference: m.reference
-    })),
-    topProducts: (w.top_products ?? []).map((p): WarehouseProduct => ({
-      sku: p.sku,
-      name: p.name,
-      category: p.category,
-      quantity: p.quantity,
-      unit: p.unit,
-      minStock: p.min_stock,
-      maxStock: p.max_stock,
-      expiryDate: p.expiry_date
-    })),
     cameras: w.cameras ?? 0,
     accessControl: (w.access_control ?? 'sin_control') as AccessControlType,
     hasAlarm: w.has_alarm ?? false,
@@ -120,7 +84,6 @@ export function mapWarehouseOutToWarehouse(w: WarehouseOut): Warehouse {
 
 /**
  * Fetches all warehouses from the API, optionally filtering by branch.
- * Falls back to mock data if the backend endpoint is not yet implemented or active.
  */
 export async function getWarehouses(params?: {
   branchId?: string;
