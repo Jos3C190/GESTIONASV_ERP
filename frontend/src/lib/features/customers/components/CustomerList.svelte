@@ -30,6 +30,7 @@
 
   const canRead = $derived(permissions.hasPermission('sales_customers:read'));
   const canManage = $derived(permissions.hasPermission('sales_customers:manage'));
+  const actionLabel = $derived(canManage ? 'Editar' : 'Ver');
 
   async function load() {
     const current = ++requestId;
@@ -106,14 +107,16 @@
     </header>
 
     <section class="overflow-hidden rounded-xl border border-border bg-surface-elevated">
-      <div class="grid gap-2 border-b border-border p-4 sm:grid-cols-[1fr_auto_auto]">
+      <div
+        class="grid gap-2 border-b border-border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_auto]"
+      >
         <label class="sr-only" for="customer-search">Buscar cliente</label>
         <input
           id="customer-search"
           bind:value={search}
           oninput={onSearch}
           placeholder="Buscar por nombre, código, NIT, DUI o NRC…"
-          class={controlClass}
+          class="{controlClass} sm:col-span-2 xl:col-span-1"
         />
         <label class="sr-only" for="customer-type">Tipo de cliente</label>
         <select id="customer-type" bind:value={type} onchange={refilter} class={controlClass}>
@@ -192,6 +195,7 @@
                 <th class="p-3 text-left font-medium">Documento</th>
                 <th class="p-3 text-left font-medium">Puede recibir</th>
                 <th class="p-3 text-left font-medium">Estado</th>
+                <th class="p-3 text-right font-medium"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
@@ -226,6 +230,15 @@
                       {customer.is_active ? 'Activo' : 'Inactivo'}
                     </Badge>
                   </td>
+                  <td class="p-3 text-right">
+                    <a
+                      href="/customers/{customer.id}"
+                      aria-label="{actionLabel} {customer.name}"
+                      class="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+                    >
+                      {actionLabel}
+                    </a>
+                  </td>
                 </tr>
               {/each}
             </tbody>
@@ -236,7 +249,8 @@
             <li>
               <a
                 href="/customers/{customer.id}"
-                class="block space-y-2 p-4 hover:bg-surface-muted/40"
+                aria-label="{actionLabel} {customer.name}"
+                class="block space-y-3 p-4 hover:bg-surface-muted/40"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
@@ -249,12 +263,20 @@
                     {customer.is_active ? 'Activo' : 'Inactivo'}
                   </Badge>
                 </div>
-                <div class="flex flex-wrap gap-1">
-                  {#each customer.receivable_documents as code (code)}
-                    <Badge variant={code === '03' ? 'success' : 'neutral'}>
-                      {RECEIVABLE_DOCUMENT_LABELS[code] ?? code}
-                    </Badge>
-                  {/each}
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1">
+                    {#each customer.receivable_documents as code (code)}
+                      <Badge variant={code === '03' ? 'success' : 'neutral'}>
+                        {RECEIVABLE_DOCUMENT_LABELS[code] ?? code}
+                      </Badge>
+                    {/each}
+                  </div>
+                  <span
+                    class="inline-flex h-9 items-center rounded-md border border-border px-3 text-xs font-medium text-foreground"
+                    aria-hidden="true"
+                  >
+                    {actionLabel}
+                  </span>
                 </div>
               </a>
             </li>

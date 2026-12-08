@@ -1696,8 +1696,13 @@ galería), que es intencional.
   `minmax(0,…)`. Enlaces a documentos relacionados, «Volver» condicionales y acciones de contactos de 32 px.
   Auditoría de 33 rutas en 375 y 768 sin desborde; claro y oscuro revisados en el detalle de compra. Quedan como
   SMALL los enlaces de código dentro de tablas (la fila entera es el destino en escritorio).
-- [ ] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
-  promociones, cobros, libros y contingencias, con sus formularios.
+- [x] Paso U5 (ventas, PR 5): clientes (acción «Editar» visible), pedidos, cotizaciones, DTE, listas de precios,
+  promociones, cobros, libros y contingencias, con sus formularios. Hecho: clientes con «Editar» (o «Ver» sin
+  `sales_customers:manage`) en la tabla y en las tarjetas del teléfono, y filtros que se acomodan en la tableta
+  (vitest en `Customers.test.ts`); documentos fiscales en tarjetas en el teléfono y filtros que ya no desbordan
+  77 px a 768 (vitest en `FiscalDocumentList.test.ts`); líneas del pedido y la cotización en 2 columnas hasta `lg`
+  (a 768 el producto se recortaba); botón de renta por defecto (libros) y miga del estado de cuenta de 32 px.
+  Auditoría de 22 rutas en 375 y 768 sin desborde ni recortes; quedan como SMALL los enlaces dentro de tablas.
 - [ ] Paso U6 (POS, PR 6): caja, vitrina, cajas, turnos y depósitos, con sus diálogos.
 - [ ] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento.
 - [ ] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan.
@@ -1713,7 +1718,7 @@ galería), que es intencional.
   `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
   (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
   de ruido.
-  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases`. Sigue U5 (ventas). Vitest: 2 fallas
+  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales`. Sigue U6 (POS). Vitest: 2 fallas
   previas en `SalesDeliveryPanel.test.ts` (entregas parciales de la PR #88; el archivo no se tocó aquí), igual
   que los 7 tests de backend que tienen develop en rojo. Pregunta abierta a la sesión principal: si se fusionan
   las PR de UX con develop en rojo; mientras tanto, las PR se abren sin `--auto`.

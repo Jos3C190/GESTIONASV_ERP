@@ -46,11 +46,20 @@ beforeEach(() => {
 it('lista los documentos con su tipo, estado y total en formato local', async () => {
   salesInvoicesApi.list.mockResolvedValue({ items: [ITEM], page: 1, size: 20, total: 1, pages: 1 });
   render(FiscalDocumentList);
-  expect(await screen.findByText('DTE-03-M001P001-000000000000004')).toBeInTheDocument();
+  expect(await screen.findAllByText('DTE-03-M001P001-000000000000004')).not.toHaveLength(0);
   expect(screen.getByRole('cell', { name: 'Crédito fiscal' })).toBeInTheDocument();
-  expect(screen.getByText('$1,250.00')).toBeInTheDocument();
-  expect(screen.getByText('17/11/2026')).toBeInTheDocument();
+  expect(screen.getAllByText('$1,250.00')).not.toHaveLength(0);
+  expect(screen.getAllByText('17/11/2026')).not.toHaveLength(0);
   expect(screen.getByRole('link', { name: 'PED-0001' })).toHaveAttribute('href', '/sales/sale-1');
+});
+
+it('en el teléfono cada documento es una tarjeta que abre su detalle', async () => {
+  salesInvoicesApi.list.mockResolvedValue({ items: [ITEM], page: 1, size: 20, total: 1, pages: 1 });
+  render(FiscalDocumentList);
+  const card = (await screen.findAllByRole('listitem'))[0].querySelector('a');
+  expect(card).toHaveAttribute('href', `/sales/fiscal-documents/${ITEM.id}`);
+  expect(card).toHaveTextContent('Crédito fiscal');
+  expect(card).toHaveTextContent('$1,250.00');
 });
 
 it('filtra por estado y muestra el estado vacío', async () => {

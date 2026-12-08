@@ -127,19 +127,19 @@
     class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 lg:flex-row lg:items-center lg:justify-between"
   >
     <p class="text-sm text-foreground-muted">{total} documento(s) · {branch.label}</p>
-    <div class="flex flex-col gap-2 sm:flex-row">
+    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       <label class="sr-only" for="fiscal-search">Buscar</label>
       <input
         id="fiscal-search"
-        class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground sm:w-72"
+        class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground sm:h-9 sm:min-w-[16rem] sm:flex-1 lg:w-72 lg:flex-none"
         placeholder="Número de control, pedido, cliente o traslado"
         maxlength="80"
         bind:value={search}
         oninput={onSearch}
       />
-      <label class="text-sm text-foreground-muted"
+      <label class="flex items-center text-sm text-foreground-muted"
         >Tipo<select
-          class="ml-2 h-9 rounded-md border border-border bg-background px-3 text-foreground"
+          class="ml-2 h-10 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-foreground sm:h-9 sm:flex-none"
           value={documentType}
           onchange={(event) => filter(() => (documentType = event.currentTarget.value))}
         >
@@ -151,9 +151,9 @@
           <option value="06">Nota de débito</option>
         </select></label
       >
-      <label class="text-sm text-foreground-muted"
+      <label class="flex items-center text-sm text-foreground-muted"
         >Estado<select
-          class="ml-2 h-9 rounded-md border border-border bg-background px-3 text-foreground"
+          class="ml-2 h-10 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-foreground sm:h-9 sm:flex-none"
           value={status}
           onchange={(event) => filter(() => (status = event.currentTarget.value))}
         >
@@ -197,7 +197,7 @@
         >
       </div>
     {:else}
-      <div class="overflow-x-auto">
+      <div class="hidden overflow-x-auto md:block">
         <table class="w-full min-w-[900px] text-left text-sm">
           <thead class="bg-surface-muted text-xs uppercase text-foreground-muted">
             <tr>
@@ -257,6 +257,43 @@
           </tbody>
         </table>
       </div>
+      <ul class="divide-y divide-border md:hidden">
+        {#each items as item (item.id)}
+          <li>
+            <a
+              href={`/sales/fiscal-documents/${item.id}`}
+              class="block space-y-2 p-4 hover:bg-surface-muted/40"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-medium text-foreground">
+                    {FISCAL_DOCUMENT_LABELS[item.document_type]}
+                  </p>
+                  <p class="break-all font-mono text-xs text-foreground-muted">
+                    {item.control_number ?? '—'}
+                  </p>
+                </div>
+                <span
+                  class={`flex-none rounded-full px-2 py-1 text-xs ${FISCAL_STATUS_BADGES[item.status]}`}
+                  >{FISCAL_STATUS_LABELS[item.status]}</span
+                >
+              </div>
+              <p class="truncate text-sm text-foreground">
+                {item.sale_id ? item.customer_name : 'Traslado'}
+                <span class="font-mono text-xs text-foreground-muted">
+                  · {item.sale_code ?? item.transfer_code}</span
+                >
+              </p>
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-foreground-muted"
+                  >{formatDay(item.issued_at ?? item.created_at)}</span
+                >
+                <span class="font-mono font-medium text-foreground">{formatMoney(item.total)}</span>
+              </div>
+            </a>
+          </li>
+        {/each}
+      </ul>
     {/if}
   </section>
 
