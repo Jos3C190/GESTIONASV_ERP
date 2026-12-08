@@ -127,7 +127,7 @@
     type="button"
     bind:this={triggerBtn}
     onclick={toggleMenu}
-    class="flex h-7 w-7 items-center justify-center rounded-lg text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary {isOpen
+    class="flex h-10 w-10 items-center justify-center rounded-lg text-foreground-subtle sm:h-7 sm:w-7 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary {isOpen
       ? 'bg-surface-hover text-foreground'
       : ''} {triggerClass}"
     aria-label={ariaLabel}
@@ -186,7 +186,7 @@
         type="button"
         disabled={item.disabled}
         onclick={(e) => handleItemClick(e, item)}
-        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 {item.variant ===
+        class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs transition-colors disabled:pointer-events-none disabled:opacity-50 {item.variant ===
         'danger'
           ? 'text-danger hover:bg-danger/10'
           : 'text-foreground hover:bg-surface-hover'}"

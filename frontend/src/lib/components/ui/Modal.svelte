@@ -125,7 +125,7 @@
   <div
     class={inline
       ? 'w-full'
-      : 'fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto p-4 pt-16'}
+      : 'fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto p-3 pt-6 sm:p-4 sm:pt-16'}
     style={inline ? undefined : 'background: rgb(2 6 23 / 0.6); backdrop-filter: blur(8px);'}
     class:modal-mobile-backdrop={mobileFullScreen}
     role="presentation"
@@ -143,8 +143,10 @@
       aria-labelledby={titleId}
       tabindex="-1"
     >
-      <div class="flex items-center justify-between border-b border-border px-6 py-4">
-        <h2 id={titleId} class="text-lg font-bold text-foreground">{title}</h2>
+      <div
+        class="flex items-center justify-between gap-3 border-b border-border py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4"
+      >
+        <h2 id={titleId} class="min-w-0 break-words text-lg font-bold text-foreground">{title}</h2>
         <button
           type="button"
           onclick={() => {
@@ -152,7 +154,7 @@
           }}
           disabled={preventClose}
           aria-disabled={preventClose}
-          class="flex h-11 w-11 items-center justify-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          class="flex h-11 w-11 flex-none items-center justify-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Cerrar"
         >
           <svg
@@ -169,12 +171,12 @@
           >
         </button>
       </div>
-      <div class={flush ? 'modal-flush-body' : 'px-6 py-5'}>
+      <div class={flush ? 'modal-flush-body' : 'px-4 py-4 sm:px-6 sm:py-5'}>
         {@render children?.()}
       </div>
       {#if footer}
         <div
-          class="flex items-center justify-end gap-2 border-t border-border bg-surface-muted/50 px-6 py-3 rounded-b-3xl"
+          class="flex flex-wrap items-center justify-end gap-2 rounded-b-3xl border-t border-border bg-surface-muted/50 px-4 py-3 sm:px-6"
         >
           {@render footer()}
         </div>

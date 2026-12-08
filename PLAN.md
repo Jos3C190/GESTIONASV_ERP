@@ -1671,7 +1671,7 @@ galería), que es intencional.
 ### Pasos (rama por módulo desde develop)
 
 - [x] Paso U0: script de auditoría en `docs/ux-audit/responsive-audit.js` y este plan. Rama `feature/ux-responsive-base`.
-- [ ] Paso U1 (base, PR 1): `Modal` (pie con `flex-wrap`, `px-4 sm:px-6`, margen superior menor en móvil, alto
+- [x] Paso U1 (base, PR 1): `Modal` (pie con `flex-wrap`, `px-4 sm:px-6`, margen superior menor en móvil, alto
   máximo con scroll del cuerpo), `KebabMenu` (40 px en móvil, ítems de 40 px), `SmartSelect`/`AsyncSmartSelect`
   (botones de 32 px), casillas y radios de 18 px en `app.css`, `ConfirmActionDialog`, layout/navbar/cajón móvil,
   login, splash y empresas. Verificar: auditoría sin SMALL de estos componentes; vitest de `Modal` y `KebabMenu`.
