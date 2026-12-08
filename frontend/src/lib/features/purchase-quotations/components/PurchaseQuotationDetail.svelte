@@ -143,7 +143,7 @@
       href={item?.consolidation_id
         ? `/purchase-consolidations/${item.consolidation_id}`
         : '/purchase-quotations'}
-      class="text-sm font-medium text-primary hover:underline"
+      class="-my-1.5 inline-flex min-h-8 items-center text-sm font-medium text-primary hover:underline"
     >
       {item?.consolidation_id ? '← Volver al consolidado' : '← Volver a cotizaciones'}
     </a>
@@ -302,7 +302,7 @@
       </article>
     </div>
 
-    <div class="grid gap-5 xl:grid-cols-[2fr_1fr]">
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div class="space-y-5">
         <article class="rounded-xl border border-border bg-surface">
           <div class="border-b border-border px-4 py-3">

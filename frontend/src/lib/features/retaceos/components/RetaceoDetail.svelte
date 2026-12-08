@@ -288,7 +288,7 @@
 
         <a
           href={`/purchases/${item.purchase_id}`}
-          class="mt-2 inline-block font-medium text-primary hover:underline"
+          class="mt-1 inline-flex min-h-8 items-center font-medium text-primary hover:underline"
         >
           {purchaseLabel || item.purchase_id}
         </a>
@@ -574,7 +574,7 @@
       </article>
     {/if}
 
-    <div class="grid gap-5 xl:grid-cols-[2fr_1fr]">
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <article class="rounded-xl border border-border bg-surface">
         <div class="border-b border-border px-4 py-3">
           <h2 class="font-semibold text-foreground">Distribución por producto</h2>

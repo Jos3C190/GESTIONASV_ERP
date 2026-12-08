@@ -245,16 +245,16 @@
                 {#if canManage}<div class="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      class="rounded-md px-2 py-1 text-xs text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                      class="min-h-8 rounded-md px-2 py-1 text-xs lg:min-h-0 text-foreground-muted hover:bg-surface-hover hover:text-foreground"
                       onclick={() => editContact(contact)}>Editar</button
                     ><button
                       type="button"
-                      class="rounded-md px-2 py-1 text-xs text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                      class="min-h-8 rounded-md px-2 py-1 text-xs lg:min-h-0 text-foreground-muted hover:bg-surface-hover hover:text-foreground"
                       onclick={() => toggleContact(contact)}
                       >{contact.is_active ? 'Desactivar' : 'Activar'}</button
                     >{#if permissions.hasPermission('suppliers:delete')}<button
                         type="button"
-                        class="rounded-md px-2 py-1 text-xs text-danger hover:bg-danger/10"
+                        class="min-h-8 rounded-md px-2 py-1 text-xs lg:min-h-0 text-danger hover:bg-danger/10"
                         onclick={() => deleteContact(contact)}>Eliminar</button
                       >{/if}
                   </div>{/if}
