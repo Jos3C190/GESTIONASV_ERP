@@ -53,7 +53,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     accesses: b.accesses ?? 0,
     emergencyExits: b.emergency_exits ?? 0,
     accessibility: b.accessibility ?? [],
-    warehousesDetail: [],
     constructionType: (b.construction_type ?? 'concreto') as Branch['constructionType'],
     constructionYear: b.construction_year ?? 0,
     condition: (b.building_condition ?? 'bueno') as Branch['condition'],

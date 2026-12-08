@@ -8,21 +8,6 @@ export interface ScheduleDay {
   open: string | null;
   close: string | null;
 }
-export interface WarehouseDetail {
-  name: string;
-  code: string;
-  location: string;
-  certifiedMaxWeightKg: number | null;
-  operationalMaxWeightKg: number | null;
-  certifiedUsableVolumeM3: number | null;
-  operationalUsableVolumeM3: number | null;
-  capacityProfile: string;
-  capacityEnforcementMode: 'disabled' | 'observe' | 'enforce';
-  capacityStatus: string;
-  storageEligible: boolean;
-  status: 'active' | 'maintenance' | 'inactive';
-  products: number;
-}
 export interface Branch {
   id: string;
   isHeadquarters: boolean;
@@ -62,7 +47,6 @@ export interface Branch {
   accesses: number;
   emergencyExits: number;
   accessibility: string[];
-  warehousesDetail: WarehouseDetail[];
   constructionType: 'concreto' | 'metalico' | 'mixto' | 'prefabricado';
   constructionYear: number;
   condition: 'excelente' | 'bueno' | 'regular' | 'malo';

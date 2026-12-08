@@ -8,6 +8,7 @@
   import ImageGallery from '#lib/features/branches/components/ImageGallery.svelte';
   import BranchMiniMap from '#lib/features/branches/components/BranchMiniMap.svelte';
   import BranchProductDemandPanel from '#lib/features/branches/components/BranchProductDemandPanel.svelte';
+  import BranchWarehousesCapacity from '#lib/features/branches/components/BranchWarehousesCapacity.svelte';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -956,7 +957,8 @@
             {/if}
           </Card>
 
-          <!-- Capacidad de almacenamiento -->
+          <!-- Capacidad de almacenamiento (almacenes reales de la sucursal) -->
+          {#if permissions.hasPermission('warehouses.view')}
           <Card class="p-6">
             <h3 class="mb-4 text-sm font-semibold text-foreground flex items-center gap-2">
               <svg
@@ -976,80 +978,9 @@
               Capacidad de almacenamiento
             </h3>
 
-            {#if branch.warehousesDetail.length > 0}
-              <p class="mb-4 text-xs text-foreground-muted">
-                Los límites se presentan por almacén. La ocupación permanece desconocida hasta
-                medir el peso y volumen de las existencias y reservas.
-              </p>
-
-              <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-xs">
-                  <thead class="bg-surface-muted/50 border-b border-border">
-                    <tr>
-                      <th class="px-3 py-2 text-left font-semibold text-foreground">Almacén</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Peso operativo</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Peso certificado</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Volumen operativo</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Volumen certificado</th>
-                      <th class="px-3 py-2 text-center font-semibold text-foreground">Ocupación</th>
-                      <th class="px-3 py-2 text-center font-semibold text-foreground">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-border">
-                    {#each branch.warehousesDetail as w (w.code)}
-                      <tr class="hover:bg-surface-muted/30">
-                        <td class="px-3 py-2">
-                          <p class="font-medium text-foreground">{w.name}</p>
-                          <p class="font-mono text-[10px] text-foreground-subtle">
-                            {w.code} · {w.location}
-                          </p>
-                        </td>
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.operationalMaxWeightKg == null ? '—' : `${w.operationalMaxWeightKg.toLocaleString('es-SV')} kg`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.certifiedMaxWeightKg == null ? '—' : `${w.certifiedMaxWeightKg.toLocaleString('es-SV')} kg`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.operationalUsableVolumeM3 == null ? '—' : `${w.operationalUsableVolumeM3.toLocaleString('es-SV')} m³`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.certifiedUsableVolumeM3 == null ? '—' : `${w.certifiedUsableVolumeM3.toLocaleString('es-SV')} m³`}</td
-                        >
-                        <td class="px-3 py-2 text-center text-foreground-muted">
-                          Desconocida
-                        </td>
-                        <td class="px-3 py-2 text-center">
-                          {#if w.status === 'active'}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-success"></span> Activo</span
-                            >
-                          {:else if w.status === 'inactive'}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-muted"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-foreground-subtle"></span> Inactivo</span
-                            >
-                          {:else}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-warning"></span> Mant.</span
-                            >
-                          {/if}
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            {:else}
-              <div
-                class="flex h-20 items-center justify-center rounded-lg bg-surface-muted/20 text-xs text-foreground-subtle"
-              >
-                Sin almacenes asignados a esta sucursal
-              </div>
-            {/if}
+            <BranchWarehousesCapacity branchId={branch.id} />
           </Card>
+          {/if}
         </div>
 
         <!-- TAB: Ubicación y contacto -->
