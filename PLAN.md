@@ -1987,7 +1987,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 
 ### Bloque S — `feature/branches-sales-capacity`
 - [x] Paso 0: este plan en `PLAN.md`.
-- [ ] Paso S1: `/branches` sin `sales_this_month`, `sales_last_month`, `sales_ytd`, `trend` (`organization.py`,
+- [x] Paso S1: `/branches` sin `sales_this_month`, `sales_last_month`, `sales_ytd`, `trend` (`organization.py`,
   esquema) + prueba e2e. Verificar: pytest.
 - [ ] Paso S2: `features/branches/sales.ts` (ventas del mes por sucursal; detalle: mes, mes anterior al mismo día,
   año, serie diaria) + vitest.
