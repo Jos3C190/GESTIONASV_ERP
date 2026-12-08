@@ -124,7 +124,8 @@
 </script>
 
 <div bind:this={root} class="relative">
-  {#if label}<label for={id} class="mb-1 block text-sm font-medium text-foreground">{label}</label>{/if}
+  {#if label}<label for={id} class="mb-1 block text-sm font-medium text-foreground">{label}</label
+    >{/if}
   <div bind:this={anchor} class="relative">
     <input
       {id}
@@ -148,13 +149,13 @@
       }}
       onkeydown={keydown}
       class="w-full border border-border bg-surface text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 {compact
-        ? 'h-8 rounded-md px-2.5 pr-14 text-[13px]'
-        : 'rounded-lg px-3 py-2.5 pr-16 text-sm'}"
+        ? 'h-8 rounded-md px-2.5 pr-16 text-[13px]'
+        : 'rounded-lg px-3 py-2.5 pr-[4.5rem] text-sm'}"
     />
     {#if value && !disabled}<button
         type="button"
         aria-label={`Limpiar ${ariaLabel || label || 'selección'}`}
-        class="absolute right-9 top-1/2 -translate-y-1/2 rounded p-1 text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+        class="absolute right-8 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
         onclick={clear}>×</button
       >{/if}
     <button
@@ -162,7 +163,7 @@
       tabindex="-1"
       aria-label={`Abrir ${ariaLabel || label || 'selección'}`}
       {disabled}
-      class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-foreground-subtle"
+      class="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle"
       onclick={() => (open ? (open = false) : openList())}>⌄</button
     >
   </div>
@@ -174,13 +175,16 @@
     >
       {#if loading}<p class="px-3 py-5 text-center text-xs text-foreground-muted">Cargando…</p>
       {:else if error}<p class="px-3 py-5 text-center text-xs text-danger">{error}</p>
-      {:else if options.length === 0}<p class="px-3 py-5 text-center text-xs text-foreground-muted">Sin resultados</p>
+      {:else if options.length === 0}<p class="px-3 py-5 text-center text-xs text-foreground-muted">
+          Sin resultados
+        </p>
       {:else}{#each options as option, index (option.value)}<button
             id={`${id}-option-${index}`}
             type="button"
             role="option"
             aria-selected={option.value === value}
-            class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors {index === active
+            class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors {index ===
+            active
               ? 'bg-surface-hover'
               : ''} {option.value === value ? 'text-primary' : 'text-foreground'}"
             onpointerenter={() => (active = index)}

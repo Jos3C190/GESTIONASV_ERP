@@ -244,6 +244,15 @@ body {
 [data-theme='light'] select { color-scheme: light; }
 [data-theme='dark'] select { color-scheme: dark; }
 select option,
+/* Native checkboxes and radios: 18 px instead of the browser's 13 px, so they read and tap well on
+ * phones. `:where` keeps the specificity at zero, so utilities like `h-4 w-4` still win. */
+:where(input[type='checkbox'], input[type='radio']) {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  accent-color: rgb(var(--primary));
+}
+
 select optgroup { color: rgb(var(--foreground)); background-color: rgb(var(--surface-elevated)); }
 /* Focus ring — Geist blue glow */
 :focus-visible {
