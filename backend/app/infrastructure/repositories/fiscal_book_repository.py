@@ -32,6 +32,25 @@ from app.domain.ports.fiscal_book_repository import (
     PurchaseFiscalView,
 )
 
+_FLEET_LABELS = {"fuel": "combustible", "maintenance": "taller", "cost": "costo"}
+_FLEET_PURCHASES = text("""
+    SELECT f.*, COALESCE(v.plate, v.code) AS vehicle,
+           CASE WHEN f.fuel_log_id IS NOT NULL THEN 'fuel'
+                WHEN f.maintenance_order_id IS NOT NULL THEN 'maintenance' ELSE 'cost' END AS kind
+    FROM fleet_fiscal_documents f
+    LEFT JOIN fleet_fuel_logs l ON l.id = f.fuel_log_id
+    LEFT JOIN fleet_maintenance_orders m ON m.id = f.maintenance_order_id
+    LEFT JOIN fleet_costs c ON c.id = f.cost_id
+    JOIN fleet_vehicles v ON v.id = COALESCE(l.vehicle_id, m.vehicle_id, c.vehicle_id)
+    WHERE f.company_id = :company AND f.issued_on BETWEEN :start AND :end
+      AND (
+        (l.id IS NOT NULL AND l.voided_at IS NULL)
+        OR (m.id IS NOT NULL AND m.status = 'completed')
+        OR (c.id IS NOT NULL AND c.voided_at IS NULL)
+      )
+    ORDER BY f.issued_on, f.document_number
+""")
+
 # Una factura se puede invalidar hasta tres meses después: el mes la resta con su fecha original.
 _LOOKBACK = timedelta(days=100)
 
@@ -268,7 +287,7 @@ class SqlAlchemyFiscalBookRepository:
 
     async def purchases(self, company_id: uuid.UUID, period: Period) -> list[PurchaseDocument]:
         rows = await self._purchase_rows(company_id, recorded=True, period=period)
-        return [
+        return await self._fleet_purchases(company_id, period) + [
             PurchaseDocument(
                 purchase_code=row.code,
                 issued_on=row.supplier_invoice_date,
@@ -277,6 +296,35 @@ class SqlAlchemyFiscalBookRepository:
                 number=row.fiscal_document_number,
                 supplier=supplier_party(
                     row.fiscal_supplier_name, row.fiscal_supplier_id_type, row.fiscal_supplier_id
+                ),
+                exempt=money(_decimal(row.exempt)),
+                taxed=money(_decimal(row.taxed)),
+                vat=money(_decimal(row.vat)),
+                renta_operation=row.renta_operation_type,
+                renta_classification=row.renta_classification,
+                renta_sector=row.renta_sector,
+                renta_cost_type=row.renta_cost_type,
+            )
+            for row in rows
+        ]
+
+    async def _fleet_purchases(
+        self, company_id: uuid.UUID, period: Period
+    ) -> list[PurchaseDocument]:
+        """CCF de gastos de flota vigentes: carga sin anular, orden cerrada, costo sin anular."""
+
+        rows = await self._session.execute(
+            _FLEET_PURCHASES, {"company": company_id, "start": period.first, "end": period.last}
+        )
+        return [
+            PurchaseDocument(
+                purchase_code=f"Flota · {_FLEET_LABELS[row.kind]} {row.vehicle}",
+                issued_on=row.issued_on,
+                document_class=row.document_class,
+                document_type=row.document_type,
+                number=row.document_number,
+                supplier=supplier_party(
+                    row.supplier_name, row.supplier_id_type, row.supplier_tax_id
                 ),
                 exempt=money(_decimal(row.exempt)),
                 taxed=money(_decimal(row.taxed)),

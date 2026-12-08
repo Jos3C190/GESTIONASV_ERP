@@ -247,6 +247,25 @@ export interface MaintenancePlanInput {
 
 export type OrderStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 
+/** CCF del proveedor que lleva un gasto de flota al libro de compras. */
+export interface FleetFiscalDocumentInput {
+  issued_on: string;
+  document_class: 1 | 4;
+  number: string;
+  control_number?: string | null;
+  seal?: string | null;
+  supplier_name: string;
+  supplier_id_type: 'nit' | 'nrc' | 'dui';
+  supplier_id: string;
+  exempt: string;
+  taxed: string;
+  vat: string;
+}
+
+export interface FleetFiscalDocument extends FleetFiscalDocumentInput {
+  document_type: string;
+}
+
 export interface MaintenanceOrder {
   id: string;
   plan_id: string | null;
@@ -265,6 +284,7 @@ export interface MaintenanceOrder {
   cost: string | null;
   cancel_reason: string | null;
   created_at: string;
+  fiscal_document?: FleetFiscalDocument | null;
 }
 
 export interface MaintenanceOrderInput {
@@ -294,6 +314,7 @@ export interface FuelLog {
   voided_at?: string | null;
   voided_by_name?: string | null;
   void_reason?: string | null;
+  fiscal_document?: FleetFiscalDocument | null;
 }
 
 export interface FuelStats {
@@ -313,12 +334,16 @@ export interface FuelLogInput {
   supplier_id?: number | null;
   receipt_document_id?: string | null;
   driver_id?: string | null;
+  fiscal_document?: FleetFiscalDocumentInput | null;
 }
 
 export interface FleetSupplier {
   id: number;
   code: string;
   name: string;
+  legal_name?: string | null;
+  nit?: string | null;
+  nrc?: string | null;
 }
 
 export interface FleetCost {
@@ -334,6 +359,7 @@ export interface FleetCost {
   voided_at: string | null;
   voided_by_name: string | null;
   void_reason: string | null;
+  fiscal_document?: FleetFiscalDocument | null;
 }
 
 export interface FleetCostInput {
@@ -343,6 +369,7 @@ export interface FleetCostInput {
   description?: string | null;
   supplier_id?: number | null;
   document_id?: string | null;
+  fiscal_document?: FleetFiscalDocumentInput | null;
 }
 
 export interface CostReportRow {
@@ -694,6 +721,7 @@ export const fleetApi = {
       supplier_id?: number | null;
       receipt_document_id?: string | null;
       notes?: string | null;
+      fiscal_document?: FleetFiscalDocumentInput | null;
     }
   ) =>
     apiFetch<MaintenanceOrder>(

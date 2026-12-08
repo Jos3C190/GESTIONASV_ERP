@@ -11,9 +11,12 @@
     formatMoney,
     formatNumber,
     isBlank,
+    localDate,
     meterName,
     meterShort
   } from './catalog';
+  import FleetFiscalFields from './FleetFiscalFields.svelte';
+  import { draftFrom, draftPayload, draftProblem, emptyDraft, type FiscalDraft } from './fiscal';
   import ReceiptField from './ReceiptField.svelte';
   import ReceiptLink from './ReceiptLink.svelte';
   import SupplierField from './SupplierField.svelte';
@@ -43,6 +46,7 @@
     receipt_document_id: '',
     driver_id: ''
   });
+  let fiscal = $state<FiscalDraft>(emptyDraft(localDate(new Date())));
 
   const canLog = $derived(permissions.hasPermission('fleet:fuel') && vehicle.status !== 'retired');
   const canCorrect = $derived(
@@ -119,6 +123,7 @@
       receipt_document_id: log?.receipt_document_id ?? '',
       driver_id: log ? (log.driver_id ?? '') : (vehicle.driver?.driver_id ?? '')
     };
+    fiscal = draftFrom(log?.fiscal_document, localDate(new Date()));
     formError = null;
     open = true;
     if (permissions.hasPermission('drivers:read') && drivers.length === 0) {
@@ -143,7 +148,8 @@
         station: form.supplier_id ? null : form.station.trim() || null,
         supplier_id: form.supplier_id ? Number(form.supplier_id) : null,
         receipt_document_id: form.receipt_document_id || null,
-        driver_id: form.driver_id || null
+        driver_id: form.driver_id || null,
+        fiscal_document: draftPayload(fiscal)
       };
       if (correcting) {
         await fleetApi.correctFuel(vehicle.id, correcting.id, { ...data, reason: reason.trim() });
@@ -227,7 +233,12 @@
                 <td class="num">{formatNumber(log.odometer_km)} {unit}</td>
                 <td class="num">{formatNumber(log.liters)}</td>
                 <td class="num">{formatMoney(log.unit_price)}</td>
-                <td class="num">{formatMoney(log.total_amount)}</td>
+                <td class="num">
+                  {#if log.fiscal_document}
+                    <span class="ccf" title={`CCF ${log.fiscal_document.number}`}>CCF</span>
+                  {/if}
+                  {formatMoney(log.total_amount)}
+                </td>
                 <td class="num">{log.km_per_liter ? formatNumber(log.km_per_liter) : '—'}</td>
                 {#if canCorrect}
                   <td class="row-action">
@@ -320,6 +331,13 @@
       {/if}
     </div>
     <ReceiptField id="fuel-receipt" vehicleId={vehicle.id} bind:value={form.receipt_document_id} />
+    <FleetFiscalFields
+      id="fuel-ccf"
+      total={form.total_amount}
+      liters={form.liters}
+      supplierId={form.supplier_id}
+      bind:value={fiscal}
+    />
     <label class="check">
       <input type="checkbox" bind:checked={form.full_tank} />
       <span>Tanque lleno (necesario para calcular rendimiento)</span>
@@ -333,6 +351,7 @@
           !(Number(form.liters) > 0) ||
           isBlank(form.total_amount) ||
           isBlank(form.odometer_km) ||
+          draftProblem(fiscal, form.total_amount) !== null ||
           (correcting !== null && reason.trim().length < 3)}
         onclick={save}>{correcting ? 'Guardar corrección' : 'Registrar'}</Button
       >
@@ -349,6 +368,15 @@
   }
   .void-note {
     display: block;
+  }
+  .ccf {
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(var(--success) / 0.12);
+    color: rgb(var(--success));
+    font-size: 11px;
+    font-weight: 600;
   }
   .warn {
     margin: 0;

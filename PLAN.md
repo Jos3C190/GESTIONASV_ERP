@@ -1717,16 +1717,52 @@ galería), que es intencional.
   paso. Claro y oscuro revisados por muestreo (detalle de compra, clientes, documentos fiscales, modal de
   departamento). Pendiente fuera de este plan: ver la pantalla de venta del POS con turno abierto (U6).
 
+## Gastos de flota en el libro de compras (decidido el 08/12/2026)
+
+Motivo: el cliente de la demo del miércoles 09/12/2026 tiene flota propia. Hoy las cargas de combustible, las
+órdenes de taller y los otros costos de flota solo alimentan el reporte de costos («cifras operativas»): guardan
+un total bruto y un archivo adjunto, sin datos fiscales, y el libro de compras solo lee `purchases`.
+
+Decisiones:
+- Solo el **CCF** (03) y sus notas (05/06) dan crédito fiscal y entran al libro de compras y al anexo 3 del F-07,
+  igual que en compras (`PURCHASE_CLASSES`). La factura de consumidor final (01) no se registra: el gasto queda
+  solo en el reporte de costos.
+- El documento fiscal vive en una tabla propia, `fleet_fiscal_documents`, con una sola fuente: la carga de
+  combustible, la orden de taller cerrada o el costo. No se crea una compra de inventario por cada gasto.
+- Se captura en el mismo formulario del gasto (sección opcional «CCF del proveedor»): proveedor, fecha, clase
+  (físico o DTE), tipo, número, número de control y sello (DTE), gravado sin IVA, IVA y no sujeto. En combustible,
+  FOVIAL y COTRANS van como no sujeto. Gravado + IVA + no sujeto debe ser igual al total del gasto, y el IVA el
+  13 % del gravado (±0.01). La clasificación de renta del F-07 toma la de la empresa por defecto.
+- El documento sigue al gasto: la corrección de una carga lo pasa a la carga nueva; una carga o un costo anulado,
+  o una orden no cerrada, salen del libro. La sucursal es la del vehículo.
+- Se valida con `validate_purchase_fiscal` y con el cierre de período (`require_open`), se audita y usa los
+  permisos de flota que ya existen (`fleet:fuel`, `fleet:maintenance`, `fleet:costs`).
+
+Pasos:
+- [x] Paso F1: dominio y tabla. `FleetFiscalDocument` y su validación en `app/domain/entities/fiscal_books.py`
+  (o un módulo hermano), migración `0152_fleet_fiscal_documents.py` (CHECK de una sola fuente, FKs a las tres
+  tablas y a `suppliers`, bajada que se niega con datos). Verificar: pruebas unitarias de la validación y prueba
+  de integración de la migración.
+- [x] Paso F2: guardar el CCF con el gasto. Esquemas `FuelLogIn`, `MaintenanceCompleteIn`, `FleetCostIn` con
+  `fiscal_document` opcional y su salida en `*Out`; repositorio y caso de uso; la corrección de combustible mueve
+  el documento; bitácora. Verificar: e2e en `tests/e2e/test_fleet_fiscal_documents.py` (alta, suma que no cuadra,
+  factura 01 rechazada, período cerrado, corrección, anulación).
+- [x] Paso F3: libro y F-07. `_purchase_rows` suma las filas de flota vigentes; la línea muestra el origen
+  (combustible, taller, costo) en lugar del código de compra. Verificar: e2e del mes con una compra y un gasto de
+  flota (libro, anexo 3, crédito del resumen) y que lo anulado no aparece.
+- [x] Paso F4: frontend. Componente `FleetFiscalFields.svelte` (sección opcional «El proveedor entregó crédito
+  fiscal (CCF)») en combustible, cierre de taller y costos; insignia «CCF» en las listas. El libro no muestra
+  el origen (la línea del libro no lleva código), así que `FiscalBooksPage` no cambia. Verificado: vitest,
+  svelte-check y navegador a 375 px (una columna, campos de 44 px y 16 px) y escritorio; el proveedor del
+  catálogo propone razón social y NRC.
+- [x] Paso F5: proveedores demo y nota en el manual (`docs/ers-v1/manual-libros-iva.md`). Decisión: el seed
+  `seed_grupo_lorena_fleet_suppliers` (siempre activo) crea solo la gasolinera y el taller con NIT y NRC; no
+  inventa cargas, porque el seed de operaciones está apagado en local y el gasto con CCF se registra en vivo
+  en la demo.
+
 ## Estado actual
 
-- **Pendiente para el 08/12/2026: gastos de flota en el libro de compras.** La demo con el cliente es el miércoles
-  09/12/2026 y el cliente tiene flota propia. Hoy las cargas de combustible (`fleet_fuel_logs`), las órdenes de
-  taller (`fleet_maintenance_orders`) y los costos (`fleet_costs`) solo alimentan el reporte de costos: no guardan
-  tipo de documento, número, número de control ni IVA, y el libro de compras solo lee `purchases`
-  (`fiscal_book_repository.py`). Plan: marcar el gasto «con documento fiscal» y capturar tipo (factura / CCF),
-  número, control, gravado, exento e IVA (FOVIAL y COTRANS del combustible van como no sujeto/exento), y sumarlos
-  al libro de compras y al anexo del F-07. Hacerlo en su propia PR después de #96 y de las PR de UX #90–#95, con
-  pruebas de backend y vitest. Antes de empezar, escribir los pasos en este plan.
+- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,

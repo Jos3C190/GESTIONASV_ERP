@@ -26,6 +26,8 @@
     type CostPeriodId
   } from './catalog';
   import CostKpis from './CostKpis.svelte';
+  import FleetFiscalFields from './FleetFiscalFields.svelte';
+  import { draftPayload, draftProblem, emptyDraft, type FiscalDraft } from './fiscal';
   import PeriodSwitch from './PeriodSwitch.svelte';
   import ReceiptField from './ReceiptField.svelte';
   import ReceiptLink from './ReceiptLink.svelte';
@@ -67,6 +69,8 @@
   let formError = $state<string | null>(null);
   let proposed = $state<{ amount: string; supplierId: string } | null>(null);
   let form = $state(blank());
+  let fiscal = $state<FiscalDraft>(emptyDraft(localDate(new Date())));
+  const fiscalError = $derived(draftProblem(fiscal, form.amount));
   let requestId = 0;
 
   const range = $derived(
@@ -164,6 +168,7 @@
     today = localDate(new Date());
     periods = costPeriods(new Date());
     form = blank();
+    fiscal = emptyDraft(today);
     attempted = false;
     proposed = null;
     formError = null;
@@ -191,6 +196,7 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     attempted = true;
+    if (fiscalError) return;
     if (categoryError || amountError || dateError) {
       const first = categoryError ? 'cost-category' : amountError ? 'cost-amount' : 'cost-date';
       // Primero debe existir el mensaje, para que el lector lo anuncie con el campo.
@@ -208,7 +214,8 @@
         amount: String(form.amount),
         description: [form.description.trim(), typed].filter(Boolean).join(' · ') || null,
         supplier_id: form.supplier_id ? Number(form.supplier_id) : null,
-        document_id: form.document_id || null
+        document_id: form.document_id || null,
+        fiscal_document: draftPayload(fiscal)
       });
       const date = form.incurred_on;
       const label = COST_CATEGORY_LABELS[form.category as CostCategory];
@@ -303,7 +310,12 @@
           <li class:voided={cost.voided_at}>
             <div class="line">
               <strong>{COST_CATEGORY_LABELS[cost.category]}</strong>
-              <span class="amount">{formatMoney(cost.amount)}</span>
+              <span class="amount">
+                {#if cost.fiscal_document}
+                  <span class="ccf" title={`CCF ${cost.fiscal_document.number}`}>CCF</span>
+                {/if}
+                {formatMoney(cost.amount)}
+              </span>
             </div>
             <small>
               {formatDate(cost.incurred_on)}{cost.supplier_name
@@ -397,13 +409,19 @@
       vehicleId={vehicle.id}
       bind:value={form.document_id}
     />
+    <FleetFiscalFields
+      id="cost-ccf"
+      total={form.amount}
+      supplierId={form.supplier_id}
+      bind:value={fiscal}
+    />
     {#if formError}<p class="error" role="alert">{formError}</p>{/if}
   </form>
   {#snippet footer()}
     <Button size="lg" variant="secondary" disabled={saving} onclick={() => (open = false)}>
       Cancelar
     </Button>
-    <Button size="lg" type="submit" form="cost-form" disabled={saving}>
+    <Button size="lg" type="submit" form="cost-form" disabled={saving || fiscalError !== null}>
       {saving ? 'Registrando…' : 'Registrar'}
     </Button>
   {/snippet}
@@ -483,6 +501,15 @@
     justify-content: space-between;
     gap: 12px;
     font-size: 13px;
+  }
+  .ccf {
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(var(--success) / 0.12);
+    color: rgb(var(--success));
+    font-size: 11px;
+    font-weight: 600;
   }
   .amount {
     font-weight: 600;

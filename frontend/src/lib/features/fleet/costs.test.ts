@@ -219,6 +219,49 @@ describe('vehicle costs', () => {
     expect(await screen.findByText(/Costo registrado: Impuesto, \$30\.00/)).toBeInTheDocument();
   });
 
+  it('sends the CCF split into taxed and VAT, and waits until it is complete', async () => {
+    render(VehicleCostsPanel, { vehicle });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Registrar costo' }));
+    await fireEvent.change(screen.getByLabelText(/Categoría/), { target: { value: 'washing' } });
+    await fireEvent.input(screen.getByLabelText(/Monto/), { target: { value: '113' } });
+    await fireEvent.click(screen.getByLabelText(/entregó crédito fiscal/));
+    expect(screen.getByLabelText('Gravado sin IVA')).toHaveValue(100);
+    expect(screen.getByLabelText('IVA 13 %')).toHaveValue(13);
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeDisabled();
+    expect(screen.getByText('Indica el número del CCF.')).toBeInTheDocument();
+
+    await fireEvent.input(screen.getByLabelText('Número del CCF'), { target: { value: '88' } });
+    await fireEvent.input(screen.getByLabelText('Proveedor (como aparece en el CCF)'), {
+      target: { value: 'Autolavado El Brillo' }
+    });
+    await fireEvent.input(screen.getByLabelText('Número'), { target: { value: '1234' } });
+    expect(screen.getByText('Crédito fiscal de este gasto: $13.00.')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(apiMock.addCost).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({
+        amount: '113',
+        fiscal_document: expect.objectContaining({
+          document_class: 1,
+          number: '88',
+          supplier_id_type: 'nrc',
+          supplier_id: '1234',
+          exempt: '0.00',
+          taxed: '100.00',
+          vat: '13.00'
+        })
+      })
+    );
+  });
+
+  it('marks the costs that carry a CCF', async () => {
+    apiMock.costs.mockResolvedValue([
+      cost({ incurred_on: localDate(new Date()), fiscal_document: { number: '88' } })
+    ]);
+    render(VehicleCostsPanel, { vehicle });
+    expect(await screen.findByTitle('CCF 88')).toHaveTextContent('CCF');
+  });
+
   it('asks for a reason before voiding and shows who voided', async () => {
     render(VehicleCostsPanel, { vehicle });
     await fireEvent.click(await screen.findByRole('button', { name: /^Anular Seguro/ }));

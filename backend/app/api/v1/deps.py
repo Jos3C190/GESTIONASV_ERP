@@ -33,6 +33,7 @@ from app.application.fiscal.email_settings import CompanyEmailSettingsUseCases
 from app.application.fiscal.hacienda_credentials import HaciendaCredentialsUseCases
 from app.application.fiscal_books.use_cases import FiscalBookUseCases
 from app.application.fiscal_periods import FiscalPeriodUseCases
+from app.application.fleet.fiscal import FleetFiscalUseCases
 from app.application.inventory import InventoryUseCases
 from app.application.inventory.kardex_read import InventoryKardexReadUseCases
 from app.application.password_policy import PasswordPolicy
@@ -330,6 +331,14 @@ def get_fiscal_book_use_cases(session: SessionDep) -> FiscalBookUseCases:
     )
 
     return FiscalBookUseCases(SqlAlchemyFiscalBookRepository(session), _periods(session))
+
+
+def get_fleet_fiscal_use_cases(session: SessionDep) -> FleetFiscalUseCases:
+    from app.infrastructure.repositories.fleet_fiscal_repository import (
+        SqlAlchemyFleetFiscalRepository,
+    )
+
+    return FleetFiscalUseCases(SqlAlchemyFleetFiscalRepository(session), _periods(session))
 
 
 def _periods(session: AsyncSession) -> SqlAlchemyFiscalPeriodRepository:

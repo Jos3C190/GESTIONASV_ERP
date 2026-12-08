@@ -12,7 +12,17 @@
     type MaintenancePlan,
     type OrderStatus
   } from './api';
-  import { formatDate, formatMoney, formatNumber, isBlank, meterName, meterShort } from './catalog';
+  import {
+    formatDate,
+    formatMoney,
+    formatNumber,
+    isBlank,
+    localDate,
+    meterName,
+    meterShort
+  } from './catalog';
+  import FleetFiscalFields from './FleetFiscalFields.svelte';
+  import { draftPayload, draftProblem, emptyDraft, type FiscalDraft } from './fiscal';
   import ReceiptField from './ReceiptField.svelte';
   import ReceiptLink from './ReceiptLink.svelte';
   import SupplierField from './SupplierField.svelte';
@@ -55,6 +65,7 @@
   });
 
   let closing = $state<{ order: MaintenanceOrder; mode: 'complete' | 'cancel' } | null>(null);
+  let fiscal = $state<FiscalDraft>(emptyDraft(localDate(new Date())));
   let close = $state({
     odometer: '',
     cost: '',
@@ -214,6 +225,7 @@
       notes: '',
       reason: ''
     };
+    fiscal = emptyDraft(localDate(new Date()));
     formError = null;
     closing = { order: target, mode };
   }
@@ -230,7 +242,8 @@
               workshop: close.supplier_id ? null : close.workshop.trim() || null,
               supplier_id: close.supplier_id ? Number(close.supplier_id) : null,
               receipt_document_id: close.receipt_document_id || null,
-              notes: close.notes.trim() || null
+              notes: close.notes.trim() || null,
+              fiscal_document: draftPayload(fiscal)
             })
           : fleetApi.cancelOrder(vehicle.id, target.order.id, close.reason.trim()),
       () => (closing = null)
@@ -399,6 +412,9 @@
                   <td>{item.odometer_km ? `${formatNumber(item.odometer_km)} ${unit}` : '—'}</td>
                   <td>{item.workshop ?? '—'}</td>
                   <td class="num">
+                    {#if item.fiscal_document}
+                      <span class="ccf" title={`CCF ${item.fiscal_document.number}`}>CCF</span>
+                    {/if}
                     {formatMoney(item.cost)}
                     {#if item.receipt_document_id}
                       <ReceiptLink vehicleId={vehicle.id} documentId={item.receipt_document_id} />
@@ -559,6 +575,12 @@
         vehicleId={vehicle.id}
         bind:value={close.receipt_document_id}
       />
+      <FleetFiscalFields
+        id="close-ccf"
+        total={close.cost}
+        supplierId={close.supplier_id}
+        bind:value={fiscal}
+      />
       <label
         ><span>Trabajos realizados</span><textarea
           rows="3"
@@ -578,7 +600,9 @@
       <Button
         disabled={saving ||
           (closing?.mode === 'complete'
-            ? isBlank(close.odometer) || isBlank(close.cost)
+            ? isBlank(close.odometer) ||
+              isBlank(close.cost) ||
+              draftProblem(fiscal, close.cost) !== null
             : close.reason.trim().length < 3)}
         onclick={confirmClose}>Confirmar</Button
       >
@@ -613,6 +637,15 @@
     font-weight: 600;
   }
   small,
+  .ccf {
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(var(--success) / 0.12);
+    color: rgb(var(--success));
+    font-size: 11px;
+    font-weight: 600;
+  }
   .muted {
     font-size: 12px;
     color: rgb(var(--foreground-muted));
