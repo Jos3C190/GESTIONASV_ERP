@@ -56,7 +56,8 @@ it('lista los documentos con su tipo, estado y total en formato local', async ()
 it('en el teléfono cada documento es una tarjeta que abre su detalle', async () => {
   salesInvoicesApi.list.mockResolvedValue({ items: [ITEM], page: 1, size: 20, total: 1, pages: 1 });
   render(FiscalDocumentList);
-  const card = (await screen.findAllByRole('listitem'))[0].querySelector('a');
+  const [first] = await screen.findAllByRole('listitem');
+  const card = first?.querySelector('a');
   expect(card).toHaveAttribute('href', `/sales/fiscal-documents/${ITEM.id}`);
   expect(card).toHaveTextContent('Crédito fiscal');
   expect(card).toHaveTextContent('$1,250.00');
