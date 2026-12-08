@@ -52,11 +52,15 @@
   </header>
 
   <div class="controls">
-    <select value={kind} onchange={(event) => selectKind(event.currentTarget.value as BaseImage)}>
+    <select
+      aria-label="Tipo de vehículo"
+      value={kind}
+      onchange={(event) => selectKind(event.currentTarget.value as BaseImage)}
+    >
       {#each kinds as option (option)}<option value={option}>{BASE_IMAGES[option].label}</option
         >{/each}
     </select>
-    <input bind:value={logo} placeholder="URL del logo" />
+    <input bind:value={logo} placeholder="URL del logo" aria-label="URL del logo" />
     <button type="button" onclick={() => selectKind(kind)}>Restablecer</button>
     <button type="button" onclick={copy}>{copied ? 'Copiado' : 'Copiar JSON'}</button>
   </div>

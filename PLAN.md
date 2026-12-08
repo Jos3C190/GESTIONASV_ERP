@@ -1708,7 +1708,10 @@ galería), que es intencional.
   rejilla del resumen del turno con columna base y botón «Reimprimir» de 32 px. Los diálogos heredan lo de `Modal`
   (U1). Sin verificar en el navegador: la pantalla de venta con turno abierto, porque CAJA-01 la usa la cajera
   demo y su contraseña solo está en `.env` (no se lee); queda para que alguien la revise con esa sesión.
-- [ ] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento.
+- [x] Paso U7 (flota y seguimiento, PR 7): flota, conductores y seguimiento. Hecho: auditoría de 12 rutas en 375 y
+  768 sin desborde ni recortes (el módulo ya era responsive); «Volver» de la ficha del vehículo y del conductor,
+  selector tarjetas/lista y enlace «ir a Flota» de 32 px; `aria-label` en los dos campos de la calibración. Quedan
+  como SMALL los marcadores del mapa y los pasos del simulador (29 px).
 - [ ] Paso U8: pasada final de la auditoría en los tres anchos y en claro/oscuro; actualizar este plan.
 
 ## Estado actual
@@ -1722,7 +1725,7 @@ galería), que es intencional.
   `<select bind:value>` no se puede simular (`:checked` no funciona en `<option>`): probar con otro control;
   (4) no correr `prettier --write` en archivos completos que no estaban formateados: genera cientos de líneas
   de ruido.
-  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales` (PR #93); U6 en `feature/ux-responsive-pos`. Sigue U7 (flota). Vitest: 2 fallas
+  (5) U3 en `feature/ux-responsive-inventory` (PR #91, apilada sobre #90); U4 en `feature/ux-responsive-purchases` (PR #92); U5 en `feature/ux-responsive-sales` (PR #93); U6 en `feature/ux-responsive-pos` (PR #94); U7 en `feature/ux-responsive-fleet`. Sigue U8 (pasada final). Vitest: 2 fallas
   previas en `SalesDeliveryPanel.test.ts` (entregas parciales de la PR #88; el archivo no se tocó aquí), igual
   que los 7 tests de backend que tienen develop en rojo. Pregunta abierta a la sesión principal: si se fusionan
   las PR de UX con develop en rojo; mientras tanto, las PR se abren sin `--auto`.
