@@ -1694,6 +1694,33 @@ galería), que es intencional.
 
 ## Estado actual
 
+- **Pendiente para el 08/12/2026: gastos de flota en el libro de compras.** La demo con el cliente es el miércoles
+  09/12/2026 y el cliente tiene flota propia. Hoy las cargas de combustible (`fleet_fuel_logs`), las órdenes de
+  taller (`fleet_maintenance_orders`) y los costos (`fleet_costs`) solo alimentan el reporte de costos: no guardan
+  tipo de documento, número, número de control ni IVA, y el libro de compras solo lee `purchases`
+  (`fiscal_book_repository.py`). Plan: marcar el gasto «con documento fiscal» y capturar tipo (factura / CCF),
+  número, control, gravado, exento e IVA (FOVIAL y COTRANS del combustible van como no sujeto/exento), y sumarlos
+  al libro de compras y al anexo del F-07. Hacerlo en su propia PR después de #96 y de las PR de UX #90–#95, con
+  pruebas de backend y vitest. Antes de empezar, escribir los pasos en este plan.
+
+- **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
+  (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,
+  decisión del 05/12 en `docs/ers-v1/decisiones-arquitectura.md`). Rama `feature/fix-develop-ci`:
+  - Pruebas de backend actualizadas a la regla nueva: `_quantities_for_pending` (unitaria), salida automática que
+    toma parte de la caja, y la vitrina sin la prohibición de venta parcial fuera de ella. Las pruebas de reserva,
+    facturación e invalidación confirman con la salida automática apagada (`auto_delivery_off` en
+    `test_sales_deliveries.py`), porque ahora un pedido menor que la caja sale entregado al confirmar.
+  - `SalesDeliveryPanel`: «1.000000» del servidor y «1» de la selección contaban como cambio y dejaban
+    «Confirmar entrega» deshabilitado al deshacer una edición (error real, cubierto por su prueba).
+  - `SalesDocumentEditor`: dos errores de `svelte-check` (`bytes[6]` posiblemente indefinido).
+  - `ai_assistant.py` (#88): ruff y mypy (imports, `raise … from`, `logger.exception`, tipo de retorno).
+  - Security gate: no era la imagen OCR sino `cross-spawn` 7.1.0 (CVE-2026-137197, HIGH) en
+    `frontend/pnpm-lock.yaml`; el override sube a 7.1.1 (lock regenerado desde Windows).
+  - `/ai/chat` (pedido del usuario: «también arregla los errores que encontraste»): ahora pide sesión y
+    `ai_assistant:use` (catálogo + migración 0151, solo `SUPER_ADMIN`), registra `AI_CHAT` en la bitácora sin el
+    texto de la consulta y llama a Bedrock con `asyncio.to_thread` (boto3 bloqueaba el loop). Pruebas en
+    `tests/e2e/test_ai_assistant.py`. Ojo: quien use la demo en AWS necesita iniciar sesión y correr la migración.
+
 - **UX/UI responsive (07/12/2026)**: ver la sección «UX/UI responsive de todo el frontend». U0–U1 en la PR #89;
   U2 en `feature/ux-responsive-admin`. Notas: (1) el contenedor `frontend` se recreó con
   `VITE_USE_POLLING=true COMPOSE_PROJECT_NAME=proyecto_erp docker compose up -d frontend` para ver los cambios

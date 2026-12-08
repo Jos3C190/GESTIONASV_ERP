@@ -61,7 +61,7 @@ async def _unit(company_id: uuid.UUID, item_id: uuid.UUID) -> InventoryHandlingU
         return unit
 
 
-async def test_partial_issue_only_from_an_opened_showcase_unit(e2e_client: AsyncClient) -> None:
+async def test_opened_showcase_unit_sells_by_piece_and_stays_put(e2e_client: AsyncClient) -> None:
     admin, body, _ = await _setup(e2e_client)
     company_id = uuid.UUID(admin["X-Company-ID"])
     item_id = await _stock(admin, body, "10")
@@ -82,11 +82,8 @@ async def test_partial_issue_only_from_an_opened_showcase_unit(e2e_client: Async
             }
         ]
 
-    # Fuera de la vitrina una venta parcial sigue prohibida.
-    with pytest.raises(InventoryOperationError) as outside:
-        await _post(company_id, actor_id, "shipment", issue("shipment", "3", unit.location_id))
-    assert outside.value.code == "partial_handling_unit_transfer_only"
-
+    # Desde las entregas parciales (05/12/2026) una venta puede tomar parte de cualquier caja;
+    # lo propio de la vitrina es que la unidad abierta ya no se mueve y se vende por pieza.
     # Vitrina en la misma bodega; la unidad completa pasa a ella y se abre.
     async with async_session_factory() as session:
         showcase = await session.scalar(
@@ -114,10 +111,6 @@ async def test_partial_issue_only_from_an_opened_showcase_unit(e2e_client: Async
             }
         ],
     )
-    # En vitrina pero sin abrir: todavía es una caja cerrada.
-    with pytest.raises(InventoryOperationError) as closed_box:
-        await _post(company_id, actor_id, "shipment", issue("shipment", "3", showcase))
-    assert closed_box.value.code == "partial_handling_unit_transfer_only"
     async with async_session_factory() as session:
         await session.execute(
             text(
