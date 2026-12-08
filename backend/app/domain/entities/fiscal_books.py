@@ -1003,3 +1003,70 @@ def supplier_party(name: str, id_type: str, value: str) -> Party:
         nrc=value if id_type == "nrc" else None,
         dui=value if id_type == "dui" else None,
     )
+
+
+# --- Crédito fiscal de un gasto de flota ---------------------------------------------------------
+
+FLEET_DOCUMENT_TYPE = "03"
+FLEET_DOCUMENT_CLASSES = (1, DTE_CLASS)
+VAT_RATE = Decimal("0.13")
+
+
+@dataclass(frozen=True)
+class FleetFiscalDocument:
+    """CCF que respalda una carga de combustible, una orden de taller o un costo de flota.
+
+    ``exempt`` es lo no sujeto o exento del documento (en combustible, FOVIAL y COTRANS);
+    ``taxed`` va sin IVA. Los tres suman el total del gasto.
+    """
+
+    document: PurchaseFiscalData
+    exempt: Decimal
+    taxed: Decimal
+    vat: Decimal
+
+    @property
+    def total(self) -> Decimal:
+        return self.exempt + self.taxed + self.vat
+
+
+def validate_fleet_fiscal(
+    data: FleetFiscalDocument, expense_total: Decimal, today: date
+) -> FleetFiscalDocument:
+    """Solo el CCF da crédito fiscal: la factura de consumidor final no entra al libro."""
+
+    if (
+        data.document.document_class not in FLEET_DOCUMENT_CLASSES
+        or data.document.document_type != FLEET_DOCUMENT_TYPE
+    ):
+        raise _error(
+            "fleet_fiscal_document_invalid",
+            "Solo el comprobante de crédito fiscal (CCF), de imprenta o DTE, entra al libro de "
+            "compras. Un gasto con factura queda solo en los costos de la flota.",
+        )
+    amounts = (data.exempt, data.taxed, data.vat)
+    if any(value < 0 or value != value.quantize(CENT) for value in amounts):
+        raise _error(
+            "fleet_fiscal_amount_invalid",
+            "Los montos del CCF no pueden ser negativos y llevan dos decimales.",
+        )
+    if data.taxed <= 0:
+        raise _error("fleet_fiscal_taxed_required", "Indica el monto gravado del CCF, sin IVA.")
+    expected_vat = money(data.taxed * VAT_RATE)
+    if abs(data.vat - expected_vat) > CENT:
+        raise _error(
+            "fleet_fiscal_vat_invalid",
+            f"El IVA debe ser el 13 % del gravado: ${expected_vat:.2f}.",
+        )
+    if data.total != money(expense_total):
+        raise _error(
+            "fleet_fiscal_total_mismatch",
+            f"Gravado, IVA y no sujeto suman ${data.total:.2f}, pero el gasto es de "
+            f"${money(expense_total):.2f}.",
+        )
+    return FleetFiscalDocument(
+        document=validate_purchase_fiscal(data.document, today),
+        exempt=data.exempt,
+        taxed=data.taxed,
+        vat=data.vat,
+    )

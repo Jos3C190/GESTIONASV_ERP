@@ -22,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -601,6 +602,52 @@ class FleetCostModel(UUIDPKMixin, TimestampMixin, Base):
         CheckConstraint("amount > 0", name="ck_fleet_costs_amount"),
         Index("ix_fleet_costs_vehicle_date", "vehicle_id", "incurred_on"),
         Index("ix_fleet_costs_company_date", "company_id", "incurred_on"),
+    )
+
+
+class FleetFiscalDocumentModel(UUIDPKMixin, TimestampMixin, Base):
+    """CCF que respalda un gasto de flota y lo lleva al libro de compras (migración 0152)."""
+
+    __tablename__ = "fleet_fiscal_documents"
+
+    company_id: Mapped[uuid.UUID] = _company_fk()
+    fuel_log_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("fleet_fuel_logs.id", ondelete="RESTRICT"), unique=True
+    )
+    maintenance_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("fleet_maintenance_orders.id", ondelete="RESTRICT"),
+        unique=True,
+    )
+    cost_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("fleet_costs.id", ondelete="RESTRICT"), unique=True
+    )
+    issued_on: Mapped[date] = mapped_column(Date, nullable=False)
+    document_class: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    document_type: Mapped[str] = mapped_column(String(2), nullable=False)
+    document_number: Mapped[str] = mapped_column(String(100), nullable=False)
+    control_number: Mapped[str | None] = mapped_column(String(31))
+    seal: Mapped[str | None] = mapped_column(String(100))
+    supplier_name: Mapped[str] = mapped_column(String(250), nullable=False)
+    supplier_id_type: Mapped[str] = mapped_column(String(3), nullable=False)
+    supplier_tax_id: Mapped[str] = mapped_column(String(14), nullable=False)
+    exempt: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, server_default="0")
+    taxed: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    vat: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    renta_operation_type: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    renta_classification: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    renta_sector: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    renta_cost_type: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    recorded_by: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(fuel_log_id, maintenance_order_id, cost_id) = 1",
+            name="ck_fleet_fiscal_documents_source",
+        ),
+        Index("ix_fleet_fiscal_documents_company_issued", "company_id", "issued_on"),
     )
 
 
