@@ -1,18 +1,46 @@
 <script lang="ts">
+  import { HttpError } from '#lib/api/client.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
+  import { isSupportedDocumentFile } from '../documents/document-upload';
   import { fleetApi } from './api';
+  import {
+    RECEIPT_CATEGORY_LABEL,
+    UPLOAD_CATEGORY,
+    receiptOptions,
+    receiptTitle,
+    uploadVehicleDocument,
+    type ReceiptCandidate,
+    type ReceiptKind
+  } from './receipts';
 
   let {
     id,
     vehicleId,
-    label = 'Factura',
-    noun = 'factura',
+    kind,
+    label = kind ? 'Comprobante adjunto (opcional)' : 'Factura',
+    noun = kind ? 'comprobante' : 'factura',
     value = $bindable('')
-  }: { id: string; vehicleId: string; label?: string; noun?: string; value?: string } = $props();
+  }: {
+    id: string;
+    vehicleId: string;
+    /**
+     * Con el tipo de gasto, solo se ofrecen los documentos que sirven de comprobante y se puede
+     * subir uno nuevo ahí mismo, que queda ligado.
+     */
+    kind?: ReceiptKind;
+    label?: string;
+    noun?: string;
+    value?: string;
+  } = $props();
 
-  let documents = $state<{ id: string; title: string }[]>([]);
+  let all = $state<ReceiptCandidate[]>([]);
+  const documents = $derived(kind ? receiptOptions(all, kind, value) : all);
   let status = $state<'loading' | 'ready' | 'failed'>('loading');
+  let uploading = $state<string | null>(null);
+  let uploadError = $state<string | null>(null);
+  let fileInput = $state<HTMLInputElement | null>(null);
   const canRead = $derived(permissions.hasPermission('fleet_documents:read'));
+  const canUpload = $derived(!!kind && permissions.hasPermission('fleet_documents:upload'));
 
   $effect(() => {
     if (canRead) void load(vehicleId);
@@ -21,12 +49,47 @@
   async function load(owner: string) {
     status = 'loading';
     try {
-      documents = (await fleetApi.documents(owner).list({ size: 100 })).items;
+      all = (await fleetApi.documents(owner).list({ size: 100 })).items;
       status = 'ready';
     } catch {
-      documents = [];
+      all = [];
       status = 'failed';
     }
+  }
+
+  async function upload(file: File) {
+    if (!kind) return;
+    uploadError = null;
+    if (!isSupportedDocumentFile(file)) {
+      uploadError = 'Sube una foto o un PDF de hasta 50 MB.';
+      return;
+    }
+    uploading = file.name;
+    try {
+      const record = await uploadVehicleDocument(
+        vehicleId,
+        file,
+        UPLOAD_CATEGORY[kind],
+        receiptTitle(file.name, kind)
+      );
+      all = [record, ...all.filter((item) => item.id !== record.id)];
+      status = 'ready';
+      value = record.id;
+    } catch (err) {
+      uploadError =
+        err instanceof HttpError
+          ? err.message
+          : 'No se pudo subir el comprobante. Puedes registrar sin adjuntarlo.';
+    } finally {
+      uploading = null;
+    }
+  }
+
+  function picked(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void upload(file);
   }
 </script>
 
@@ -40,16 +103,53 @@
     {:else if status === 'ready' && documents.length === 0}
       <span>{label}</span>
       <small>
-        Este vehículo no tiene documentos. Para ligarlo, súbelo primero en la pestaña Documentos.
+        {#if canUpload}
+          Toma una foto del comprobante o elige un PDF: queda guardado en los documentos del
+          vehículo y ligado a este gasto.
+        {:else if kind}
+          Este vehículo no tiene comprobantes para ligar. Para adjuntarlo, súbelo primero en la
+          pestaña Documentos con la categoría «{RECEIPT_CATEGORY_LABEL[kind]}».
+        {:else}
+          Este vehículo no tiene documentos. Para ligarlo, súbelo primero en la pestaña Documentos.
+        {/if}
       </small>
     {:else}
       <label for={id}>{label}</label>
-      <select {id} bind:value disabled={status === 'loading'}>
+      <select {id} bind:value disabled={status === 'loading' || uploading !== null}>
         <option value="">Sin {noun}</option>
         {#each documents as document (document.id)}
           <option value={document.id}>{document.title}</option>
         {/each}
       </select>
+    {/if}
+    {#if canUpload && status !== 'failed'}
+      <input
+        bind:this={fileInput}
+        class="sr-only"
+        type="file"
+        accept="image/*,.pdf"
+        tabindex="-1"
+        aria-hidden="true"
+        onchange={picked}
+      />
+      <button
+        type="button"
+        class="upload"
+        disabled={uploading !== null || status === 'loading'}
+        onclick={() => fileInput?.click()}
+      >
+        {uploading
+          ? 'Subiendo comprobante…'
+          : value
+            ? 'Subir otro comprobante'
+            : 'Subir foto o PDF'}
+      </button>
+      {#if uploading}
+        <small role="status">Subiendo «{uploading}» y revisándolo…</small>
+      {/if}
+      {#if uploadError}
+        <small class="failed" role="alert">{uploadError}</small>
+      {/if}
     {/if}
   </div>
 {/if}
@@ -81,8 +181,27 @@
   .failed {
     color: rgb(var(--danger));
   }
+  .upload {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px dashed rgb(var(--control-border));
+    border-radius: 8px;
+    background: rgb(var(--surface));
+    color: rgb(var(--foreground));
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .upload:hover:not(:disabled) {
+    background: rgb(var(--surface-hover));
+  }
+  .upload:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
   @media (min-width: 768px) {
-    select {
+    select,
+    .upload {
       min-height: 38px;
       font-size: 13px;
     }

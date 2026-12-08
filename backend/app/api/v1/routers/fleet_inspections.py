@@ -204,7 +204,7 @@ def _result_out(result: FleetInspectionResultModel, resolver: str | None) -> Ins
         is_critical=result.is_critical,
         passed=result.passed,
         notes=result.notes,
-        photo_url=result.photo_url,
+        photo_urls=list(result.photo_urls),
         resolved_at=result.resolved_at,
         resolved_by_name=resolver,
         resolution=result.resolution,
@@ -351,8 +351,8 @@ async def add_inspection(
                 f"Describa la falla en {by_id[answer.item_id].name}.",
                 code="inspection_failure_notes_required",
             )
-        if answer.photo_url:
-            await _require_photo(session, answer.photo_url, company_id, current)
+        for photo_url in dict.fromkeys(answer.photo_urls):
+            await _require_photo(session, photo_url, company_id, current)
     failed = [answer for answer in body.results if not answer.passed]
     critical = [answer for answer in failed if by_id[answer.item_id].is_critical]
     async with session.begin_nested():
@@ -378,14 +378,14 @@ async def add_inspection(
                 is_critical=item.is_critical,
                 passed=answer.passed,
                 notes=(answer.notes or "").strip() or None,
-                photo_url=answer.photo_url,
+                photo_urls=list(dict.fromkeys(answer.photo_urls)),
             )
             session.add(result)
             await session.flush()
-            if answer.photo_url:
+            for photo_url in result.photo_urls:
                 await attach_media_by_url(
                     session,
-                    secure_url=answer.photo_url,
+                    secure_url=photo_url,
                     company_id=company_id,
                     owner_type="fleet_inspection_result",
                     owner_id=result.id,

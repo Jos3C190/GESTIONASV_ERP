@@ -336,7 +336,7 @@ async def test_invalid_photo_is_rejected(e2e_client: Any) -> None:
     admin, _, base = await _setup(e2e_client)
     items = await _items(e2e_client, admin)
     answers = _answers(items)
-    answers[0]["photo_url"] = "https://example.com/ajena.jpg"
+    answers[0]["photo_urls"] = ["https://example.com/ajena.jpg"]
     response = await e2e_client.post(
         f"{base}/inspections", headers=admin, json={"results": answers}
     )

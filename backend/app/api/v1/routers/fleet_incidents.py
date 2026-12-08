@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import aliased
 
 from app.api.v1.company_access import effective_company_id
@@ -22,13 +22,24 @@ from app.api.v1.fleet_scope import get_fleet_scope
 from app.api.v1.routers.drivers import scoped_driver
 from app.api.v1.routers.fleet import scoped_vehicle, set_inventory_status
 from app.api.v1.routers.fleet_operations import require_vehicle_document
-from app.api.v1.schemas.fleet import FleetIncidentIn, FleetIncidentOut, FleetIncidentUpdate
+from app.api.v1.schemas.fleet import (
+    FleetIncidentDocumentOut,
+    FleetIncidentIn,
+    FleetIncidentOut,
+    FleetIncidentUpdate,
+)
 from app.application.audit.audit_service import AuditService
 from app.application.fleet.operations import in_future
 from app.application.rbac.check_permission import CheckPermissionUseCase
 from app.core.exceptions import NotFoundError, ValidationError
+from app.infrastructure.models.document_record import DocumentRecordModel
 from app.infrastructure.models.employee import Employee
-from app.infrastructure.models.fleet import DriverModel, FleetIncidentModel, FleetVehicleModel
+from app.infrastructure.models.fleet import (
+    DriverModel,
+    FleetIncidentDocumentModel,
+    FleetIncidentModel,
+    FleetVehicleModel,
+)
 from app.infrastructure.models.user import User
 from app.infrastructure.repositories.fleet_repository import FleetRepository
 
@@ -66,6 +77,8 @@ async def _rows(session: SessionDep, *conditions: object) -> list[FleetIncidentO
         .order_by(FleetIncidentModel.occurred_at.desc())
         .limit(200)
     )
+    found = rows.all()
+    documents = await _documents(session, [row[0].id for row in found])
     return [
         FleetIncidentOut(
             id=incident.id,
@@ -82,14 +95,68 @@ async def _rows(session: SessionDep, *conditions: object) -> list[FleetIncidentO
             description=incident.description,
             cost=incident.cost,
             insurance_claim=incident.insurance_claim,
-            document_id=incident.document_id,
+            documents=documents.get(incident.id, []),
             resolution=incident.resolution,
             reported_by_name=reported_by,
             closed_at=incident.closed_at,
             closed_by_name=closed_by,
         )
-        for incident, code, first, last, reported_by, closed_by in rows.all()
+        for incident, code, first, last, reported_by, closed_by in found
     ]
+
+
+async def _documents(
+    session: SessionDep, incident_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[FleetIncidentDocumentOut]]:
+    """The attachments of each incident, in the order they were added."""
+    if not incident_ids:
+        return {}
+    rows = await session.execute(
+        select(
+            FleetIncidentDocumentModel.incident_id,
+            DocumentRecordModel.id,
+            DocumentRecordModel.title,
+        )
+        .join(DocumentRecordModel, DocumentRecordModel.id == FleetIncidentDocumentModel.document_id)
+        .where(FleetIncidentDocumentModel.incident_id.in_(incident_ids))
+        .execution_options(include_deleted=True)
+        .order_by(FleetIncidentDocumentModel.incident_id, FleetIncidentDocumentModel.position)
+    )
+    documents: dict[uuid.UUID, list[FleetIncidentDocumentOut]] = {}
+    for incident_id, document_id, title in rows.all():
+        documents.setdefault(incident_id, []).append(
+            FleetIncidentDocumentOut(id=document_id, title=title)
+        )
+    return documents
+
+
+async def _incident_documents(
+    session: SessionDep, vehicle: FleetVehicleModel, document_ids: list[uuid.UUID]
+) -> list[uuid.UUID]:
+    """Each attachment must be a document of this vehicle; repeated ones count once."""
+    unique = list(dict.fromkeys(document_ids))
+    for document_id in unique:
+        await require_vehicle_document(session, vehicle, document_id)
+    return unique
+
+
+async def _link_documents(
+    session: SessionDep, incident: FleetIncidentModel, document_ids: list[uuid.UUID]
+) -> None:
+    await session.execute(
+        delete(FleetIncidentDocumentModel).where(
+            FleetIncidentDocumentModel.incident_id == incident.id
+        )
+    )
+    session.add_all(
+        FleetIncidentDocumentModel(
+            company_id=incident.company_id,
+            incident_id=incident.id,
+            document_id=document_id,
+            position=position,
+        )
+        for position, document_id in enumerate(document_ids)
+    )
 
 
 async def _vehicle(
@@ -167,7 +234,7 @@ async def add_incident(
         and await repo.driver_with_employee(company_id, body.driver_id) is None
     ):
         raise ValidationError("El conductor no existe.", code="incident_driver_invalid")
-    await require_vehicle_document(session, vehicle, body.document_id)
+    document_ids = await _incident_documents(session, vehicle, body.document_ids)
     # Un robo en ruta es justo lo que hay que registrar: el incidente se guarda siempre, y
     # el vehículo solo se detiene si no está en un traslado.
     stop = (
@@ -188,10 +255,11 @@ async def add_incident(
             description=body.description.strip(),
             cost=body.cost,
             insurance_claim=(body.insurance_claim or "").strip() or None,
-            document_id=body.document_id,
             reported_by=current.id,
         )
         session.add(incident)
+        await session.flush()
+        await _link_documents(session, incident, document_ids)
         if stop:
             vehicle.status = "out_of_service"
             vehicle.updated_by = current.id
@@ -210,6 +278,7 @@ async def add_incident(
                 "severity": incident.severity,
                 "cost": str(incident.cost) if incident.cost is not None else None,
                 "status": vehicle.status,
+                "document_ids": [str(item) for item in document_ids],
             },
             required=True,
         )
@@ -250,14 +319,27 @@ async def update_incident(
         raise ValidationError(
             "Indique cómo se resolvió el incidente.", code="incident_resolution_required"
         )
-    await require_vehicle_document(session, vehicle, changes.get("document_id"))
+    new_documents = changes.pop("document_ids", None)
+    if new_documents is not None:
+        new_documents = await _incident_documents(session, vehicle, body.document_ids or [])
+    previous_documents = [
+        str(item)
+        for item in await session.scalars(
+            select(FleetIncidentDocumentModel.document_id)
+            .where(FleetIncidentDocumentModel.incident_id == incident.id)
+            .order_by(FleetIncidentDocumentModel.position)
+        )
+    ]
     before = {
         "status": incident.status,
         "cost": str(incident.cost) if incident.cost is not None else None,
         "responsible": incident.responsible,
         "insurance_claim": incident.insurance_claim,
+        "document_ids": previous_documents,
     }
     async with session.begin_nested():
+        if new_documents is not None:
+            await _link_documents(session, incident, new_documents)
         for field, value in changes.items():
             setattr(incident, field, value.strip() if isinstance(value, str) else value)
         if incident.insurance_claim == "":
@@ -283,6 +365,11 @@ async def update_incident(
                 "cost": str(incident.cost) if incident.cost is not None else None,
                 "responsible": incident.responsible,
                 "insurance_claim": incident.insurance_claim,
+                "document_ids": (
+                    [str(item) for item in new_documents]
+                    if new_documents is not None
+                    else previous_documents
+                ),
             },
             required=True,
         )

@@ -1759,6 +1759,45 @@ Pasos:
   `seed_grupo_lorena_fleet_suppliers` (siempre activo) crea solo la gasolinera y el taller con NIT y NRC; no
   inventa cargas, porque el seed de operaciones está apagado en local y el gasto con CCF se registra en vivo
   en la demo.
+- [x] Paso F6: PR #97 fusionada en develop. Prueba en vivo en la base local (pedido del usuario, quedan como
+  ejemplo para la demo): carga de combustible de VEH-HQ-01 con CCF de imprenta 4521 ($160.00) y orden de taller
+  con CCF electrónico ($226.00); ambas salen en el libro de compras y el anexo 3 de diciembre (crédito $43.04).
+- [x] Paso F7: rama `feature/fleet-fuel-responsive`. La tabla de cargas ensanchaba la página porque la columna
+  implícita del grid `.panel` de `VehicleFuelPanel.svelte` crecía con la tabla; ahora es `minmax(0, 1fr)` y la
+  tabla se desplaza dentro de su caja. Verificado sin desborde a 375, 768 y 1234 px en todas las pestañas.
+- [x] Paso F8: el campo «Factura» de combustible, taller y costos ofrecía todos los documentos del vehículo
+  (póliza, tarjeta, revisión técnica). Ahora se llama «Comprobante adjunto (opcional)» y `receipts.ts` deja
+  solo las categorías de comprobante (combustible: `fuel_receipt`; taller: `maintenance_invoice`; costos: esas
+  y `purchase_invoice`; «Otros» en todos), conservando el documento ya ligado. Incidentes no cambia.
+- [x] Paso F9: pedido del usuario: subir el comprobante desde el mismo modal en lugar de ir a Documentos.
+  `ReceiptField` con `kind` muestra «Subir foto o PDF» (permiso `fleet_documents:upload`): sube con la
+  categoría del gasto (`UPLOAD_CATEGORY`), pasa el antivirus y queda elegido. Probado en vivo: ticket PNG en una
+  carga de VEH-HQ-01 con CCF 4522 ($149.00); «Ver comprobante» lo abre y aparece en Documentos.
+  Además `Modal.svelte`: el encabezado fijo quedaba a 64 px del borde y el formulario se veía por encima al
+  desplazarse (el `sticky` cuenta el relleno del fondo); ahora usa desplazamientos negativos iguales al relleno.
+- [x] Paso F10: cierre de taller probado en vivo subiendo un PDF (CCF 1187, $84.75): queda ligado y «Ver comprobante».
+- [x] Paso F11 (pedido del usuario, 08/12/2026): un incidente admite varias fotos o documentos y se suben desde
+  su modal. Backend: migración 0153 `fleet_incident_documents` (incidente, documento, orden; copia el
+  `document_id` actual y quita esa columna), `document_ids` en alta y edición, `documents` en la salida, auditoría.
+  Frontend: `AttachmentsField.svelte` (varios archivos, quitar, elegir de los documentos del vehículo; categoría
+  «Reporte de accidente» si es accidente, «Otros» si no) y la lista muestra cada adjunto. Verificar: pytest e2e
+  y de migración, vitest, navegador subiendo dos archivos.
+  Hecho. El selector de existentes ofrece solo reportes de accidente, «Otros» y la póliza. Probado en vivo en
+  VEH-HQ-01: accidente con dos fotos subidas a la vez y la póliza; en el seguimiento se quitó la póliza y se
+  subió el parte policial en PDF. Sin desborde a 375 px. Base local migrada a 0153.
+- [x] Paso F12 (pedido del usuario, 08/12/2026): varias fotos por falla en la inspección. Migración 0154:
+  `fleet_inspection_results.photo_url` pasa a `photo_urls` (hasta 5; copia la foto actual; el downgrade se niega si
+  hay más de una). API `photo_urls` en la respuesta de cada punto y en el detalle; cada URL se valida y se liga como
+  antes. Frontend: varias `ImageUpload` por falla y «Ver foto N» en el detalle. Verificar: pytest e2e y migración,
+  vitest, navegador con dos fotos.
+  Hecho. Probado en vivo: falla de espejos con tres fotos guardada (detalle con «Ver foto 1..3»); quitar la
+  primera (pide confirmación) sube la siguiente. Base local migrada a 0154.
+- [x] Paso F13 (pedido del usuario, 08/12/2026): en el detalle de la inspección las fotos se ven como
+  miniaturas separadas «Foto N» (`InspectionPhotos.svelte`) que se abren en una pestaña nueva; antes eran
+  enlaces «Ver foto 1Ver foto 2» pegados. Prueba: `InspectionPhotos.test.ts`, navegador con tres fotos.
+- [x] Paso F14 (pedido del usuario, 08/12/2026): los adjuntos del incidente van en su propio grupo
+  «Adjuntos» como etiquetas (`ReceiptLink` con `chip`), separados de «Dar seguimiento». Navegador: los tres
+  adjuntos piden su enlace (200) y abren pestaña nueva. Se corrigió el tipado de `InspectionPhotos.test.ts`.
 
 ## Bitácora con nombres, ayuda de visibilidad y selects con búsqueda (decidido el 08/12/2026)
 
@@ -1840,7 +1879,7 @@ una bodega grande, pero se eligen dentro de flujos de inventario con datos de pr
   contenedor `backend`) o `proyecto_erp-frontend` (volumen `proyecto_erp_frontend-node-modules`), montando la
   carpeta del worktree en `/app`.
 
-- **Gastos de flota en el libro de compras (08/12/2026)**: rama `feature/fleet-purchase-book`, ver su sección. Paso en curso: PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
+- **Gastos de flota en el libro de compras (08/12/2026)**: fusionado (#97); arreglo del desborde de Combustible en `feature/fleet-fuel-responsive`, PR a develop. Demo con el cliente (tiene flota) el 09/12/2026.
 
 - **CI de develop en verde (08/12/2026)**: el usuario pidió pasar todo el CI antes de fusionar las PR de UX
   (#90–#95). Develop estaba en rojo desde #88 por el commit `3b96bad` (entregas parciales desde una caja,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InspectionPhotos from './InspectionPhotos.svelte';
   import { tick } from 'svelte';
   import { HttpError } from '#lib/api/client.ts';
   import Button from '#lib/components/ui/Button.svelte';
@@ -15,11 +16,12 @@
     type InspectionResult
   } from './api';
   import { formatDateTime } from './catalog';
+  import { INSPECTION_MAX_PHOTOS, photoSlots, setPhoto } from './inspection-photos';
 
   let { vehicle, onchanged }: { vehicle: FleetVehicle; onchanged: () => void } = $props();
   let panel = $state<HTMLElement | null>(null);
 
-  type Answer = { passed: boolean | null; notes: string; photo: string };
+  type Answer = { passed: boolean | null; notes: string; photos: string[] };
 
   let inspections = $state<FleetInspection[]>([]);
   let items = $state<InspectionItem[]>([]);
@@ -109,7 +111,7 @@
         return;
       }
       answers = Object.fromEntries(
-        items.map((item) => [item.id, { passed: null, notes: '', photo: '' }])
+        items.map((item) => [item.id, { passed: null, notes: '', photos: [] as string[] }])
       );
       notes = '';
       attempted = false;
@@ -147,10 +149,8 @@
             (answers[item.id] as Answer).passed === false
               ? (answers[item.id] as Answer).notes.trim() || null
               : null,
-          photo_url:
-            (answers[item.id] as Answer).passed === false
-              ? (answers[item.id] as Answer).photo || null
-              : null
+          photo_urls:
+            (answers[item.id] as Answer).passed === false ? (answers[item.id] as Answer).photos : []
         }))
       });
       open = false;
@@ -228,9 +228,7 @@
             <div>
               <strong>{result.item_name}</strong>
               <small>{formatDateTime(inspectedAt)}{result.notes ? ` · ${result.notes}` : ''}</small>
-              {#if result.photo_url}
-                <a href={result.photo_url} target="_blank" rel="noopener noreferrer">Ver foto</a>
-              {/if}
+              <InspectionPhotos urls={result.photo_urls} item={result.item_name} />
             </div>
             {#if canInspect}
               <Button size="lg" variant="secondary" onclick={() => askResolve(result)}>
@@ -286,11 +284,7 @@
                   <span>
                     {result.item_name}{result.is_critical ? ' (crítico)' : ''}
                     {#if result.notes}<small>{result.notes}</small>{/if}
-                    {#if result.photo_url}
-                      <a href={result.photo_url} target="_blank" rel="noopener noreferrer"
-                        >Ver foto</a
-                      >
-                    {/if}
+                    <InspectionPhotos urls={result.photo_urls} item={result.item_name} />
                     {#if result.resolved_at}
                       <small
                         >Resuelta por {result.resolved_by_name ?? '—'}: {result.resolution}</small
@@ -352,14 +346,24 @@
           {#if noteMissing}
             <small id={`note-error-${item.id}`} class="message">Describe la falla.</small>
           {/if}
-          <ImageUpload
-            id={`photo-${item.id}`}
-            label="Foto (opcional)"
-            purpose="vehicle_image"
-            companyId={company.id}
-            bind:value={answer.photo}
-            shape="wide"
-          />
+          <div class="photos" role="group" aria-label={`Fotos de ${item.name}`}>
+            {#each photoSlots(answer.photos) as url, index (url || 'next')}
+              <ImageUpload
+                id={`photo-${item.id}-${index}`}
+                label={url
+                  ? `Foto ${index + 1}`
+                  : answer.photos.length
+                    ? `Otra foto (${answer.photos.length} de ${INSPECTION_MAX_PHOTOS})`
+                    : 'Fotos (opcional)'}
+                purpose="vehicle_image"
+                companyId={company.id}
+                bind:value={
+                  () => url, (next) => (answer.photos = setPhoto(answer.photos, index, next))
+                }
+                shape="wide"
+              />
+            {/each}
+          </div>
         {/if}
       </fieldset>
     {/each}
@@ -387,6 +391,11 @@
 </Modal>
 
 <style>
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
+  }
   .panel {
     display: grid;
     gap: 16px;
@@ -397,15 +406,6 @@
     color: rgb(var(--foreground-muted));
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-  }
-  .results a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: rgb(var(--primary));
-    font-size: 12px;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
   .toolbar {
     display: flex;
@@ -493,15 +493,6 @@
     flex: 1 1 200px;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-  .pending a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: rgb(var(--primary));
-    font-size: 12px;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
   .history > li {
     border: 1px solid rgb(var(--border));

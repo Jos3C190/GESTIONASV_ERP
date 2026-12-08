@@ -403,12 +403,18 @@ export interface FleetIncident {
   description: string;
   cost: string | null;
   insurance_claim: string | null;
-  document_id: string | null;
+  /** Fotos o documentos del vehículo que respaldan el incidente, en el orden en que se agregaron. */
+  documents: FleetIncidentDocument[];
   resolution: string | null;
   reported_by_name: string | null;
   closed_at: string | null;
   closed_by_name: string | null;
   vehicle_taken_out?: boolean;
+}
+
+export interface FleetIncidentDocument {
+  id: string;
+  title: string;
 }
 
 export interface FleetIncidentInput {
@@ -421,7 +427,7 @@ export interface FleetIncidentInput {
   driver_id?: string | null;
   cost?: string | null;
   insurance_claim?: string | null;
-  document_id?: string | null;
+  document_ids?: string[];
   take_out_of_service?: boolean;
 }
 
@@ -431,7 +437,8 @@ export interface FleetIncidentUpdate {
   resolution?: string | null;
   cost?: string | null;
   insurance_claim?: string | null;
-  document_id?: string | null;
+  /** Reemplaza los adjuntos del incidente por estos. */
+  document_ids?: string[];
 }
 
 export interface InspectionItem {
@@ -447,7 +454,8 @@ export interface InspectionResult {
   is_critical: boolean;
   passed: boolean;
   notes: string | null;
-  photo_url: string | null;
+  /** Fotos de la falla, en el orden en que se tomaron. */
+  photo_urls: string[];
   resolved_at: string | null;
   resolved_by_name: string | null;
   resolution: string | null;
@@ -465,7 +473,7 @@ export interface FleetInspection {
 export interface FleetInspectionInput {
   driver_id?: string | null;
   notes?: string | null;
-  results: { item_id: string; passed: boolean; notes?: string | null; photo_url?: string | null }[];
+  results: { item_id: string; passed: boolean; notes?: string | null; photo_urls?: string[] }[];
 }
 
 export interface FleetSettings {
