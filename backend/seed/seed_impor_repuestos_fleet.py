@@ -327,3 +327,86 @@ async def seed() -> bool:
             await _maintenance(runtime, seed_vehicle, vehicle.id, today)
         print(f"[seed] Flota de Impor Repuestos: {dict(runtime.report.created)}")
     return HQ is not None
+
+
+async def seed_documents() -> bool:
+    """Tarjeta de circulación, póliza y revisión técnica de cada vehículo y licencia de cada
+    conductor: imágenes marcadas como de demostración que pasan por el almacenamiento y el
+    antivirus como las de un usuario, así el cumplimiento los cuenta y quedan aptos."""
+    from app.application.fleet.settings import settings_from
+    from app.core.config import settings
+    from app.infrastructure.db.session import session_scope
+    from app.infrastructure.models.employee import Employee
+    from app.infrastructure.models.fleet import FleetSettingsModel, FleetVehicleModel
+
+    from seed.grupo_lorena_documents import (
+        document_pipeline_ready,
+        driver_documents,
+        ensure_documents,
+        vehicle_documents,
+    )
+    from seed.impor_repuestos_data import EMPLOYEES
+    from seed.seed_impor_repuestos import impor_runtime
+
+    if not settings.OBJECT_STORAGE_ENABLED or not await document_pipeline_ready():
+        print("[seed] Documentos de flota: sin almacenamiento o antivirus; se reintenta después.")
+        return False
+    people = {item.code: f"{item.first} {item.last}" for item in EMPLOYEES}
+    today = datetime.now(TZ).date()
+    added = 0
+    async with impor_runtime() as runtime:
+        actor_id = runtime.actor_id
+    async with session_scope() as session:
+        warning_days = settings_from(
+            await session.get(FleetSettingsModel, COMPANY_ID)
+        ).document_warning_days
+        for seed_vehicle in VEHICLES:
+            vehicle = await session.scalar(
+                select(FleetVehicleModel).where(
+                    FleetVehicleModel.company_id == COMPANY_ID,
+                    FleetVehicleModel.code == seed_vehicle.code,
+                )
+            )
+            employee = await session.scalar(
+                select(Employee).where(
+                    Employee.company_id == COMPANY_ID,
+                    Employee.employee_code == seed_vehicle.driver_code,
+                )
+            )
+            if vehicle is None or employee is None:
+                return False
+            added += await ensure_documents(
+                session,
+                company_id=COMPANY_ID,
+                actor_id=actor_id,
+                module="fleet",
+                owner_type="vehicle",
+                owner_id=vehicle.id,
+                documents=vehicle_documents(
+                    seed_vehicle.code,
+                    vehicle.plate or seed_vehicle.plate,
+                    seed_vehicle.brand,
+                    seed_vehicle.model,
+                    today,
+                ),
+                today=today,
+                warning_days=warning_days,
+            )
+            added += await ensure_documents(
+                session,
+                company_id=COMPANY_ID,
+                actor_id=actor_id,
+                module="employees",
+                owner_type="employee",
+                owner_id=employee.id,
+                documents=driver_documents(
+                    seed_vehicle.driver_code,
+                    people[seed_vehicle.driver_code],
+                    seed_vehicle.license_class,
+                    today,
+                ),
+                today=today,
+                warning_days=warning_days,
+            )
+    print(f"[seed] Documentos de flota de Impor Repuestos: {added} nuevos.")
+    return True

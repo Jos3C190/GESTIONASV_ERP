@@ -2086,6 +2086,14 @@ Pasos:
   `extras` (cotizaciones de venta, promociones, devoluciones, tipos de gasto, aviso de privacidad) para que
   ninguna pantalla de Impor quede vacía sin motivo. Quedan vacías a propósito: ajustes de inventario,
   contingencias y depósitos (el turno de hoy sigue abierto para la demo).
+- Instrucción del usuario (09/12, madrugada): «llenemos más la semilla de Impor» y subir documentos de ejemplo
+  para que vehículos y conductores queden aptos.
+- [x] Paso IR7: documentos de ejemplo de la flota (paso `fleet_documents`): tarjeta, póliza y revisión técnica
+  de cada vehículo y licencia de cada conductor, por el almacenamiento y el antivirus. Quedan aptos.
+- [ ] Paso IR8: una importación con retaceo real (flete, seguro, DAI, agente aduanal).
+- [ ] Paso IR9: traslados de la bodega central a las sucursales con nota de remisión.
+- [ ] Paso IR10: turnos de caja cerrados en días anteriores con arqueo y depósito.
+- [ ] Paso IR11: inspecciones e incidentes de flota; un ajuste de inventario por daño.
 
 ## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
 
