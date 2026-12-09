@@ -11,6 +11,7 @@
   import { fiscalApi } from '#lib/api/fiscal.ts';
   import { priceListsApi } from '#lib/api/price-lists.ts';
   import CustomerDeliveryAddresses from '#lib/features/customers/components/CustomerDeliveryAddresses.svelte';
+  import CustomerActivity from '#lib/features/customers/components/CustomerActivity.svelte';
   import CustomerConsentsPanel from '#lib/features/privacy/components/CustomerConsentsPanel.svelte';
   import GeographyFields from '#lib/features/customers/components/GeographyFields.svelte';
   import {
@@ -571,6 +572,7 @@
         onchange={() => void load()}
       />
       <CustomerConsentsPanel customerId={customer.id} canManage={editable} />
+      <CustomerActivity customerId={customer.id} />
     {/if}
   {/if}
 </div>

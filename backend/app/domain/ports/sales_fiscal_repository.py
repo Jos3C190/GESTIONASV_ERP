@@ -93,6 +93,7 @@ class FiscalDocumentFilters:
     """``None``: todas las sucursales; tupla vacía: ninguna."""
     branch_id: uuid.UUID | None = None
     sale_id: uuid.UUID | None = None
+    customer_id: uuid.UUID | None = None
     status: str | None = None
     document_type: str | None = None
     search: str | None = None

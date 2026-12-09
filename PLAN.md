@@ -2011,8 +2011,12 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 - [ ] Paso W5: navegador y PR.
 
 ### Bloque C — `feature/entity-detail-activity`
-- [ ] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
+- [x] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
   pedidos, documentos según permiso).
+  Tarjetas «Saldo y crédito» (`sales_receivables:read`, enlace al estado de cuenta), «Últimos pedidos»
+  (`sales:read`) y «Últimos documentos fiscales» (`sales_invoices:read`), cada una con su carga, error y vacío;
+  pedidos y documentos usan la sucursal operativa del usuario. Pruebas: e2e en `test_sales_order_list.py` y
+  `CustomerActivity.test.ts`.
 - [ ] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
   de existencias y precios.
 - [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
