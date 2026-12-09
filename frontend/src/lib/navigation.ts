@@ -1,8 +1,8 @@
 /**
  * Navigation metadata — single source of truth for the sidebar.
  *
- * Implemented modules route to real pages. Future modules route to the
- * placeholder '/placeholder' with a module label. The sidebar filters items
+ * Every entry routes to a real page; modules that do not exist yet are not
+ * listed (no "en desarrollo" pages). The sidebar filters items
  * by requiredPermission (using the permissions store); items without a
  * matching permission are hidden for non-superusers.  Some cross-module
  * entries can be visible when any of several permission families is granted.
@@ -17,7 +17,6 @@ export interface NavItem {
   implemented: boolean;
   requiredPermission?: string;
   requiredPermissions?: string[];
-  module?: string; // for the placeholder
 }
 
 export interface NavGroup {
@@ -491,13 +490,6 @@ export const NAV_GROUPS: NavGroup[] = [
         route: '/trash',
         implemented: true,
         requiredPermission: 'lifecycle:read'
-      },
-      {
-        label: 'Configuración',
-        icon: ICONS.settings,
-        route: '/placeholder?module=Configuración',
-        implemented: false,
-        module: 'Configuración'
       }
     ]
   }

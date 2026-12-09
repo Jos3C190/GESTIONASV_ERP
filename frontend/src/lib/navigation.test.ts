@@ -187,6 +187,13 @@ describe('catalog navigation', () => {
     }
   });
 
+  it('lists only implemented modules, never an "en desarrollo" page', () => {
+    const items = NAV_GROUPS.flatMap((group) => group.items);
+    expect(items.every((item) => item.implemented)).toBe(true);
+    expect(items.some((item) => item.route.startsWith('/placeholder'))).toBe(false);
+    expect(items.some((item) => item.label === 'Configuración')).toBe(false);
+  });
+
   it('keeps the module title on purchase sub-pages', () => {
     expect(routeTitle('/purchase-quotations/q1/response')).toBe('Cotizaciones de compra');
     expect(routeTitle('/purchase-orders/o1/edit')).toBe('Órdenes de compra');

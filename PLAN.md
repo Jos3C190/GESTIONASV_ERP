@@ -2084,9 +2084,36 @@ Pasos:
 - [x] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
 - [ ] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR.
 
+## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
+
+Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge con los checks propios en verde.
+
+- [x] Paso L1: «Configuración» sin página en desarrollo (C1). Quitar la entrada del menú `Sistema` en
+  `frontend/src/lib/navigation.ts`, el ítem deshabilitado «Configuración» del menú de usuario
+  (`lib/components/ui/UserMenu.svelte`), la ruta `routes/(app)/placeholder` y su manejo en `Sidebar.svelte` y
+  `stores/route-titles.ts`. Pruebas: `navigation.test.ts` (ninguna entrada lleva a `/placeholder`) y
+  `tests/unit/UserMenu.test.ts`.
+- [x] Paso L2: KPIs del dashboard sin variación ni tendencia inventadas (C2). `KpiCard` con `change` y
+  `sparkline` opcionales (sin ellos no dibuja insignia ni línea). Usuarios, empleados y almacenes solo muestran
+  el valor. «Eventos hoy» usa la serie real de la bitácora: tendencia de 14 días y variación contra el promedio
+  de los 7 días anteriores (oculta si ese promedio es 0). Quitar el comentario «MOCK_DATA». Backend: el día de
+  «Eventos hoy» y de la serie se corta en America/El_Salvador (antes en UTC). Pruebas: vitest de `KpiCard` y
+  `kpis.ts`; unitaria `tests/unit/test_dashboard_local_day.py` (`local_day_window`). Al quitar `module` de
+  `NavItem` en L1 se borraron sus aserciones en `tests/unit/navigation-*.test.ts`.
+- [x] Paso L3: ocupación real de almacenes (B6). Backend `GET /inventory/capacity/network-summary?branch_id=`
+  (`inventory:capacity`, mismo alcance que `/warehouses`): reúne `capacity_summary` de los almacenes elegibles
+  y devuelve cuántos tienen medición completa, ocupación proyectada de la red (suma de proyectado ÷ suma de
+  límite operativo, peso y volumen, el mayor) y el almacén más lleno. Front: KPI «Ocupación real» con ese dato y,
+  en cada tarjeta, la ocupación de su `capacity-summary`; sin el permiso no se muestran ni se consultan. E2e y
+  vitest.
+  Hecho: solo los almacenes con medición completa cuentan (Bodega Central sale como «Medición incompleta» y la red
+  queda en 0.5 %, 6 de 8). Agregación pura `aggregate_network` con prueba unitaria; `occupancyLabel` se reutiliza
+  de `features/branches/warehouse-capacity.ts`. Sin permiso, la grilla de KPIs pasa a 4 columnas.
+- [x] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
+
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloques S (#101) y W (#102) fusionados. Bloque C (C1–C3) en `feature/entity-detail-activity`, con develop mezclado y revisado en el navegador (Cafetería El Trigal, Pan francés, Suministros para Cafetería Lorena; claro, oscuro y teléfono); falta abrir su PR y fusionarla con los checks propios en verde. La vista de un usuario sin permisos queda cubierta por vitest (las tarjetas no aparecen ni consultan) y e2e (403), porque no hay contraseña de un usuario limitado para el navegador. Después, el bloque L solo si el usuario lo decide.
+- **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:

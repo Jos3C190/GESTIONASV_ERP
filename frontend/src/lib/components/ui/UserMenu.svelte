@@ -110,43 +110,6 @@
 
       <button
         type="button"
-        disabled
-        class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground-subtle opacity-70"
-        role="menuitem"
-        title="Configuración estará disponible próximamente"
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="6" />
-          <circle cx="12" cy="12" r="2" />
-          <path d="M12 2v4" />
-          <path d="m7.8 7.8-2.9-2.9" />
-          <path d="M2 12h4" />
-          <path d="m7.8 16.2-2.9 2.9" />
-          <path d="M12 18v4" />
-          <path d="m16.2 16.2 2.9 2.9" />
-          <path d="M18 12h4" />
-          <path d="m16.2 7.8 2.9-2.9" />
-        </svg>
-        <span>Configuración</span>
-        <span class="ml-auto rounded-full bg-surface-muted px-1.5 py-0.5 text-[10px]"
-          >Próximamente</span
-        >
-      </button>
-
-      <div class="my-1 h-px bg-border"></div>
-
-      <button
-        type="button"
         onclick={logout}
         disabled={loading}
         class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-danger transition-colors hover:bg-danger/10 disabled:cursor-wait disabled:opacity-60"

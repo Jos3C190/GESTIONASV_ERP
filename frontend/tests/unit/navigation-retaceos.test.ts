@@ -12,7 +12,5 @@ describe('retaceos navigation', () => {
       implemented: true,
       requiredPermission: 'retaceos:read'
     });
-
-    expect(item?.module).toBeUndefined();
   });
 });

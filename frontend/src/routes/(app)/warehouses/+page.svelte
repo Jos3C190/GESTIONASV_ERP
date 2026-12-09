@@ -21,6 +21,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import KebabMenu, { type KebabItem } from '#lib/components/ui/KebabMenu.svelte';
+  import type { CapacitySummary } from '#lib/features/inventory/types.ts';
+  import { occupancyLabel, type OccupancyTone } from '#lib/features/branches/warehouse-capacity.ts';
+  import {
+    loadNetworkCapacity,
+    loadWarehousesOccupancy,
+    networkOccupancyText,
+    type NetworkCapacity
+  } from '#lib/features/warehouses/network-capacity.ts';
 
   const EMPTY_SUMMARY: WarehouseListSummary = {
     total_certified_max_weight_kg: 0,
@@ -49,6 +57,56 @@
   let viewMode = $state<'grid' | 'list'>('grid');
   let sortBy = $state<'name' | 'movement'>('name');
   const pageSize = 9;
+
+  // Ocupación real: solo con `inventory:capacity`; sin el permiso no se muestra ni se consulta.
+  let canSeeCapacity = $derived(permissions.hasPermission('inventory:capacity'));
+  let network = $state<{ loading: boolean; error: string | null; data: NetworkCapacity | null }>({
+    loading: true,
+    error: null,
+    data: null
+  });
+  let occupancy = $state<Record<string, CapacitySummary | null>>({});
+  let networkGeneration = 0;
+  let occupancyGeneration = 0;
+  let networkText = $derived(network.data ? networkOccupancyText(network.data) : null);
+
+  const TONE_CLASS: Record<OccupancyTone, string> = {
+    success: 'text-success',
+    warning: 'text-warning',
+    danger: 'text-danger',
+    muted: 'text-foreground-muted'
+  };
+
+  async function loadNetwork() {
+    const current = ++networkGeneration;
+    network = { loading: true, error: null, data: null };
+    try {
+      const data = await loadNetworkCapacity(branchFilter || operationalBranch.id || null);
+      if (current === networkGeneration) network = { loading: false, error: null, data };
+    } catch (cause) {
+      if (current === networkGeneration) {
+        network = {
+          loading: false,
+          error: cause instanceof HttpError ? cause.message : 'No se pudo calcular la ocupación.',
+          data: null
+        };
+      }
+    }
+  }
+
+  async function loadOccupancy(items: Warehouse[]) {
+    const current = ++occupancyGeneration;
+    occupancy = {};
+    if (!canSeeCapacity || items.length === 0) return;
+    const result = await loadWarehousesOccupancy(items.map((warehouse) => warehouse.id));
+    if (current === occupancyGeneration) occupancy = result;
+  }
+
+  $effect(() => {
+    void branchFilter;
+    void operationalBranch.id;
+    if (canSeeCapacity) void loadNetwork();
+  });
 
   const warehousesQueryKey = $derived([
     'warehouses',
@@ -115,6 +173,7 @@
           })
       });
       warehouses = response.items;
+      void loadOccupancy(response.items);
       meta = response.meta;
       summary = response.summary;
       if (page > response.meta.pages) page = response.meta.pages;
@@ -279,7 +338,7 @@
   </header>
 
   <section
-    class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+    class="grid gap-3 sm:grid-cols-2 {canSeeCapacity ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}"
     aria-label="Resumen de capacidad física"
   >
     <Card class="p-4">
@@ -316,11 +375,30 @@
         Certificado: {formatNumber(summary.total_certified_usable_volume_m3, ' m³')}
       </p>
     </Card>
-    <Card class="p-4">
-      <p class="text-xs font-medium text-foreground-muted">Ocupación real</p>
-      <p class="mt-2 font-mono text-2xl font-semibold text-foreground">—</p>
-      <p class="mt-1 text-xs text-foreground-subtle">Desconocida hasta medir inventario</p>
-    </Card>
+    {#if canSeeCapacity}
+      <Card class="p-4">
+        <p class="text-xs font-medium text-foreground-muted">Ocupación real</p>
+        {#if network.loading}
+          <div class="mt-2 h-8 w-20 rounded skeleton" aria-busy="true"></div>
+          <div class="mt-2 h-3 w-32 rounded skeleton"></div>
+        {:else if network.error}
+          <p class="mt-2 text-xs text-danger" role="alert">{network.error}</p>
+          <button
+            type="button"
+            class="mt-1 text-xs font-medium text-primary hover:underline"
+            onclick={() => void loadNetwork()}>Reintentar</button
+          >
+        {:else if networkText}
+          <p class="mt-2 font-mono text-2xl font-semibold text-foreground">{networkText.value}</p>
+          <p class="mt-1 text-xs text-foreground-subtle">{networkText.hint}</p>
+          {#if network.data && network.data.attention > 0}
+            <p class="mt-1 text-xs text-warning">
+              {network.data.attention} con ocupación alta
+            </p>
+          {/if}
+        {/if}
+      </Card>
+    {/if}
   </section>
 
   <Card class="p-4">
@@ -484,17 +562,30 @@
             </dl>
           </div>
 
-          <div
-            class="mt-4 rounded-lg border border-border bg-surface-muted/30 p-3 text-xs {viewMode ===
-            'list'
-              ? 'xl:mt-0 xl:w-48'
-              : ''}"
-          >
-            <p class="font-medium text-foreground">Ocupación desconocida</p>
-            <p class="mt-1 text-foreground-muted">
-              Se calculará con existencias medidas y reservadas.
-            </p>
-          </div>
+          {#if canSeeCapacity}
+            <div
+              class="mt-4 rounded-lg border border-border bg-surface-muted/30 p-3 text-xs {viewMode ===
+              'list'
+                ? 'xl:mt-0 xl:w-48'
+                : ''}"
+            >
+              <p class="font-medium text-foreground-muted">Ocupación proyectada</p>
+              {#if warehouse.id in occupancy}
+                {@const capacity = occupancy[warehouse.id]}
+                {@const label = occupancyLabel(capacity)}
+                <p class="mt-1 font-mono text-sm font-semibold {TONE_CLASS[label.tone]}">
+                  {label.text}
+                </p>
+                {#if capacity?.limitingMetric && (capacity.effectiveUtilizationPct ?? 0) > 0}
+                  <p class="mt-0.5 text-foreground-subtle">
+                    Limita el {capacity.limitingMetric === 'weight' ? 'peso' : 'volumen'}
+                  </p>
+                {/if}
+              {:else}
+                <div class="mt-1 h-5 w-16 rounded skeleton"></div>
+              {/if}
+            </div>
+          {/if}
         </article>
       {/each}
     </div>
