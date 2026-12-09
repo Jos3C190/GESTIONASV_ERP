@@ -333,12 +333,19 @@ async def listed_prices(
     search: Annotated[str | None, Query(max_length=100)] = None,
     branch_id: uuid.UUID | None = None,
     on: date | None = None,
+    product_id: int | None = None,
 ) -> list[ListedPriceOut]:
     company_id = request_company_id(request)
     with_costs = (await checker.execute(current.id, company_id, "sales_costs:read")).allowed
     price_list = await use_cases.get_list(company_id, list_id)
     rows = await use_cases.listed_prices(
-        company_id, list_id, search=search, branch_id=branch_id, on=on, with_costs=with_costs
+        company_id,
+        list_id,
+        search=search,
+        branch_id=branch_id,
+        on=on,
+        with_costs=with_costs,
+        product_id=product_id,
     )
     return [_listed_out(r, price_list.prices_include_vat) for r in rows]
 

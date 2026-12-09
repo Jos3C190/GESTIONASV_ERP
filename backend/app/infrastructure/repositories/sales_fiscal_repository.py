@@ -245,6 +245,8 @@ class SqlAlchemySalesFiscalRepository:
             statement = statement.where(SalesFiscalDocumentModel.branch_id == filters.branch_id)
         if filters.sale_id is not None:
             statement = statement.where(SalesFiscalDocumentModel.sale_id == filters.sale_id)
+        if filters.customer_id is not None:
+            statement = statement.where(SaleModel.customer_id == filters.customer_id)
         if filters.status is not None:
             statement = statement.where(SalesFiscalDocumentModel.status == filters.status)
         if filters.document_type is not None:

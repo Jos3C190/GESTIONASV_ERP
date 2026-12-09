@@ -139,6 +139,7 @@ export interface InvoiceOptions {
 export interface FiscalDocumentFilters {
   branch_id?: string | null;
   sale_id?: string;
+  customer_id?: string;
   status?: string;
   document_type?: string;
   q?: string;

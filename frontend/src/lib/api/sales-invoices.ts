@@ -24,6 +24,7 @@ export function fiscalDocumentsPath(filters: FiscalDocumentFilters = {}): string
   const branchId = filters.branch_id === undefined ? branch.id : filters.branch_id;
   if (branchId) query.set('branch_id', branchId);
   if (filters.sale_id) query.set('sale_id', filters.sale_id);
+  if (filters.customer_id) query.set('customer_id', filters.customer_id);
   if (filters.status) query.set('status', filters.status);
   if (filters.document_type) query.set('document_type', filters.document_type);
   if (filters.q?.trim()) query.set('q', filters.q.trim());
