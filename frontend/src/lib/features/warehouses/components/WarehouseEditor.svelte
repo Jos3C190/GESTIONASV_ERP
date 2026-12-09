@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { api, HttpError, type EmployeeOut } from '#lib/api/client.ts';
   import { getWarehouse } from '#lib/services/warehouses.ts';
+  import { WAREHOUSE_ENUM_OPTIONS } from '#lib/features/warehouses/labels.ts';
   import { company } from '#lib/stores/company.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import Button from '#lib/components/ui/Button.svelte';
@@ -112,13 +113,13 @@
     usable_height_m: '',
     shifts: [] as string[],
     cameras: '',
-    access_control: 'sin_control',
+    access_control: '',
     has_alarm: false,
     fire_system: [] as string[],
     last_security_audit: '',
     temperature_range: '',
     humidity_range: '',
-    cooling: 'sin_climatizacion',
+    cooling: '',
     has_ventilation: false,
     last_maintenance: '',
     next_maintenance: '',
@@ -259,13 +260,13 @@
       usable_height_m: String(warehouse.usableHeightM ?? ''),
       shifts: [...warehouse.shifts],
       cameras: String(warehouse.cameras || ''),
-      access_control: warehouse.accessControl || 'sin_control',
+      access_control: warehouse.accessControl ?? '',
       has_alarm: warehouse.hasAlarm,
       fire_system: [...warehouse.fireSystem],
       last_security_audit: dateValue(warehouse.lastSecurityAudit),
       temperature_range: warehouse.temperatureRange,
       humidity_range: warehouse.humidityRange,
-      cooling: warehouse.cooling || 'sin_climatizacion',
+      cooling: warehouse.cooling ?? '',
       has_ventilation: warehouse.hasVentilation,
       last_maintenance: dateValue(warehouse.lastMaintenance),
       next_maintenance: dateValue(warehouse.nextMaintenance),
@@ -1066,13 +1067,7 @@
               id="warehouse-access"
               label="Control de acceso"
               bind:value={f.access_control}
-              options={enumOptions([
-                ['biometrico', 'Biométrico'],
-                ['tarjetas', 'Tarjetas'],
-                ['teclado', 'Teclado'],
-                ['doble_llave', 'Doble llave'],
-                ['sin_control', 'Sin control']
-              ])}
+              options={enumOptions(WAREHOUSE_ENUM_OPTIONS.access_control)}
             />
             <FormField
               id="warehouse-security-audit"
@@ -1120,13 +1115,7 @@
               id="warehouse-cooling"
               label="Climatización"
               bind:value={f.cooling}
-              options={enumOptions([
-                ['industrial_ac', 'Aire acondicionado industrial'],
-                ['refrigeracion', 'Refrigeración'],
-                ['ventilacion_natural', 'Ventilación natural'],
-                ['mixto', 'Sistema mixto'],
-                ['sin_climatizacion', 'Sin climatización']
-              ])}
+              options={enumOptions(WAREHOUSE_ENUM_OPTIONS.cooling)}
             />
             <div class="flex items-end pb-2">
               <label class="flex items-center gap-2 text-sm"

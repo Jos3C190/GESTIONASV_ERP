@@ -635,23 +635,6 @@ async def _warehouses_out(
                 "manager_initials": f"{manager.first_name[:1]}{manager.last_name[:1]}"
                 if manager
                 else "—",
-                "used": None,
-                "products": None,
-                "operators": 0,
-                "total_skus": 0,
-                "top_categories": [],
-                "low_stock_items": 0,
-                "expiring_items": 0,
-                "inventory_value": 0,
-                "inventory_turnover": 0,
-                "last_movement": "Consulte el módulo de inventario",
-                "inbound_this_month": 0,
-                "outbound_this_month": 0,
-                "daily_movements_avg": 0,
-                "trend": [],
-                "recent_movements": [],
-                "top_products": [],
-                "shelves_occupied": None,
             }
         )
         data.update(occupancy_without_inventory(warehouse))
