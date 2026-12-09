@@ -102,7 +102,7 @@ class Purchasing:
 
     async def _find(self, table: str, key: str) -> Any | None:
         rows = await self.runtime.rows(
-            f"SELECT id, status FROM {table} WHERE company_id = :c AND notes LIKE :m",  # noqa: S608
+            f"SELECT id, status FROM {table} WHERE company_id = :c AND notes LIKE :m",
             c=COMPANY_ID,
             m=f"%{marker(key)}%",
         )
@@ -213,7 +213,7 @@ class Purchasing:
             quotation = await rt.call("POST", f"/purchase-quotations/{qid}/evaluate")
         if quotation["status"] == "under_evaluation":
             quotation = await rt.call("POST", f"/purchase-quotations/{qid}/select")
-        return quotation
+        return dict(quotation)
 
     # ---------------------------------------------------------------------- orden
     async def order(
@@ -249,7 +249,7 @@ class Purchasing:
         ):
             if status == current and target != current:
                 status = (await rt.call("POST", f"/purchase-orders/{order_id}/{action}"))["status"]
-        return await rt.call("GET", f"/purchase-orders/{order_id}")
+        return dict(await rt.call("GET", f"/purchase-orders/{order_id}"))
 
     # ------------------------------------------------------------------ recepción
     async def receive(self, key: str, po: dict[str, Any], invoice: str, day: date) -> None:
@@ -264,7 +264,10 @@ class Purchasing:
                     "supplier_invoice_number": invoice,
                     "supplier_invoice_date": day.isoformat(),
                     "lines": [
-                        {"purchase_order_detail_id": row["id"], "quantity_received": row["quantity"]}
+                        {
+                            "purchase_order_detail_id": row["id"],
+                            "quantity_received": row["quantity"],
+                        }
                         for row in po["details"]
                     ],
                     "notes": f"Recepción de {po['code']} con CCF {invoice}. {marker('REC-' + key)}",
@@ -360,9 +363,9 @@ class Purchasing:
         for index, unit in enumerate(units):
             part = PARTS_BY_SKU[unit.sku]
             boxes = Decimal(unit.quantity_base) / Decimal(part.pack)
-            weight = (part.weight_kg * Decimal(unit.quantity_base) + boxes * Decimal("0.4")).quantize(
-                Decimal("0.001")
-            )
+            weight = (
+                part.weight_kg * Decimal(unit.quantity_base) + boxes * Decimal("0.4")
+            ).quantize(Decimal("0.001"))
             volume = (part.volume_m3 * Decimal(unit.quantity_base) * Decimal("1.15")).quantize(
                 Decimal("0.0001")
             )

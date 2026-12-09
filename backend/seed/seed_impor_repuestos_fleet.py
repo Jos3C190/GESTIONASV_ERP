@@ -41,7 +41,11 @@ def fuel_fiscal(gallons: Decimal, price: Decimal) -> tuple[Decimal, Decimal, Dec
 def fuel_days(today: date, every: int) -> list[date]:
     """Días de carga desde el inicio del mes anterior hasta ayer, cada ``every`` días hábiles."""
     start = (today.replace(day=1) - timedelta(days=1)).replace(day=1) + timedelta(days=2)
-    days = [d for d in (start + timedelta(days=n) for n in range((today - start).days)) if d.weekday() != 6]
+    days = [
+        d
+        for d in (start + timedelta(days=n) for n in range((today - start).days))
+        if d.weekday() != 6
+    ]
     return days[::every]
 
 
@@ -88,7 +92,9 @@ async def _vehicles(session: Any, actor_id: Any) -> dict[str, tuple[Any, Any]]:
                 created_by=actor_id,
                 updated_by=actor_id,
             )
-            vehicle.inventory_vehicle_id = await ensure_inventory_vehicle(session, vehicle, actor_id)
+            vehicle.inventory_vehicle_id = await ensure_inventory_vehicle(
+                session, vehicle, actor_id
+            )
             session.add(vehicle)
             await session.flush()
             session.add(
@@ -179,7 +185,9 @@ async def _vehicles(session: Any, actor_id: Any) -> dict[str, tuple[Any, Any]]:
     return pairs
 
 
-def _ccf(supplier: Any, issued: date, number: str, exempt: Decimal, taxed: Decimal, vat: Decimal) -> dict[str, Any]:
+def _ccf(
+    supplier: Any, issued: date, number: str, exempt: Decimal, taxed: Decimal, vat: Decimal
+) -> dict[str, Any]:
     return {
         "issued_on": issued.isoformat(),
         "document_class": 1,
@@ -193,7 +201,9 @@ def _ccf(supplier: Any, issued: date, number: str, exempt: Decimal, taxed: Decim
     }
 
 
-async def _fuel(runtime: Any, seed: VehicleSeed, vehicle_id: Any, driver_id: Any, today: date) -> None:
+async def _fuel(
+    runtime: Any, seed: VehicleSeed, vehicle_id: Any, driver_id: Any, today: date
+) -> None:
     from seed.seed_grupo_lorena_sales import on_day
 
     if await runtime.rows("SELECT 1 FROM fleet_fuel_logs WHERE vehicle_id = :v", v=vehicle_id):
@@ -289,7 +299,11 @@ async def _maintenance(runtime: Any, seed: VehicleSeed, vehicle_id: Any, today: 
                 "supplier_id": supplier.id_supplier,
                 "notes": "Servicio completo sin hallazgos mayores.",
                 "fiscal_document": _ccf(
-                    workshop, day, f"CCF-TAL-{day:%m%d}{seed.code[-2:]}", Decimal("0"), taxed,
+                    workshop,
+                    day,
+                    f"CCF-TAL-{day:%m%d}{seed.code[-2:]}",
+                    Decimal("0"),
+                    taxed,
                     cost - taxed,
                 ),
             },
@@ -308,7 +322,8 @@ async def seed() -> bool:
             pairs = await _vehicles(session, runtime.actor_id)
         for seed_vehicle in VEHICLES:
             vehicle, driver = pairs[seed_vehicle.code]
-            await _maintenance(runtime, seed_vehicle, vehicle.id, today)
+            # Primero las cargas: el taller toma el odómetro de la última lectura antes de su fecha.
             await _fuel(runtime, seed_vehicle, vehicle.id, driver.id, today)
+            await _maintenance(runtime, seed_vehicle, vehicle.id, today)
         print(f"[seed] Flota de Impor Repuestos: {dict(runtime.report.created)}")
     return HQ is not None

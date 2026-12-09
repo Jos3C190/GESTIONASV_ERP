@@ -4,7 +4,7 @@
   Se crean con una clave aleatoria que nadie conoce; ``seed_impor_repuestos_access`` les pone la clave
   de la demostración local.
 * La caja de mostrador (punto de venta fiscal P001 de la casa matriz) y la vitrina en la bodega de la
-  tienda, con una caja completa de cada repuesto de mostrador pasada a vitrina.
+  tienda, con la caja más llena de cada repuesto de mostrador pasada a vitrina.
 * El turno de hoy abierto por la cajera con algunas ventas (factura en rollo y cobro), para que la caja,
   los turnos y el Dashboard tengan movimiento del día.
 
@@ -26,7 +26,6 @@ from seed.impor_repuestos_data import (
     COMPANY_ID,
     EMAIL_DOMAIN,
     HQ,
-    PARTS_BY_SKU,
     POS_CASHIER,
     POS_SUPERVISOR,
     PosPerson,
@@ -35,7 +34,7 @@ from seed.impor_repuestos_data import (
 
 TZ = ZoneInfo("America/El_Salvador")
 REGISTER_CODE = "CAJA-01"
-#: Repuestos de mostrador que se pasan a vitrina (una caja completa de cada uno).
+#: Repuestos de mostrador que se pasan a vitrina (la caja más llena de cada uno).
 SHOWCASE_SKUS = (
     "FIL-ACE-001",
     "FIL-ACE-002",
@@ -222,19 +221,33 @@ async def _showcase(runtime: Any, branch_id: UUID, warehouse_id: UUID) -> None:
         if sku in in_showcase:
             continue
         rows = await runtime.rows(
-            "SELECT hu.id FROM inventory_handling_units hu "
+            "SELECT hu.id, hu.measurement_status, hu.occupied_weight_kg, hu.occupied_volume_m3 "
+            "FROM inventory_handling_units hu "
             "JOIN inventory_items i ON i.id = hu.inventory_item_id "
             "JOIN products p ON p.id_product = i.product_id "
             "JOIN locations l ON l.id = hu.location_id "
             "WHERE hu.warehouse_id = :w AND p.sku = :sku AND hu.stock_status = 'available' "
-            "AND hu.opened_at IS NULL AND hu.closed_at IS NULL AND hu.quantity_base = :full "
-            "AND l.location_type <> 'showcase' ORDER BY hu.code LIMIT 1",
+            "AND hu.closed_at IS NULL AND hu.quantity_base > 0 "
+            "AND l.location_type <> 'showcase' ORDER BY hu.quantity_base DESC, hu.code LIMIT 1",
             w=warehouse_id,
             sku=sku,
-            full=Decimal(PARTS_BY_SKU[sku].pack),
         )
         if rows:
-            chosen.append(str(rows[0].id))
+            unit = rows[0]
+            if unit.measurement_status != "verified":
+                # Caja ya abierta por las ventas: la sucursal confirma las medidas del resto.
+                await runtime.call(
+                    "PATCH",
+                    f"/inventory/handling-units/{unit.id}/measurements",
+                    json={
+                        "measures": {
+                            "gross_weight_kg": str(unit.occupied_weight_kg),
+                            "volume_m3": str(unit.occupied_volume_m3),
+                        },
+                        "source": "manual",
+                    },
+                )
+            chosen.append(str(unit.id))
     if chosen:
         today = datetime.now(TZ).date()
         await runtime.call(
@@ -262,9 +275,9 @@ async def _as_user(runtime: Any, user: Any, method: str, path: str, **kwargs: An
     return response.json() if response.content else None
 
 
-async def _today_sales(runtime: Any, cashier: Any, register_id: UUID, today: date) -> None:
-    """Turno de hoy de la cajera, abierto con el fondo de caja, y sus ventas."""
-    shift = await _as_user(
+async def _open_shift(runtime: Any, cashier: Any, register_id: UUID, today: date) -> None:
+    """Turno de hoy de la cajera, abierto con el fondo de caja."""
+    await _as_user(
         runtime,
         cashier,
         "POST",
@@ -281,7 +294,10 @@ async def _today_sales(runtime: Any, cashier: Any, register_id: UUID, today: dat
             "idempotency_key": f"irpos-shift-{today:%Y%m%d}",
         },
     )
-    del shift
+
+
+async def _today_sales(runtime: Any, cashier: Any, today: date) -> None:
+    """Ventas del día en la caja; cada una con su clave de idempotencia, así se retoman."""
     products = {
         row.sku: row.id_product
         for row in await runtime.rows(
@@ -296,7 +312,9 @@ async def _today_sales(runtime: Any, cashier: Any, register_id: UUID, today: dat
             {"product_id": products[sku], "unit_id": unit.id_unit, "quantity": str(quantity)}
             for sku, quantity in lines
         ]
-        preview = await _as_user(runtime, cashier, "POST", "/pos/sales/preview", json={"lines": cart})
+        preview = await _as_user(
+            runtime, cashier, "POST", "/pos/sales/preview", json={"lines": cart}
+        )
         total = Decimal(str(preview["total"]))
         payment: dict[str, Any] = {"method": method, "amount": str(total)}
         if method == "cash":
@@ -349,8 +367,15 @@ async def seed() -> bool:
             r=register_id,
         )
         if not open_shift:
+            await _open_shift(runtime, cashier, register_id, today)
+        [sold] = await runtime.rows(
+            "SELECT count(*) AS n FROM pos_sales WHERE company_id = :c AND register_id = :r",
+            c=COMPANY_ID,
+            r=register_id,
+        )
+        if sold.n < len(TODAY_SALES):
             with capture_queues(runtime), _pos_queue(runtime):
-                await _today_sales(runtime, cashier, register_id, today)
+                await _today_sales(runtime, cashier, today)
         print(f"[seed] Caja de Impor Repuestos: {dict(runtime.report.created)}")
     return True
 

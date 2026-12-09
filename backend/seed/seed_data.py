@@ -34,7 +34,9 @@ its next start:
   never when ``ENVIRONMENT=production``;
 * the demo till of the Roosevelt store (``seed_grupo_lorena_pos``): cashier and supervisor with
   their passwords and PIN from ``SEED_POS_*``, register, showcase and the day's bakery
-  production, only with ``SEED_DEMO_POS=true`` and never in production.
+  production, only with ``SEED_DEMO_POS=true`` and never in production;
+* the second demonstration company, Impor Repuestos (``seed_impor_repuestos``), only with
+  ``SEED_DEMO_IMPOR=true`` and never in production. Its own steps keep their own markers.
 
 A failing follow-up step is reported and retried on the next start; it never
 undoes the base bootstrap nor stops the stack.
@@ -179,6 +181,18 @@ async def _demo_pos() -> bool:
         return False
 
 
+async def _impor_repuestos() -> bool:
+    from seed.seed_impor_repuestos import seed as seed_impor
+
+    return await seed_impor()
+
+
+def demo_impor_enabled() -> bool:
+    from seed.seed_impor_repuestos import enabled
+
+    return enabled()
+
+
 @dataclass(frozen=True, slots=True)
 class FollowUp:
     """A step after the base seed; ``run`` returns False to be retried next time."""
@@ -202,6 +216,7 @@ FOLLOW_UPS: tuple[FollowUp, ...] = (
     FollowUp("seed.grupo_lorena.operations", "2026-11-14-v1", _operations, demo_operations_enabled),
     FollowUp("seed.grupo_lorena.sales_month", "2026-11-26-v1", _sales_month, demo_sales_enabled),
     FollowUp("seed.grupo_lorena.demo_pos", "2026-12-02-v2", _demo_pos, demo_pos_enabled),
+    FollowUp("seed.impor_repuestos", "2026-12-08-v1", _impor_repuestos, demo_impor_enabled),
 )
 
 

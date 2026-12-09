@@ -15,7 +15,9 @@ Cada pedido lleva ``Ref. IRVTA-…`` en sus notas: una nueva corrida lo encuentr
 
 from __future__ import annotations
 
+import asyncio
 import random
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -93,9 +95,7 @@ def build_plan(days: list[date], stock: Stock, rng: random.Random) -> list[Order
             count = rng.choice(ORDERS_PER_DAY[branch.code])
             for number in range(1, count + 1):
                 accounts = BRANCH_CUSTOMERS[branch.code]
-                customer = (
-                    f"CF-{branch.code}" if rng.random() < 0.55 else rng.choice(accounts)
-                )
+                customer = f"CF-{branch.code}" if rng.random() < 0.55 else rng.choice(accounts)
                 lines: list[tuple[str, D]] = []
                 for part in rng.sample(PARTS, rng.choice((1, 1, 2, 2, 3))):
                     wanted = D(rng.choice(QUANTITIES.get(part.category, (1, 1, 2))))
@@ -122,6 +122,8 @@ class Sales:
         self.customers: dict[str, Any] = {}
         self.products: dict[str, int] = {}
         self.unit_id = 0
+        #: Punto de venta P001 (mostrador) de cada sucursal; la casa matriz tiene también la caja P002.
+        self.counters: dict[str, str] = {}
 
     async def load(self) -> None:
         rt = self.runtime
@@ -148,6 +150,16 @@ class Sales:
             "SELECT id_unit FROM units WHERE owner_company_id IS NULL AND code = 'UNIT'"
         )
         self.unit_id = unit.id_unit
+        self.counters = {
+            row.code: str(row.id)
+            for row in await rt.rows(
+                "SELECT b.code, p.id FROM fiscal_points_of_sale p "
+                "JOIN fiscal_establishments e ON e.id = p.establishment_id "
+                "JOIN branches b ON b.id = e.branch_id "
+                "WHERE p.company_id = :c AND p.code = 'P001' AND p.is_active",
+                c=COMPANY_ID,
+            )
+        }
 
     async def stock(self) -> Stock:
         rows = await self.runtime.rows(
@@ -179,7 +191,7 @@ class Sales:
         )
         return rows[0] if rows else None
 
-    async def run(self, plan: OrderPlan) -> None:
+    async def run(self, plan: OrderPlan) -> None:  # noqa: C901 - el flujo del pedido, paso a paso
         from seed.seed_grupo_lorena_sales import ApiError
 
         rt = self.runtime
@@ -227,8 +239,9 @@ class Sales:
         if order["status"] != "confirmed":
             raise ApiError(f"{plan.ref}: el pedido quedó en {order['status']}.")
         if await self.document(UUID(order["id"])) is None:
+            invoice = {"point_of_sale_id": self.counters[plan.branch]}
             try:
-                await rt.call("POST", f"/sales/{order['id']}/invoice", json={})
+                await rt.call("POST", f"/sales/{order['id']}/invoice", json=invoice)
             except ApiError as error:
                 if "sales_credit_authorization_required" not in str(error):
                     raise
@@ -241,7 +254,7 @@ class Sales:
                         "note": "Cliente con cuenta al día (demostración).",
                     },
                 )
-                await rt.call("POST", f"/sales/{order['id']}/invoice", json={})
+                await rt.call("POST", f"/sales/{order['id']}/invoice", json=invoice)
             rt.report.add("invoices")
         await rt.process_queue()
         document = await self.document(UUID(order["id"]))
@@ -317,6 +330,33 @@ class Sales:
             rt.report.add("goals", len(goals))
 
 
+#: El servicio de DTE admite 120 peticiones por minuto; la siembra espera y reintenta la venta.
+RATE_LIMITED = "Límite de peticiones"
+RATE_LIMIT_RETRIES = 6
+
+
+def retry_delay(message: str) -> int:
+    """Segundos que pide esperar el servicio («Reintenta en 9s.»), con un margen."""
+    match = re.search(r"Reintenta en (\d+)s", message)
+    return (int(match.group(1)) if match else 20) + 2
+
+
+async def run_with_retry(sales: Sales, plan: OrderPlan) -> Exception | None:
+    """Corre la venta; si el servicio de DTE pide esperar, espera en hora real y la retoma."""
+    from seed.seed_grupo_lorena_sales import real_time
+
+    for _attempt in range(RATE_LIMIT_RETRIES):
+        try:
+            await sales.run(plan)
+        except Exception as error:
+            if RATE_LIMITED not in str(error):
+                return error
+            await real_time(lambda delay=retry_delay(str(error)): asyncio.sleep(delay))
+        else:
+            return None
+    return RuntimeError("el servicio de DTE siguió limitando las peticiones.")
+
+
 async def seed() -> bool:
     from seed.seed_grupo_lorena_sales import capture_queues, on_day
     from seed.seed_impor_repuestos import impor_runtime
@@ -332,9 +372,8 @@ async def seed() -> bool:
             for day in days:
                 with on_day(day, time(10)):
                     for plan in [item for item in plans if item.day == day]:
-                        try:
-                            await sales.run(plan)
-                        except Exception as error:  # el día sigue; se informa al final
+                        error = await run_with_retry(sales, plan)
+                        if error is not None:  # el día sigue; se informa al final
                             errors.append(f"{plan.ref}: {error}"[:300])
                 with on_day(day, time(17, 30)):
                     await sales.collect_credit(plans, day)
@@ -346,6 +385,6 @@ async def seed() -> bool:
                 month_end = (current.replace(day=28) + timedelta(days=4)).replace(day=1)
                 await sales.goals(current, month_end - timedelta(days=1))
         print(f"[seed] Ventas de Impor Repuestos: {dict(runtime.report.created)}")
-    for error in errors[:20]:
-        print(f"[seed] venta con error: {error}")
+    for message in errors[:20]:
+        print(f"[seed] venta con error: {message}")
     return len(errors) <= len(plans) // 10

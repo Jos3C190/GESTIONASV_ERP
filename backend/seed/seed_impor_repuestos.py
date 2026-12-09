@@ -13,10 +13,12 @@ Cada paso tiene su marca ``seed.impor_repuestos.<paso>`` en ``app_meta`` y solo 
 5. ``pos``: caja de Santa Rosa de Lima con cajero, supervisor, vitrina y ventas del día.
 6. ``fleet``: vehículos de reparto con conductor, combustible y mantenimiento.
 
-Solo corre con ``SEED_DEMO_IMPOR=true`` y nunca en producción. Los usuarios del personal tienen una
-clave aleatoria que nadie conoce (el administrador la restablece desde Usuarios); el cajero y el
-supervisor toman la suya de ``SEED_IMPOR_*``. Ejecutar dentro del contenedor del backend:
-``python -m seed.seed_impor_repuestos``.
+Al final, sin marca, ``access`` (``seed_impor_repuestos_access``) pone las claves del personal y el PIN
+del supervisor desde ``SEED_IMPOR_CREDENTIALS_FILE`` (JSON fuera del repositorio); sin ese archivo
+todos quedan con una clave aleatoria que el administrador restablece desde Usuarios.
+
+Solo corre con ``SEED_DEMO_IMPOR=true`` y nunca en producción. Ejecutar dentro del contenedor del
+backend: ``python -m seed.seed_impor_repuestos [paso ...]``.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from seed.impor_repuestos_data import (
+    ACCOUNTING_ROLE,
     BRANCHES,
     CATEGORIES,
     CENTRAL_WAREHOUSE,
@@ -53,7 +56,6 @@ from seed.impor_repuestos_data import (
     HQ,
     LOGO_URL,
     PARTS,
-    ACCOUNTING_ROLE,
     SALES_ROLE,
     SLOGAN,
     SUPPLIERS,
@@ -81,7 +83,7 @@ def enabled() -> bool:
 
 
 def _schedule(branch: BranchSeed) -> list[dict[str, str | None]]:
-    days = [
+    days: list[dict[str, str | None]] = [
         {"day": day, "open": branch.opening, "close": branch.closing}
         for day in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes")
     ]
@@ -423,7 +425,7 @@ async def _warehouses(
         for seed in BRANCHES
     ]
     warehouses: dict[str, Any] = {}
-    for index, (code, branch_code, name, central, category) in enumerate(plan):
+    for index, (code, branch_code, name, central, category_name) in enumerate(plan):
         branch = branches[branch_code]
         warehouse = await session.scalar(
             select(Warehouse).where(Warehouse.company_id == COMPANY_ID, Warehouse.code == code)
@@ -434,7 +436,7 @@ async def _warehouses(
                 branch_id=branch.id,
                 code=code,
                 name=name,
-                warehouse_category_id=categories[category].id,
+                warehouse_category_id=categories[category_name].id,
                 is_central=central,
                 is_active=True,
                 physical_location=(
@@ -451,12 +453,12 @@ async def _warehouses(
                 setattr(warehouse, attribute, value)
             session.add(warehouse)
             await session.flush()
-            await _audit(
-                session, actor_id, "warehouses", warehouse.id, {"code": code}, branch.id
-            )
+            await _audit(session, actor_id, "warehouses", warehouse.id, {"code": code}, branch.id)
         warehouses[code] = warehouse
         existing = set(
-            await session.scalars(select(Location.code).where(Location.warehouse_id == warehouse.id))
+            await session.scalars(
+                select(Location.code).where(Location.warehouse_id == warehouse.id)
+            )
         )
         for position, (loc_code, aisle, kind, eligible, note) in enumerate(
             _location_specs(central), start=1
@@ -486,7 +488,7 @@ async def _warehouses(
     return warehouses
 
 
-async def _people(
+async def _people(  # noqa: C901 - orquestación explícita por persona
     session: AsyncSession,
     actor_id: UUID,
     branches: dict[str, Any],
@@ -625,8 +627,13 @@ async def _people(
                     )
                 )
     hq_branch = branches[HQ]
-    for name in ("Gerencia General", "Compras e Importaciones", "Finanzas y Contabilidad",
-                 "Talento Humano", "Tecnología"):
+    for name in (
+        "Gerencia General",
+        "Compras e Importaciones",
+        "Finanzas y Contabilidad",
+        "Talento Humano",
+        "Tecnología",
+    ):
         opening = await session.scalar(
             select(DepartmentBranchAssignment).where(
                 DepartmentBranchAssignment.department_id == departments[name].id,
@@ -684,7 +691,9 @@ async def seed_organization() -> bool:
             for seed in EMPLOYEES
             if seed.position == "Gerente de Sucursal"
         }
-        managers[HQ] = employees["IR-0005"]  # el jefe de bodega central lleva las bodegas de la matriz
+        managers[HQ] = employees[
+            "IR-0005"
+        ]  # el jefe de bodega central lleva las bodegas de la matriz
         await _warehouses(session, actor_id, branches, managers)
     return True
 
@@ -885,7 +894,7 @@ RETAIL_ACTIVITY = "45301"  # Venta de partes, piezas y accesorios nuevos para ve
 ENABLED_DOCUMENTS = ("01", "03", "04", "05", "06")
 
 
-async def _fiscal(session: AsyncSession, actor_id: UUID) -> None:
+async def _fiscal(session: AsyncSession, actor_id: UUID) -> None:  # noqa: C901
     from app.application.fiscal import FiscalSettingsUseCases
     from app.domain.entities.fiscal import (
         EstablishmentType,
@@ -1171,7 +1180,7 @@ class _RuntimeContext:
 
         self._context = inprocess_runtime(report)
 
-    async def __aenter__(self) -> ImporRuntime:
+    async def __aenter__(self) -> Any:  # ImporRuntime: se usa como el Runtime de Lorena
         return ImporRuntime(await self._context.__aenter__())
 
     async def __aexit__(self, *exc: Any) -> Any:
@@ -1252,6 +1261,14 @@ async def run(*, only: set[str] | None = None) -> list[str]:
                 {"k": key, "v": version},
             )
         print(f"[seed] {key} completo ({version}).")
+    if only is None or "access" in only:
+        # Sin marca: se repite en cada corrida y solo cambia lo que no coincide con el archivo.
+        from seed.seed_impor_repuestos_access import seed as seed_access
+
+        try:
+            await seed_access()
+        except Exception as exc:  # los accesos nunca tumban la siembra
+            print(f"[seed] Accesos de Impor Repuestos fallaron ({type(exc).__name__}: {exc}).")
     return pending
 
 
