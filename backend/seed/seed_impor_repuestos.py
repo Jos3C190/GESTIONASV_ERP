@@ -12,6 +12,8 @@ Cada paso tiene su marca ``seed.impor_repuestos.<paso>`` en ``app_meta`` y solo 
 4. ``sales``: un mes de ventas con DTE simulado, cobros y crédito (``seed_impor_repuestos_sales``).
 5. ``pos``: caja de Santa Rosa de Lima con cajero, supervisor, vitrina y ventas del día.
 6. ``fleet``: vehículos de reparto con conductor, combustible y mantenimiento.
+7. ``extras``: tipos de gasto, aviso de privacidad, cotizaciones de venta, promociones y devoluciones
+   (``seed_impor_repuestos_extras``).
 
 Al final, sin marca, ``access`` (``seed_impor_repuestos_access``) pone las claves del personal y el PIN
 del supervisor desde ``SEED_IMPOR_CREDENTIALS_FILE`` (JSON fuera del repositorio); sin ese archivo
@@ -1212,6 +1214,12 @@ async def _pos() -> bool:
     return await seed_pos()
 
 
+async def _extras() -> bool:
+    from seed.seed_impor_repuestos_extras import seed as seed_extras
+
+    return await seed_extras()
+
+
 async def _fleet() -> bool:
     from seed.seed_impor_repuestos_fleet import seed as seed_fleet
 
@@ -1225,6 +1233,7 @@ STEPS: tuple[tuple[str, str, Callable[[], Awaitable[bool]]], ...] = (
     ("sales", "2026-12-08-v1", _sales),
     ("pos", "2026-12-08-v1", _pos),
     ("fleet", "2026-12-08-v1", _fleet),
+    ("extras", "2026-12-08-v1", _extras),
 )
 
 

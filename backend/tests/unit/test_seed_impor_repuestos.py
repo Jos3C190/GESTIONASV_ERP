@@ -197,3 +197,28 @@ def test_impor_is_the_last_follow_up_and_opt_in(monkeypatch: pytest.MonkeyPatch)
     assert step.key == "seed.impor_repuestos"
     monkeypatch.delenv("SEED_DEMO_IMPOR", raising=False)
     assert step.enabled() is False
+
+
+def test_extras_reference_existing_parts_customers_and_branches() -> None:
+    from seed.impor_repuestos_data import PARTS_BY_SKU
+    from seed.seed_impor_repuestos_extras import NEXT_PROMOTION, PROMOTIONS, QUOTATIONS, RETURNS
+
+    branches = {branch.code for branch in BRANCHES}
+    customers = {customer.code for customer in CUSTOMERS}
+    keys = [quotation.key for quotation in QUOTATIONS]
+    assert len(set(keys)) == len(keys)
+    assert {quotation.outcome for quotation in QUOTATIONS} == {
+        "issued",
+        "accepted",
+        "rejected",
+        "draft",
+    }
+    for quotation in QUOTATIONS:
+        assert quotation.branch in branches
+        assert quotation.customer in customers
+        assert all(sku in PARTS_BY_SKU for sku, _quantity in quotation.lines)
+    for branch, sku, percent, _note in (*PROMOTIONS, NEXT_PROMOTION):
+        assert branch in branches
+        assert sku in PARTS_BY_SKU
+        assert Decimal(0) < percent < Decimal(30)
+    assert all(branch in branches for _key, branch, _reason in RETURNS)
