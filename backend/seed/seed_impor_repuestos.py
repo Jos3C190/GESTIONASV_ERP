@@ -1265,9 +1265,9 @@ STEPS: tuple[tuple[str, str, Callable[[], Awaitable[bool]]], ...] = (
     ("extras", "2026-12-08-v1", _extras),
     ("imports", "2026-12-09-v1", _imports),
     ("logistics", "2026-12-09-v1", _logistics),
+    ("pos_history", "2026-12-09-v1", _pos_history),
     ("profiles", "2026-12-09-v1", _profiles),
     ("photos", "2026-12-09-v1", _photos),
-    ("pos_history", "2026-12-09-v1", _pos_history),
 )
 
 

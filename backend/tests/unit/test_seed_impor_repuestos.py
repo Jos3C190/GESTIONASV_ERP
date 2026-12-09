@@ -288,4 +288,5 @@ def test_new_steps_run_after_what_they_need() -> None:
     assert order.index("fleet") < order.index("fleet_documents")
     assert order.index("purchases") < order.index("imports") < order.index("logistics")
     assert order.index("extras") < order.index("imports")
+    assert order.index("pos") < order.index("pos_history")
     assert order[-2:] == ["profiles", "photos"]
