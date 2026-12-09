@@ -36,15 +36,19 @@ describe('BranchTable ventas del mes', () => {
     expect(screen.queryByText('Ventas mes')).not.toBeInTheDocument();
   });
 
-  it('con permiso muestra el monto real y «No aplica» en la matriz', () => {
+  it('con permiso muestra el monto real también en la matriz, que puede vender', () => {
     render(BranchTable, {
       branches,
       selectedId: null,
       onSelect: () => {},
-      sales: new Map([['sm', { netSales: 1250.5, documents: 4 }]])
+      sales: new Map([
+        ['sm', { netSales: 1250.5, documents: 4 }],
+        ['hq', { netSales: 980, documents: 3 }]
+      ])
     });
     expect(screen.getByText('Ventas mes')).toBeInTheDocument();
     expect(screen.getAllByText('$1,250.50').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('No aplica').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('$980.00').length).toBeGreaterThan(0);
+    expect(screen.queryByText('No aplica')).not.toBeInTheDocument();
   });
 });

@@ -64,6 +64,42 @@
   let previewTicket = 0;
   /** Categoría elegida en los filtros; vacío es «Todo». */
   let category = $state('');
+  let categoryStrip = $state<HTMLDivElement | null>(null);
+  let canScrollLeft = $state(false);
+  let canScrollRight = $state(false);
+
+  function updateCategoryArrows() {
+    const strip = categoryStrip;
+    if (!strip) return;
+    canScrollLeft = strip.scrollLeft > 1;
+    canScrollRight = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+  }
+
+  function scrollCategories(direction: -1 | 1) {
+    categoryStrip?.scrollBy({
+      left: direction * categoryStrip.clientWidth * 0.8,
+      behavior: 'smooth'
+    });
+  }
+
+  /** Con ratón, la rueda vertical desplaza la fila de categorías a los lados. */
+  function onCategoryWheel(event: WheelEvent) {
+    const strip = categoryStrip;
+    if (!strip || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (strip.scrollWidth <= strip.clientWidth) return;
+    event.preventDefault();
+    strip.scrollLeft += event.deltaY;
+    updateCategoryArrows();
+  }
+
+  $effect(() => {
+    const strip = categoryStrip;
+    if (!strip) return;
+    updateCategoryArrows();
+    const observer = new ResizeObserver(updateCategoryArrows);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  });
   /** En el teléfono el carrito se abre como hoja desde abajo. */
   let cartOpen = $state(false);
   /** Líneas con el campo de descuento a la vista. */
@@ -188,7 +224,8 @@
       ];
     }
     search = '';
-    searchInput?.focus();
+    // El lector de códigos sigue escribiendo en el buscador, pero la página no vuelve arriba.
+    searchInput?.focus({ preventScroll: true });
   }
 
   async function onSearchKey(event: KeyboardEvent) {
@@ -422,29 +459,86 @@
       </div>
 
       {#if categories.length > 1}
-        <div
-          class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
-          role="group"
-          aria-label="Categorías"
-        >
-          {#each [['', catalog?.items.length ?? 0] as [string, number], ...categories] as [name, count] (name)}
+        <div class="flex items-center gap-2">
+          <div
+            bind:this={categoryStrip}
+            class="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto scroll-smooth px-1 pb-1 [scrollbar-width:none]"
+            role="group"
+            aria-label="Categorías"
+            onscroll={updateCategoryArrows}
+            onwheel={onCategoryWheel}
+          >
+            {#each [['', catalog?.items.length ?? 0] as [string, number], ...categories] as [name, count] (name)}
+              <button
+                type="button"
+                aria-pressed={category === name}
+                class={[
+                  'flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
+                  category === name
+                    ? 'border-foreground bg-foreground text-surface'
+                    : 'border-border bg-surface text-foreground hover:bg-surface-hover'
+                ]}
+                onclick={(event) => {
+                  category = name;
+                  event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
+              >
+                {name || 'Todo'}
+                <span class={category === name ? 'opacity-70' : 'text-foreground-subtle'}
+                  >{count}</span
+                >
+              </button>
+            {/each}
+          </div>
+
+          {#if canScrollLeft}
             <button
               type="button"
-              aria-pressed={category === name}
-              class={[
-                'flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
-                category === name
-                  ? 'border-foreground bg-foreground text-surface'
-                  : 'border-border bg-surface text-foreground hover:bg-surface-hover'
-              ]}
-              onclick={() => (category = name)}
+              class="order-first shrink-0 pb-1 text-foreground"
+              aria-label="Ver categorías anteriores"
+              onclick={() => scrollCategories(-1)}
             >
-              {name || 'Todo'}
-              <span class={category === name ? 'opacity-70' : 'text-foreground-subtle'}
-                >{count}</span
+              <span
+                class="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface hover:bg-surface-hover"
               >
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                  ><path
+                    d="M12.5 15 7.5 10l5-5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+                >
+              </span>
             </button>
-          {/each}
+          {/if}
+          {#if canScrollRight}
+            <button
+              type="button"
+              class="shrink-0 pb-1 text-foreground"
+              aria-label="Ver más categorías"
+              onclick={() => scrollCategories(1)}
+            >
+              <span
+                class="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface hover:bg-surface-hover"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                  ><path d="m7.5 15 5-5-5-5" stroke-linecap="round" stroke-linejoin="round" /></svg
+                >
+              </span>
+            </button>
+          {/if}
         </div>
       {/if}
 

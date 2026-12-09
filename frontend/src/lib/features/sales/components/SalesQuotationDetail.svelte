@@ -15,6 +15,7 @@
     statusBadge,
     statusLabel
   } from '#lib/features/sales/quotation-labels.ts';
+  import { combinedDiscountPercent } from '#lib/features/sales/combined-discount.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { customersApi } from '#lib/api/customers.ts';
@@ -165,8 +166,9 @@
 >
 
 <div class="space-y-5">
-  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href="/sales/quotations"
-    >← Cotizaciones de venta</a
+  <a
+    class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline"
+    href="/sales/quotations">← Cotizaciones de venta</a
   >
   {#if error}
     <div
@@ -285,6 +287,22 @@
                 </td>
                 <td class="px-4 py-3 text-right font-mono text-foreground">
                   {Number(line.discount_percent) > 0 ? formatPercent(line.discount_percent) : '—'}
+
+                  {#if combinedDiscountPercent(line.list_price, line.unit_price, line.discount_percent, quote.global_discount_percent) !== null}
+                    <p
+                      class="text-xs text-foreground-muted"
+                      title="Descuento de la línea y global aplicados en cascada, no sumados"
+                    >
+                      Real {formatPercent(
+                        combinedDiscountPercent(
+                          line.list_price,
+                          line.unit_price,
+                          line.discount_percent,
+                          quote.global_discount_percent
+                        )
+                      )}
+                    </p>
+                  {/if}
                 </td>
                 {#if quote.costs_visible}
                   <td class="px-4 py-3 text-right font-mono text-foreground-muted">

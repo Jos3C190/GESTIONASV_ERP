@@ -2135,6 +2135,57 @@ Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge co
   de `features/branches/warehouse-capacity.ts`. Sin permiso, la grilla de KPIs pasa a 4 columnas.
 - [x] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
 
+## Descuento real combinado y demanda de traslados de la matriz (pedido del usuario, 09/12/2026)
+
+Rama `feature/effective-discount-transfer-demand` (worktree `.claude/worktrees/effective-discount`), una PR a develop.
+
+Instrucciones del usuario:
+
+- «Mostrar al vendedor el descuento efectivo combinado de cada línea (por ejemplo, 14.5 % real), para que no lo
+  confunda con la suma. Hazlo.» Los descuentos de línea y global se aplican en cascada, no se suman.
+- «¿Por qué la propia matriz me está pidiendo un traslado de abastecimiento a la matriz?» En Traslados →
+  Abastecimiento aparecen solicitudes de compra de la sucursal dueña de la bodega central. El backend rechaza un
+  traslado dentro de la misma sucursal (`transfer_same_branch`), así que esa demanda nunca se puede atender: se
+  cubre con compra, no con traslado.
+
+- [x] Paso DC1: la demanda de traslados excluye las solicitudes de la sucursal que tiene la bodega central activa.
+  Archivo: `backend/app/infrastructure/repositories/inventory_transfer_repository.py` (`list_demand`). Prueba en
+  `backend/tests/` con una solicitud de la matriz y otra de una sucursal. Verificación: pytest de traslados.
+- [x] Paso DC2: función `combinedDiscountPercent` (precio de lista, precio unitario, descuento de línea y global) en
+  `frontend/src/lib/features/sales/combined-discount.ts` con su vitest; se muestra «Real: X %» junto al descuento de
+  cada línea en el editor de pedidos y cotizaciones y en el detalle de cotización y de pedido, solo si hay descuento
+  global. Verificación: vitest, svelte-check y prueba en el navegador.
+- [x] Paso DC2b (pedido del usuario: «en el POS, con varias categorías, la lista se corta y no tiene scroll
+  horizontal»): la fila de categorías tenía la barra oculta y con ratón no se podía desplazar. Ahora muestra flechas
+  a los lados cuando hay más categorías, la rueda la mueve a los lados y la categoría elegida se trae a la vista.
+  Archivos: `frontend/src/lib/features/pos/SellPanel.svelte` y `sell.test.ts`.
+- [x] Paso DC2c (pedido del usuario: «cuando selecciono un producto en el POS me lleva hasta el top de la
+  página»): al agregar, el foco vuelve al buscador para el lector de códigos y eso subía la página. Ahora usa
+  `focus({ preventScroll: true })`. Archivos: `SellPanel.svelte` y `sell.test.ts`.
+- Pedido del usuario: «Agrega más cajas a la sucursal Santa Rosa, también registros de apertura y cierre.
+  Mira si añades más datos a la semilla». Retoma el Paso IR10 que se había omitido.
+- [x] Paso DC4: semilla `seed/seed_impor_repuestos_pos.py` e `impor_repuestos_data.py`:
+  * Puntos de venta fiscales P003 y P004 en la casa matriz y cajas CAJA-02 «Caja de taller» y CAJA-03
+    «Caja de mayoreo» (cada caja tiene su punto de venta propio). `_register` busca por código.
+  * Dos cajeros nuevos (`caja2.santarosa`, `caja3.santarosa`) con su ficha; quedan con clave aleatoria
+    hasta que el archivo de credenciales de la demostración les dé una.
+  * Historial de los últimos días hábiles: en cada caja, apertura a las 8:00 con fondo, ventas del día
+    (efectivo, tarjeta, transferencia), algún retiro menor, conteo ciego a las 17:30 (a veces con un faltante
+    o sobrante de centavos) y aprobación del supervisor a las 17:45 dejando el fondo; depósito bancario de
+    los días ya cerrados. Todo por la API con `on_day`, sin duplicar en una nueva corrida.
+  * Hoy: CAJA-02 abierta por su cajero con algunas ventas; CAJA-01 sigue como estaba.
+  Verificación: correr el paso `pos` en la base local dos veces y revisar Turnos y Depósitos en el navegador.
+  Hecho como paso nuevo `pos_history` (el paso `pos` ya está marcado en las bases sembradas). Decisión del
+  usuario («Hora desde la app»): conteos, retiros, depósitos, turnos y ventas de caja guardan la hora de la
+  aplicación (`datetime.now(UTC)`) en lugar de `now()` de la base, porque esas tablas son de solo inserción
+  y no se pueden fechar después. Los números TUR-/VC- siguen el orden de creación: un turno cerrado no se
+  puede renumerar. El servicio DTE admite 120 peticiones por minuto: la semilla espera 2 s tras cada venta.
+  Para correrlo en un contenedor desechable hace falta `time_machine` (está solo en el contenedor en marcha).
+- [x] Paso DC5 (pregunta del usuario: «¿por qué esta dice no aplica?»): en Sucursales la matriz mostraba
+  «No aplica» en empleados y ventas, como si fuera solo administrativa. La de Impor Repuestos tiene personal y
+  vende: ahora la tabla y el detalle muestran sus empleados y sus ventas del mes como en las demás.
+- [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.

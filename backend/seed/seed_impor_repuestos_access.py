@@ -22,7 +22,13 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from seed.impor_repuestos_data import COMPANY_ID, EMPLOYEES, POS_CASHIER, POS_SUPERVISOR
+from seed.impor_repuestos_data import (
+    COMPANY_ID,
+    EMPLOYEES,
+    POS_CASHIER,
+    POS_EXTRA_CASHIERS,
+    POS_SUPERVISOR,
+)
 
 CREDENTIALS_ENV = "SEED_IMPOR_CREDENTIALS_FILE"
 SOURCE = "seed_impor_repuestos_access"
@@ -31,7 +37,8 @@ SOURCE = "seed_impor_repuestos_access"
 def demo_usernames() -> frozenset[str]:
     """Usuarios que la semilla de Impor Repuestos crea (y los únicos que este paso toca)."""
     names = {item.username for item in EMPLOYEES if item.username}
-    return frozenset({*names, POS_CASHIER.username, POS_SUPERVISOR.username})
+    extra = {person.username for person in POS_EXTRA_CASHIERS}
+    return frozenset({*names, *extra, POS_CASHIER.username, POS_SUPERVISOR.username})
 
 
 def load_credentials(path: str | None) -> tuple[dict[str, str], str | None]:

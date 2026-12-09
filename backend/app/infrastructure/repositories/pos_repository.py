@@ -458,11 +458,12 @@ class SqlAlchemyPosRepository:
                 await self._session.execute(
                     text(
                         "INSERT INTO pos_shifts (id, company_id, branch_id, register_id, cashier_id, "
-                        "number, opening_float, idempotency_key) VALUES (:id, :company, :branch, "
-                        ":register, :cashier, :number, :float, :key)"
+                        "number, opening_float, idempotency_key, opened_at) VALUES (:id, :company, "
+                        ":branch, :register, :cashier, :number, :float, :key, :at)"
                     ),
                     {
                         "id": shift_id,
+                        "at": datetime.now(UTC),
                         "company": company_id,
                         "branch": register.branch_id,
                         "register": register.id,
@@ -535,7 +536,7 @@ class SqlAlchemyPosRepository:
     ) -> None:
         await self._session.execute(
             text(
-                "UPDATE pos_shifts SET status = 'counted', counted_at = now(), recount_reason = NULL, "
+                "UPDATE pos_shifts SET status = 'counted', counted_at = :at, recount_reason = NULL, "
                 "counted_cash = :cash, declared_card = :card, declared_transfer = :transfer, "
                 "expected_cash = :e_cash, expected_card = :e_card, expected_transfer = :e_transfer, "
                 "version = version + 1 WHERE company_id = :company AND id = :id"
@@ -543,6 +544,7 @@ class SqlAlchemyPosRepository:
             {
                 "company": company_id,
                 "id": shift_id,
+                "at": datetime.now(UTC),
                 "cash": counted_cash,
                 "card": declared_card,
                 "transfer": declared_transfer,
@@ -577,7 +579,7 @@ class SqlAlchemyPosRepository:
     ) -> None:
         await self._session.execute(
             text(
-                "UPDATE pos_shifts SET status = 'closed', closed_at = now(), "
+                "UPDATE pos_shifts SET status = 'closed', closed_at = :at, "
                 "approved_by_id = :approver, approval_notes = :notes, expected_cash = :e_cash, "
                 "expected_card = :e_card, expected_transfer = :e_transfer, "
                 "cash_difference = :difference, retained_float = :retained, "
@@ -587,6 +589,7 @@ class SqlAlchemyPosRepository:
             {
                 "company": company_id,
                 "id": shift_id,
+                "at": datetime.now(UTC),
                 "approver": approved_by_id,
                 "notes": notes,
                 "e_cash": totals.expected_cash,
@@ -635,11 +638,13 @@ class SqlAlchemyPosRepository:
                 await self._session.execute(
                     text(
                         "INSERT INTO pos_cash_movements (id, company_id, shift_id, kind, amount, reason, "
-                        "reference, authorized_by_id, created_by_id, idempotency_key) VALUES (:id, "
-                        ":company, :shift, :kind, :amount, :reason, :reference, :authorizer, :actor, :key)"
+                        "reference, authorized_by_id, created_by_id, idempotency_key, created_at) VALUES (:id, "
+                        ":company, :shift, :kind, :amount, :reason, :reference, :authorizer, :actor, "
+                        ":key, :at)"
                     ),
                     {
                         "id": movement_id,
+                        "at": datetime.now(UTC),
                         "company": company_id,
                         "shift": shift_id,
                         "kind": kind.value,
@@ -725,11 +730,12 @@ class SqlAlchemyPosRepository:
         await self._session.execute(
             text(
                 "INSERT INTO pos_shift_counts (id, company_id, shift_id, kind, sequence, cash_total, "
-                "card_total, transfer_total, notes, counted_by_id) VALUES (:id, :company, :shift, "
-                ":kind, :sequence, :cash, :card, :transfer, :notes, :actor)"
+                "card_total, transfer_total, notes, counted_by_id, counted_at) VALUES (:id, :company, "
+                ":shift, :kind, :sequence, :cash, :card, :transfer, :notes, :actor, :at)"
             ),
             {
                 "id": count_id,
+                "at": datetime.now(UTC),
                 "company": company_id,
                 "shift": shift_id,
                 "kind": kind.value,
@@ -912,12 +918,13 @@ class SqlAlchemyPosRepository:
                     text(
                         "INSERT INTO pos_deposits (id, company_id, branch_id, number, deposited_on, "
                         "bank_name, account_reference, slip_number, expected_amount, deposited_amount, "
-                        "difference, notes, created_by_id, idempotency_key) VALUES (:id, :company, "
-                        ":branch, :number, :on, :bank, :account, :slip, :expected, :deposited, "
-                        ":difference, :notes, :actor, :key)"
+                        "difference, notes, created_by_id, idempotency_key, created_at) VALUES (:id, "
+                        ":company, :branch, :number, :on, :bank, :account, :slip, :expected, "
+                        ":deposited, :difference, :notes, :actor, :key, :at)"
                     ),
                     {
                         "id": deposit_id,
+                        "at": datetime.now(UTC),
                         "company": company_id,
                         "branch": branch_id,
                         "number": number,

@@ -14,6 +14,7 @@
     formatQuantity,
     formatUnitPrice
   } from '#lib/features/sales/quotation-labels.ts';
+  import { combinedDiscountPercent } from '#lib/features/sales/combined-discount.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import type { Customer } from '#lib/types/customer.ts';
@@ -383,8 +384,9 @@
 </svelte:head>
 
 <div class="space-y-5">
-  <a class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline" href={listPath}
-    >← {isOrder ? 'Pedidos de venta' : 'Cotizaciones de venta'}</a
+  <a
+    class="-my-1.5 inline-flex min-h-8 items-center text-sm text-primary hover:underline"
+    href={listPath}>← {isOrder ? 'Pedidos de venta' : 'Cotizaciones de venta'}</a
   >
   <header>
     <p class="text-xs font-semibold uppercase tracking-widest text-primary">Ventas · USD</p>
@@ -690,6 +692,20 @@
                         >Precio manual: {formatUnitPrice(result.unit_price)}</span
                       >{/if}
                     <span>Descuento: {formatPercent(result.discount_percent)}</span>
+                    {#if combinedDiscountPercent(result.list_price, result.unit_price, result.discount_percent, preview?.global_discount_percent) !== null}
+                      <span
+                        class="font-medium text-foreground"
+                        title="Descuento de la línea y global aplicados en cascada, no sumados"
+                        >Real con el global: {formatPercent(
+                          combinedDiscountPercent(
+                            result.list_price,
+                            result.unit_price,
+                            result.discount_percent,
+                            preview?.global_discount_percent
+                          )
+                        )}</span
+                      >
+                    {/if}
                     {#if Number(result.suggested_discount_percent) > 0}
                       <span
                         >{SOURCE_LABELS[result.suggested_discount_source]}: {formatPercent(

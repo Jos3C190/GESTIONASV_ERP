@@ -872,6 +872,60 @@ async def test_demand_progress_tracks_assignment_dispatch_and_partial_receipt_on
 
 
 @pytest.mark.asyncio
+async def test_demand_skips_requests_from_the_branch_with_the_central_warehouse() -> None:
+    """La matriz no se abastece por traslado: sería un traslado dentro de la misma sucursal."""
+    suffix = uuid.uuid4().hex
+    async with async_session_factory() as session:
+        transaction = await session.begin()
+        try:
+            context = await _create_context(session, suffix)
+            lines: dict[str, uuid.UUID] = {}
+            for key, warehouse in (("central", context.origin), ("branch", context.destination)):
+                request = PurchaseRequestModel(
+                    company_id=context.company_id,
+                    code=f"ITR-{key[:1].upper()}-{suffix[:12]}",
+                    branch_id=warehouse.branch_id,
+                    warehouse_id=warehouse.id,
+                    requested_by_id=context.actor_id,
+                    justification="Demanda ficticia para validar quién se abastece por traslado.",
+                    status="approved",
+                )
+                session.add(request)
+                await session.flush()
+                detail = PurchaseRequestDetailModel(
+                    purchase_request_id=request.id,
+                    company_id=context.company_id,
+                    product_id=context.item.product_id,
+                    unit_id=context.item.base_unit_id,
+                    quantity=Decimal("5"),
+                )
+                session.add(detail)
+                await session.flush()
+                lines[key] = detail.id
+
+            use_cases = InventoryTransferUseCases(SqlAlchemyInventoryTransferRepository(session))
+            rows = await use_cases.list_demand(
+                company_id=context.company_id, product_id=context.item.product_id
+            )
+            listed = {row["purchase_request_detail_id"] for row in rows}
+            assert lines["branch"] in listed
+            assert lines["central"] not in listed
+
+            central_only = await use_cases.list_demand(
+                company_id=context.company_id,
+                branch_id=context.origin.branch_id,
+                product_id=context.item.product_id,
+            )
+            assert lines["central"] not in {
+                row["purchase_request_detail_id"] for row in central_only
+            }
+        finally:
+            if transaction.is_active:
+                await transaction.rollback()
+    await dispose_engine()
+
+
+@pytest.mark.asyncio
 async def test_legacy_movement_endpoint_cannot_bypass_transfer_documents() -> None:
     suffix = uuid.uuid4().hex
     async with async_session_factory() as session:
