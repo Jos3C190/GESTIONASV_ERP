@@ -2068,11 +2068,11 @@ Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge co
   Hecho: solo los almacenes con medición completa cuentan (Bodega Central sale como «Medición incompleta» y la red
   queda en 0.5 %, 6 de 8). Agregación pura `aggregate_network` con prueba unitaria; `occupancyLabel` se reutiliza
   de `features/branches/warehouse-capacity.ts`. Sin permiso, la grilla de KPIs pasa a 4 columnas.
-- [ ] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
+- [x] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloques S (#101) y W (#102) fusionados. Bloque C (C1–C3) en `feature/entity-detail-activity`, con develop mezclado y revisado en el navegador (Cafetería El Trigal, Pan francés, Suministros para Cafetería Lorena; claro, oscuro y teléfono); falta abrir su PR y fusionarla con los checks propios en verde. La vista de un usuario sin permisos queda cubierta por vitest (las tarjetas no aparecen ni consultan) y e2e (403), porque no hay contraseña de un usuario limitado para el navegador. Después, el bloque L solo si el usuario lo decide.
+- **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
