@@ -32,7 +32,8 @@
   let permissionDescription = $state('');
 
   let canManage = $derived(permissions.hasPermission('permissions:manage'));
-  let dirty = $derived(!loading && initialSnapshot !== snapshot(selectedPerms));
+  // Sin rol cargado no hay nada que guardar: un fallo de carga no debe bloquear la navegación.
+  let dirty = $derived(!loading && role !== null && initialSnapshot !== snapshot(selectedPerms));
   let selectedCount = $derived(selectedPerms.size);
   let totalCount = $derived(allPermissions.length);
   let progress = $derived(totalCount ? Math.round((selectedCount / totalCount) * 100) : 0);
