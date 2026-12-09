@@ -2162,6 +2162,25 @@ Instrucciones del usuario:
 - [x] Paso DC2c (pedido del usuario: «cuando selecciono un producto en el POS me lleva hasta el top de la
   página»): al agregar, el foco vuelve al buscador para el lector de códigos y eso subía la página. Ahora usa
   `focus({ preventScroll: true })`. Archivos: `SellPanel.svelte` y `sell.test.ts`.
+- Pedido del usuario: «Agrega más cajas a la sucursal Santa Rosa, también registros de apertura y cierre.
+  Mira si añades más datos a la semilla». Retoma el Paso IR10 que se había omitido.
+- [x] Paso DC4: semilla `seed/seed_impor_repuestos_pos.py` e `impor_repuestos_data.py`:
+  * Puntos de venta fiscales P003 y P004 en la casa matriz y cajas CAJA-02 «Caja de taller» y CAJA-03
+    «Caja de mayoreo» (cada caja tiene su punto de venta propio). `_register` busca por código.
+  * Dos cajeros nuevos (`caja2.santarosa`, `caja3.santarosa`) con su ficha; quedan con clave aleatoria
+    hasta que el archivo de credenciales de la demostración les dé una.
+  * Historial de los últimos días hábiles: en cada caja, apertura a las 8:00 con fondo, ventas del día
+    (efectivo, tarjeta, transferencia), algún retiro menor, conteo ciego a las 17:30 (a veces con un faltante
+    o sobrante de centavos) y aprobación del supervisor a las 17:45 dejando el fondo; depósito bancario de
+    los días ya cerrados. Todo por la API con `on_day`, sin duplicar en una nueva corrida.
+  * Hoy: CAJA-02 abierta por su cajero con algunas ventas; CAJA-01 sigue como estaba.
+  Verificación: correr el paso `pos` en la base local dos veces y revisar Turnos y Depósitos en el navegador.
+  Hecho como paso nuevo `pos_history` (el paso `pos` ya está marcado en las bases sembradas). Decisión del
+  usuario («Hora desde la app»): conteos, retiros, depósitos, turnos y ventas de caja guardan la hora de la
+  aplicación (`datetime.now(UTC)`) en lugar de `now()` de la base, porque esas tablas son de solo inserción
+  y no se pueden fechar después. Los números TUR-/VC- siguen el orden de creación: un turno cerrado no se
+  puede renumerar. El servicio DTE admite 120 peticiones por minuto: la semilla espera 2 s tras cada venta.
+  Para correrlo en un contenedor desechable hace falta `time_machine` (está solo en el contenedor en marcha).
 - [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
 
 ## Estado actual

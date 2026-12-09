@@ -434,6 +434,25 @@ POS_SUPERVISOR = PosPerson(
     "Supervisor de tienda",
     "IR-POS-02",
 )
+#: Cajeros de las cajas de taller y de mayoreo de la casa matriz (paso ``pos_history``).
+POS_EXTRA_CASHIERS = (
+    PosPerson(
+        "caja2.santarosa",
+        "CAJERO",
+        "Karla Yamileth",
+        "Portillo Rivas",
+        "Cajera",
+        "IR-POS-03",
+    ),
+    PosPerson(
+        "caja3.santarosa",
+        "CAJERO",
+        "José Alfredo",
+        "Mejía Henríquez",
+        "Cajero",
+        "IR-POS-04",
+    ),
+)
 
 # ------------------------------------------------------------------------------------- catálogo
 

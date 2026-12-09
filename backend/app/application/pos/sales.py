@@ -394,12 +394,13 @@ class PosSaleService:
             text(
                 "INSERT INTO pos_sales (id, company_id, branch_id, shift_id, register_id, sale_id, "
                 "fiscal_document_id, number, document_type, total, cash_received, change_given, "
-                "authorized_by_id, created_by_id, idempotency_key, fingerprint) VALUES (:id, "
-                ":company, :branch, :shift, :register, :sale, :document, :number, :type, :total, "
-                ":cash, :change, :approver, :actor, :key, :fingerprint)"
+                "authorized_by_id, created_by_id, idempotency_key, fingerprint, created_at) "
+                "VALUES (:id, :company, :branch, :shift, :register, :sale, :document, :number, "
+                ":type, :total, :cash, :change, :approver, :actor, :key, :fingerprint, :at)"
             ),
             {
                 "id": pos_sale_id,
+                "at": datetime.now(UTC),
                 "company": company_id,
                 "branch": shift.branch_id,
                 "shift": shift.id,
