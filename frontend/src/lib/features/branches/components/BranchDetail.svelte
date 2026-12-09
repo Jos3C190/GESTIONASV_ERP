@@ -25,7 +25,7 @@
 
   $effect(() => {
     const id = branch?.id;
-    const wanted = canSeeSales && branch !== null && !branch.isHeadquarters;
+    const wanted = canSeeSales && branch !== null;
     const current = ++generation;
     sales = null;
     salesError = false;
@@ -125,8 +125,8 @@
       <div class="grid {canSeeSales ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
         <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
           <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Empleados</p>
-          <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title={branch.isHeadquarters ? 'No aplica a una matriz administrativa' : undefined}>
-            {branch.isHeadquarters ? 'No aplica' : branch.employees}
+          <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5">
+            {branch.employees}
           </p>
         </div>
         <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
@@ -136,8 +136,8 @@
         {#if canSeeSales}
           <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
             <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Docs. mes</p>
-            <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title={branch.isHeadquarters ? 'No aplica a una matriz administrativa' : 'Facturas y créditos fiscales emitidos este mes'}>
-              {#if branch.isHeadquarters}No aplica{:else if salesLoading}<span class="mx-auto mt-1 block h-3 w-8 rounded skeleton" aria-hidden="true"></span>{:else}{sales?.documents ?? '—'}{/if}
+            <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title="Facturas y créditos fiscales emitidos este mes">
+              {#if salesLoading}<span class="mx-auto mt-1 block h-3 w-8 rounded skeleton" aria-hidden="true"></span>{:else}{sales?.documents ?? '—'}{/if}
             </p>
           </div>
         {/if}
@@ -147,16 +147,12 @@
       {#if canSeeSales}
         <div>
           <div class="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-foreground-subtle mb-0.5">
-            <span>{branch.isHeadquarters ? 'Actividad comercial' : 'Ventas del mes'}</span>
-            {#if !branch.isHeadquarters && sales}
+            <span>Ventas del mes</span>
+            {#if sales}
               <span class="font-mono text-primary font-semibold" title="Venta neta sin IVA">{formatMoney(sales.month)}</span>
             {/if}
           </div>
-          {#if branch.isHeadquarters}
-            <div class="flex h-8 w-full items-center justify-center rounded-md bg-surface-muted/20 px-2 text-center text-xs text-foreground-subtle">
-              No aplica a la matriz administrativa
-            </div>
-          {:else if salesLoading}
+          {#if salesLoading}
             <div class="h-8 w-full rounded-md skeleton" aria-hidden="true"></div>
           {:else if salesError}
             <div class="flex h-8 w-full items-center justify-center rounded-md border border-danger/30 bg-danger/10 px-2 text-center text-xs text-danger" role="alert">

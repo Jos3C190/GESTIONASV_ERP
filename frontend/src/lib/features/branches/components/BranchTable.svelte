@@ -251,11 +251,7 @@
               <td
                 class="col-employees px-3 py-2.5 text-right font-mono text-[12px] font-bold tabular-nums text-foreground"
               >
-                {#if branch.isHeadquarters}
-                  <span class="font-sans text-[11px]" title="No aplica a una matriz administrativa">No aplica</span>
-                {:else}
-                  {branch.employees}
-                {/if}
+                {branch.employees}
               </td>
 
               <!-- Almacenes -->
@@ -268,9 +264,7 @@
               <!-- Ventas del mes (solo con permiso de análisis comercial) -->
               {#if showSales}
                 <td class="col-sales px-3 py-2.5 text-right">
-                  {#if branch.isHeadquarters}
-                    <span class="text-[11px] text-foreground-subtle" title="No aplica a una matriz administrativa">No aplica</span>
-                  {:else if salesLoading}
+                  {#if salesLoading}
                     <span class="ml-auto block h-3 w-16 rounded skeleton" aria-hidden="true"></span>
                   {:else if sales}
                     <span class="font-mono text-[12px] font-bold tabular-nums text-foreground">
@@ -360,11 +354,9 @@
                   <Badge variant={STATUS_MAP[branch.status]?.variant || 'neutral'}>
                     {STATUS_MAP[branch.status]?.label || branch.status}
                   </Badge>
-                  {#if !branch.isHeadquarters}
-                    <span title={`${branch.employees} empleados`}>{branch.employees} empl.</span>
-                  {/if}
+                  <span title={`${branch.employees} empleados`}>{branch.employees} empl.</span>
                   <span title={`${branch.warehouses} almacenes`}>{branch.warehouses} alm.</span>
-                  {#if showSales && sales && !branch.isHeadquarters}
+                  {#if showSales && sales}
                     <span class="font-mono font-semibold text-foreground" title="Ventas del mes sin IVA"
                       >{formatMoney(sales.get(branch.id)?.netSales ?? 0)}</span
                     >

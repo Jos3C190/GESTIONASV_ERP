@@ -2181,6 +2181,9 @@ Instrucciones del usuario:
   y no se pueden fechar después. Los números TUR-/VC- siguen el orden de creación: un turno cerrado no se
   puede renumerar. El servicio DTE admite 120 peticiones por minuto: la semilla espera 2 s tras cada venta.
   Para correrlo en un contenedor desechable hace falta `time_machine` (está solo en el contenedor en marcha).
+- [x] Paso DC5 (pregunta del usuario: «¿por qué esta dice no aplica?»): en Sucursales la matriz mostraba
+  «No aplica» en empleados y ventas, como si fuera solo administrativa. La de Impor Repuestos tiene personal y
+  vende: ahora la tabla y el detalle muestran sus empleados y sus ventas del mes como en las demás.
 - [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
 
 ## Estado actual
