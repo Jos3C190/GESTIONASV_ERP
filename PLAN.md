@@ -2186,6 +2186,16 @@ Instrucciones del usuario:
   vende: ahora la tabla y el detalle muestran sus empleados y sus ventas del mes como en las demás.
 - [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
 
+## Terminar una escala de volumen (09/12/2026)
+
+Pregunta del usuario: «¿por qué si doy a terminar hoy se mantiene?». «Terminar hoy» ponía como fin el día de hoy
+(fin inclusivo), así que la escala seguía aplicando todo el día; y una escala creada hoy no se podía quitar.
+Decisión: terminar no espera al final del día (quitar un descuento no deja el producto sin precio, a diferencia
+de un precio). Una escala que empezó antes termina ayer; una que empieza hoy o después se anula y la escala que
+había reemplazado recupera su vigencia, como al anular un precio. El botón dice «Terminar» o «Anular».
+
+- [x] Paso VE1: `remove_volume_discount`, botón del diálogo y pruebas (e2e de escalas y vitest de listas).
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.

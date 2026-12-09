@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from app.application.price_lists import PriceListUseCases, today_in_el_salvador
@@ -180,15 +180,40 @@ class SalesDiscountUseCases:
     async def remove_volume_discount(
         self, company_id: uuid.UUID, scale_id: uuid.UUID
     ) -> VolumeDiscount:
-        """Anula una escala que no ha empezado o termina hoy una vigente."""
+        """Anula una escala que empieza hoy o después, o termina desde ya una vigente.
+
+        Terminar no espera al final del día: quitar un descuento no deja el producto sin precio,
+        así que la escala deja de aplicar en cuanto se termina (su último día fue ayer). Una
+        escala que empieza hoy nunca rigió antes, por eso se anula y, como al anular un precio,
+        la escala que había reemplazado recupera su vigencia.
+        """
 
         scale = await self._scale(company_id, scale_id)
         today = today_in_el_salvador()
         await self._prices_repo.lock_list(company_id, scale.price_list_id)
-        if scale.valid_from > today:
+        if scale.valid_from >= today:
+            siblings = await self._repo.volume_discounts(
+                company_id,
+                scale.price_list_id,
+                product_id=scale.product_id,
+                variant_id=scale.variant_id,
+                unit_id=scale.unit_id,
+            )
+            replaced = next(
+                (
+                    s
+                    for s in siblings
+                    if s.id != scale.id
+                    and s.min_quantity == scale.min_quantity
+                    and s.valid_to == scale.valid_from - timedelta(days=1)
+                ),
+                None,
+            )
             await self._repo.delete_volume_discount(scale.id)
+            if replaced is not None:
+                await self._repo.set_volume_valid_to(replaced.id, scale.valid_to)
         elif scale.valid_to is None or scale.valid_to >= today:
-            await self._repo.set_volume_valid_to(scale.id, today)
+            await self._repo.set_volume_valid_to(scale.id, today - timedelta(days=1))
         else:
             raise BusinessRuleError("Esa escala ya no está vigente.", code="sales_volume_expired")
         return scale

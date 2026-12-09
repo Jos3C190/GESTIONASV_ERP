@@ -95,6 +95,11 @@
     }
   }
 
+  // Una escala que empieza hoy o después se anula; una más antigua termina desde ya.
+  function startsToday(scale: VolumeDiscount): boolean {
+    return scale.status === 'scheduled' || scale.valid_from >= todayInElSalvador();
+  }
+
   async function remove(scale: VolumeDiscount) {
     error = null;
     try {
@@ -142,7 +147,7 @@
               </span>
               {#if canManage}
                 <Button variant="ghost" size="sm" onclick={() => void remove(scale)}>
-                  {scale.status === 'scheduled' ? 'Anular' : 'Terminar hoy'}
+                  {startsToday(scale) ? 'Anular' : 'Terminar'}
                 </Button>
               {/if}
             </li>
