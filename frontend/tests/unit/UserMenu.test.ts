@@ -18,7 +18,7 @@ const user: CurrentUser = {
 describe('UserMenu', () => {
   afterEach(cleanup);
 
-  it('shows the account identity and unavailable settings state', async () => {
+  it('shows the account identity without unfinished settings', async () => {
     render(UserMenu, { props: { user, onLogout: vi.fn() } });
 
     await fireEvent.click(
@@ -28,7 +28,7 @@ describe('UserMenu', () => {
     expect(screen.getByRole('menu', { name: 'Menú de cuenta' })).toBeInTheDocument();
     expect(screen.getByText('superadmin@erp-system.dev')).toBeInTheDocument();
     expect(screen.getByText('Superadministrador')).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /Configuración/ })).toBeDisabled();
+    expect(screen.queryByRole('menuitem', { name: /Configuración/ })).toBeNull();
   });
 
   it('closes the menu and delegates logout', async () => {

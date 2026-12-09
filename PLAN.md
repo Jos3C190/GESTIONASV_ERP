@@ -2033,7 +2033,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 
 Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge con los checks propios en verde.
 
-- [ ] Paso L1: «Configuración» sin página en desarrollo (C1). Quitar la entrada del menú `Sistema` en
+- [x] Paso L1: «Configuración» sin página en desarrollo (C1). Quitar la entrada del menú `Sistema` en
   `frontend/src/lib/navigation.ts`, el ítem deshabilitado «Configuración» del menú de usuario
   (`lib/components/ui/UserMenu.svelte`), la ruta `routes/(app)/placeholder` y su manejo en `Sidebar.svelte` y
   `stores/route-titles.ts`. Pruebas: `navigation.test.ts` (ninguna entrada lleva a `/placeholder`) y
