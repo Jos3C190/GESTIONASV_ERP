@@ -65,3 +65,24 @@ async def test_fiscal_documents_newest_issue_first(e2e_client: AsyncClient) -> N
     )
     assert listed.status_code == 200, listed.text
     assert listed.json()["items"][0]["id"] == issued["id"]
+
+
+async def test_fiscal_documents_filter_by_customer(e2e_client: AsyncClient) -> None:
+    """El detalle del cliente lista solo sus documentos fiscales."""
+    admin, order, _point, issued = await _issued(e2e_client)
+    mine = await e2e_client.get(
+        "/api/v1/sales/fiscal-documents",
+        params={"customer_id": order["customer_id"], "size": 100},
+        headers=admin,
+    )
+    assert mine.status_code == 200, mine.text
+    assert issued["id"] in {row["id"] for row in mine.json()["items"]}
+    assert all(row["customer_name"] == order["customer_name"] for row in mine.json()["items"])
+
+    other = await e2e_client.get(
+        "/api/v1/sales/fiscal-documents",
+        params={"customer_id": str(uuid.uuid4())},
+        headers=admin,
+    )
+    assert other.status_code == 200, other.text
+    assert other.json()["total"] == 0

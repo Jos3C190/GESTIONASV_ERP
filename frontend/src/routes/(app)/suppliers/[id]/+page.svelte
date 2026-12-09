@@ -10,6 +10,7 @@
   import type { Country } from '#lib/types/catalog.ts';
   import type { Supplier } from '#lib/types/supplier.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
+  import SupplierActivity from '#lib/features/suppliers/components/SupplierActivity.svelte';
 
   let supplier = $state<Supplier | null>(null);
   let countries = $state<Country[]>([]);
@@ -211,6 +212,10 @@
           <p class="mt-1 text-xs text-foreground-muted">Condiciones de pago</p></Card
         >
       </div>
+
+      {#key supplierId}
+        <SupplierActivity {supplierId} />
+      {/key}
 
       <div class="grid gap-5 xl:grid-cols-2">
         <Card class="p-5"

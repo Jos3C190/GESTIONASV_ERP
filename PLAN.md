@@ -2022,16 +2022,30 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   por `WarehouseInventoryOverview.test.ts` y el e2e (no se probó con otro usuario).
 
 ### Bloque C — `feature/entity-detail-activity`
-- [ ] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
+- [x] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
   pedidos, documentos según permiso).
-- [ ] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
+  Tarjetas «Saldo y crédito» (`sales_receivables:read`, enlace al estado de cuenta), «Últimos pedidos»
+  (`sales:read`) y «Últimos documentos fiscales» (`sales_invoices:read`), cada una con su carga, error y vacío;
+  pedidos y documentos usan la sucursal operativa del usuario. Pruebas: e2e en `test_sales_order_list.py` y
+  `CustomerActivity.test.ts`.
+- [x] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
   de existencias y precios.
-- [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
-- [ ] Paso C4: navegador y PR.
+  Existencias por almacén y unidad base (total y disponible, vencimiento más próximo) solo de los almacenes que el
+  usuario ve (sucursales y almacenes asignados), en archivos nuevos (`inventory_product_stock.py`, etc.) para no
+  chocar con la PR del almacén. «Precios vigentes»: precio general de cada lista activa, próximo cambio y margen
+  solo si llega (`sales_costs:read`). Componente `ProductActivity.svelte` + vitest; e2e `test_product_stock.py`
+  y `test_listed_prices_filter_by_product`.
+- [x] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
+  Dos resúmenes, cada uno con su permiso: `GET /purchases/suppliers/{id}/summary` (`purchases:read`: compras
+  recibidas, verificadas o cerradas del año por moneda, total y última) y `GET /purchase-orders/suppliers/{id}/summary`
+  (`purchase_orders:read`: abiertas por moneda, total y última). Alcance: `branch_id` o las sucursales del usuario.
+  Router `supplier_activity` registrado antes de los de compras para que `/{id}` no capture la ruta. Componente
+  `SupplierActivity.svelte` con las 5 últimas de cada uno; montos en la moneda del documento.
+- [x] Paso C4: navegador y PR.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Bloque W en PR a develop desde `feature/warehouse-inventory-summary`; sigue el bloque C (`feature/entity-detail-activity`).
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloques S (#101) y W (#102) fusionados. Bloque C (C1–C3) en `feature/entity-detail-activity`, con develop mezclado y revisado en el navegador (Cafetería El Trigal, Pan francés, Suministros para Cafetería Lorena; claro, oscuro y teléfono); falta abrir su PR y fusionarla con los checks propios en verde. La vista de un usuario sin permisos queda cubierta por vitest (las tarjetas no aparecen ni consultan) y e2e (403), porque no hay contraseña de un usuario limitado para el navegador. Después, el bloque L solo si el usuario lo decide.
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
