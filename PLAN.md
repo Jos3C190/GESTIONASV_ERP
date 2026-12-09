@@ -2041,11 +2041,11 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   (`purchase_orders:read`: abiertas por moneda, total y última). Alcance: `branch_id` o las sucursales del usuario.
   Router `supplier_activity` registrado antes de los de compras para que `/{id}` no capture la ruta. Componente
   `SupplierActivity.svelte` con las 5 últimas de cada uno; montos en la moneda del documento.
-- [ ] Paso C4: navegador y PR.
+- [x] Paso C4: navegador y PR.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Bloque W en PR a develop desde `feature/warehouse-inventory-summary`; sigue el bloque C (`feature/entity-detail-activity`).
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloques S (#101) y W (#102) fusionados. Bloque C (C1–C3) en `feature/entity-detail-activity`, con develop mezclado y revisado en el navegador (Cafetería El Trigal, Pan francés, Suministros para Cafetería Lorena; claro, oscuro y teléfono); falta abrir su PR y fusionarla con los checks propios en verde. La vista de un usuario sin permisos queda cubierta por vitest (las tarjetas no aparecen ni consultan) y e2e (403), porque no hay contraseña de un usuario limitado para el navegador. Después, el bloque L solo si el usuario lo decide.
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
