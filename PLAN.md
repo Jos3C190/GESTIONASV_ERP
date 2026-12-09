@@ -2151,7 +2151,7 @@ Instrucciones del usuario:
 - [x] Paso DC1: la demanda de traslados excluye las solicitudes de la sucursal que tiene la bodega central activa.
   Archivo: `backend/app/infrastructure/repositories/inventory_transfer_repository.py` (`list_demand`). Prueba en
   `backend/tests/` con una solicitud de la matriz y otra de una sucursal. Verificación: pytest de traslados.
-- [ ] Paso DC2: función `combinedDiscountPercent` (precio de lista, precio unitario, descuento de línea y global) en
+- [x] Paso DC2: función `combinedDiscountPercent` (precio de lista, precio unitario, descuento de línea y global) en
   `frontend/src/lib/features/sales/combined-discount.ts` con su vitest; se muestra «Real: X %» junto al descuento de
   cada línea en el editor de pedidos y cotizaciones y en el detalle de cotización y de pedido, solo si hay descuento
   global. Verificación: vitest, svelte-check y prueba en el navegador.
