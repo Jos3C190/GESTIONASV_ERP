@@ -41,6 +41,7 @@ from app.api.v1.routers import (
     health,
     inventory,
     inventory_adjustments,
+    inventory_capacity_network,
     inventory_kardex,
     inventory_kardex_reports,
     inventory_labels,
@@ -112,6 +113,7 @@ api_router.include_router(audit_logs.router, prefix="/api/v1")
 api_router.include_router(organization.router, prefix="/api/v1")
 api_router.include_router(branch_product_demand.router, prefix="/api/v1")
 api_router.include_router(locations.router, prefix="/api/v1")
+api_router.include_router(inventory_capacity_network.router, prefix="/api/v1")
 api_router.include_router(inventory.router, prefix="/api/v1")
 api_router.include_router(inventory_workspace.router, prefix="/api/v1")
 api_router.include_router(warehouse_receiving.router, prefix="/api/v1")

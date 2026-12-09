@@ -2045,12 +2045,15 @@ Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge co
   «Eventos hoy» y de la serie se corta en America/El_Salvador (antes en UTC). Pruebas: vitest de `KpiCard` y
   `kpis.ts`; unitaria `tests/unit/test_dashboard_local_day.py` (`local_day_window`). Al quitar `module` de
   `NavItem` en L1 se borraron sus aserciones en `tests/unit/navigation-*.test.ts`.
-- [ ] Paso L3: ocupación real de almacenes (B6). Backend `GET /inventory/capacity/network-summary?branch_id=`
+- [x] Paso L3: ocupación real de almacenes (B6). Backend `GET /inventory/capacity/network-summary?branch_id=`
   (`inventory:capacity`, mismo alcance que `/warehouses`): reúne `capacity_summary` de los almacenes elegibles
   y devuelve cuántos tienen medición completa, ocupación proyectada de la red (suma de proyectado ÷ suma de
   límite operativo, peso y volumen, el mayor) y el almacén más lleno. Front: KPI «Ocupación real» con ese dato y,
   en cada tarjeta, la ocupación de su `capacity-summary`; sin el permiso no se muestran ni se consultan. E2e y
   vitest.
+  Hecho: solo los almacenes con medición completa cuentan (Bodega Central sale como «Medición incompleta» y la red
+  queda en 0.5 %, 6 de 8). Agregación pura `aggregate_network` con prueba unitaria; `occupancyLabel` se reutiliza
+  de `features/branches/warehouse-capacity.ts`. Sin permiso, la grilla de KPIs pasa a 4 columnas.
 - [ ] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
 
 ## Estado actual
