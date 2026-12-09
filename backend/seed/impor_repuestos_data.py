@@ -149,7 +149,7 @@ EMPLOYEES: tuple[EmployeeSeed, ...] = (
         "Gerente General",
         HQ,
         "carlos.reyes",
-        "ADMINISTRADOR DE OPERACIONES",
+        "SUPER_ADMIN",
         True,
     ),
     EmployeeSeed(
@@ -160,7 +160,7 @@ EMPLOYEES: tuple[EmployeeSeed, ...] = (
         "Contadora General",
         HQ,
         "karla.benitez",
-        "AUDITOR INTERNO",
+        "CONTABILIDAD Y FINANZAS",
         True,
     ),
     EmployeeSeed(
@@ -366,6 +366,39 @@ SALES_ROLE = (
         "sales_receivables:read",
         "sales_receivables:collect",
         "sales_returns:read",
+    ),
+)
+
+#: Contabilidad: libros de IVA, cuentas por cobrar, análisis, costos y valuación (solo lectura de
+#: compras e inventario).
+ACCOUNTING_ROLE = (
+    "CONTABILIDAD Y FINANZAS",
+    "Libros de IVA, cobros, análisis comercial, costos y valuación de inventario.",
+    (
+        "companies.view",
+        "branches.view",
+        "products:read",
+        "suppliers:read",
+        "purchase_orders:read",
+        "purchases:read",
+        "retaceos:read",
+        "inventory:read",
+        "inventory:valuation",
+        "sales:read",
+        "sales_customers:read",
+        "sales_invoices:read",
+        "sales_receivables:read",
+        "sales_receivables:collect",
+        "sales_returns:read",
+        "sales_analytics:read",
+        "sales_costs:read",
+        "fiscal_books:read",
+        "fiscal_books:manage",
+        "fiscal_settings:read",
+        "fleet:read",
+        "fleet:costs",
+        "audit_log:read",
+        "logs.view",
     ),
 )
 
@@ -780,22 +813,58 @@ CUSTOMERS: tuple[CustomerSeed, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class VehicleSeed:
+    code: str
     plate: str
     brand: str
     model: str
     year: int
-    kind: str  # pickup | motorcycle | truck
+    #: Tipo de vehículo del catálogo de flota.
+    kind: str
+    fuel_type: str
+    capacity_kg: int
     branch: str
     driver_code: str
-    color: str
-    odometer: int
+    license_class: str
+    odometer_km: int
+    notes: str
+    #: Galones por carga, precio por galón y kilómetros entre cargas.
+    fuel: tuple[Decimal, Decimal, int]
 
 
 VEHICLES: tuple[VehicleSeed, ...] = (
-    VehicleSeed("P 512-874", "Toyota", "Hilux 2.4 4x2", 2021, "pickup", HQ, "IR-0010", "Blanco",
-                68_450),
-    VehicleSeed("N 47-231", "Isuzu", "NPR 4.3 t", 2019, "truck", HQ, "IR-0011", "Blanco",
-                142_300),
-    VehicleSeed("M 108-552", "Honda", "XR150L", 2023, "motorcycle", "IR-SM-01", "IR-0033",
-                "Rojo", 18_920),
+    VehicleSeed("VEH-IR-01", "P 512-874", "Toyota", "Hilux 2.4 4x2", 2021, "pickup", "diesel",
+                1000, HQ, "IR-0010", "liviana", 68_450,
+                "Pickup de reparto a talleres de Santa Rosa de Lima, El Amatillo y Pasaquina.",
+                (D("12.5"), D("3.92"), 380)),
+    VehicleSeed("VEH-IR-02", "C 147-231", "Isuzu", "NPR 4.3 t", 2019, "dry_box", "diesel",
+                4300, HQ, "IR-0011", "pesada", 142_300,
+                "Camión de abastecimiento de la bodega central a las sucursales.",
+                (D("22.0"), D("3.92"), 420)),
+    VehicleSeed("VEH-IR-03", "M 108-552", "Honda", "XR150L", 2023, "motorcycle", "gasoline",
+                20, "IR-SM-01", "IR-0033", "motocicleta", 18_920,
+                "Motocicleta para entregas rápidas de repuestos en San Miguel.",
+                (D("2.8"), D("4.15"), 240)),
+)
+#: Gasolinera y taller de la flota, con NIT y NRC para el crédito fiscal (CCF).
+FLEET_SUPPLIERS: tuple[SupplierSeed, ...] = (
+    SupplierSeed(
+        "FLOTA-IR-GAS",
+        "Estación de Servicio La Ruta Militar",
+        "Estación de Servicio La Ruta Militar, S.A. de C.V.",
+        "Carretera Ruta Militar km 176, Santa Rosa de Lima",
+        "+503 2641-3090",
+        "0000-090913-105-2",
+        "000611-4",
+        (),
+    ),
+    SupplierSeed(
+        "FLOTA-IR-TAL",
+        "Taller Diésel de Oriente",
+        "Taller Diésel de Oriente, S.A. de C.V.",
+        "Barrio El Calvario, Santa Rosa de Lima",
+        "+503 2641-2277",
+        "0000-171014-106-5",
+        "000722-0",
+        (),
+    ),
 )

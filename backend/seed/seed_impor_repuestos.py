@@ -49,9 +49,11 @@ from seed.impor_repuestos_data import (
     DESCRIPTION,
     EMAIL_DOMAIN,
     EMPLOYEES,
+    FLEET_SUPPLIERS,
     HQ,
     LOGO_URL,
     PARTS,
+    ACCOUNTING_ROLE,
     SALES_ROLE,
     SLOGAN,
     SUPPLIERS,
@@ -213,6 +215,7 @@ async def _roles(session: AsyncSession, actor_id: UUID) -> dict[str, Any]:
     specs |= dict(ROLE_PERMISSIONS)
     specs |= dict(PURCHASING_ROLES)
     specs[SALES_ROLE[0]] = (SALES_ROLE[1], SALES_ROLE[2])
+    specs[ACCOUNTING_ROLE[0]] = (ACCOUNTING_ROLE[1], ACCOUNTING_ROLE[2])
     roles: dict[str, Any] = {}
     for name, (description, codes) in specs.items():
         role = await session.scalar(
@@ -840,7 +843,7 @@ async def _suppliers(session: AsyncSession) -> None:
     country = await session.scalar(
         select(CountryModel.id_country).where(func.upper(CountryModel.iso_code_2) == "SV")
     )
-    for item in SUPPLIERS:
+    for item in (*SUPPLIERS, *FLEET_SUPPLIERS):
         supplier = await session.scalar(
             select(SupplierModel).where(
                 SupplierModel.company_id == COMPANY_ID, SupplierModel.code == item.code

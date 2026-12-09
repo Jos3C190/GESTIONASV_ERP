@@ -2343,3 +2343,19 @@ Tras cambiar el servicio DTE:
   - Git: `git -c http.sslBackend=schannel` para `fetch` y `push`.
   - Si el login de desarrollo da 500 o una pantalla nueva no aparece, reiniciar `frontend`. Después de
     cambiar `dte-worker`, reiniciarlo.
+
+### Impor Repuestos: dónde quedó (08/12/2026, corte por límite de uso)
+
+- Rama `feature/impor-repuestos-demo` (worktree `.claude/worktrees/impor-repuestos`). IR1–IR2 en `5d25cfb`.
+- Commit «Paso IR3-IR5 (en curso)»: módulos `seed_impor_repuestos_operations.py` (compras), `_sales.py`, `_pos.py` y `_fleet.py`.
+  - Compras: probado en la copia `erp_impor_ensayo` (21 OC, 20 recepciones, 195 cajas ubicadas).
+  - Ventas: corría sin errores en la copia de ensayo al corte (iba en 10/11); falta ver el final.
+  - POS y flota: escritos, SIN probar. La flota se escribió a ciegas: revisar contra los esquemas de
+    `app/api/v1/routers/fleet.py` (campos de cargas de combustible, órdenes de mantenimiento y `fiscal_document`)
+    y contra `seed_grupo_lorena_fleet.py` antes de correrla.
+- Falta: paso de accesos (contraseñas de los usuarios de Santa Rosa desde un JSON fuera del repo y PIN del
+  supervisor con `PUT /pos/me/pin`); el usuario pidió las credenciales de cajero, supervisor, administrador,
+  etc. de Santa Rosa EN UN DOCUMENTO, nunca en el chat. Luego: enganchar en `seed_data.py` con
+  `SEED_DEMO_IMPOR`, entradas en `.env.example`, pruebas pytest de los datos, corrida completa en ensayo y en
+  la base de desarrollo, PR a develop.
+- Disco C: lleno (~18 GB de `swap.vhdx` viejos de WSL en `%LOCALAPPDATA%\Temp`): pedir permiso antes de borrar.
