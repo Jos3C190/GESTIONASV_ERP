@@ -27,6 +27,8 @@
   });
 
   let team = $derived(summary?.team ?? []);
+  // `team` trae a lo sumo ocho caras: el total sale del resumen.
+  let activeEmployees = $derived(Math.max(summary?.active_employees ?? 0, team.length));
   let recentUsers = $derived(
     (summary?.recent_users ?? []).map((user) => ({
       name: user.name,
@@ -234,7 +236,7 @@
         <h2 class="mb-3 text-sm font-semibold text-foreground">Equipo</h2>
         {#if team.length > 0}
           <AvatarGroup members={team} max={4} size={28} />
-          <p class="mt-2 text-[11px] text-foreground-subtle">{team.length} empleados activos</p>
+          <p class="mt-2 text-[11px] text-foreground-subtle">{activeEmployees} empleados activos</p>
         {:else}
           <p class="text-xs text-foreground-muted">No hay empleados activos en este contexto.</p>
         {/if}

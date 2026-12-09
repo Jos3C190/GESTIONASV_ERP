@@ -2043,6 +2043,71 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   `SupplierActivity.svelte` con las 5 últimas de cada uno; montos en la moneda del documento.
 - [x] Paso C4: navegador y PR.
 
+## Demo de Impor Repuestos (pedido del 08/12/2026, reunión el 09/12/2026)
+
+Pedido: semilla de demostración de una empresa nueva, «Impor Repuestos» (repuestos automotrices, Oriente de
+El Salvador), que llene todo GestionaSV con datos coherentes con su giro, para mostrar el sistema de punta a
+punta el 09/12/2026. La semilla de Grupo Lorena no se toca y debe seguir igual.
+
+Rama `feature/impor-repuestos-demo` (worktree `.claude/worktrees/impor-repuestos`), una PR a develop.
+
+Decisiones:
+- Semilla propia en `backend/seed/impor_repuestos_data.py` (datos) y `backend/seed/seed_impor_repuestos.py`
+  (pasos), que llama la API en proceso como el superadministrador (igual que la semilla de ventas V9b), con
+  `X-Company-ID` de Impor. Reutiliza utilidades de las semillas de Lorena sin modificarlas.
+- Santa Rosa de Lima es la casa matriz (con coordenadas, tienda, bodega central y caja); Usulután, San Miguel
+  y La Unión son sucursales. La dirección de Santa Rosa sale del listado público del negocio (barrio Las
+  Delicias, final Ruta Militar, Puente Cadenas, 2641-4262); las otras tres son direcciones comerciales del
+  centro de cada ciudad (no hay listado público).
+- Cada paso tiene su marca `seed.impor_repuestos.<paso>` en `app_meta`; solo corre con `SEED_DEMO_IMPOR=true`
+  y nunca en producción. Todos los usuarios nacen con clave aleatoria; el paso `access` (sin marca, en cada
+  corrida) pone las claves y el PIN del supervisor desde `SEED_IMPOR_CREDENTIALS_FILE`, un JSON fuera del
+  repositorio. Solo toca usuarios de la semilla de Impor.
+- Instrucción del usuario (08/12): dejar las credenciales de los roles de Santa Rosa (cajero, supervisor,
+  administrador, etc.) en un documento, nunca en el chat. Quedó en la carpeta de notas compartidas de la
+  sesión (`CREDENCIALES_DEMO_IMPOR.md`), fuera de git.
+- La casa matriz tiene dos puntos (P001 mostrador, P002 caja): las ventas de mostrador facturan con P001.
+- El servicio de DTE limita a 120 peticiones por minuto: la semilla de ventas espera y reintenta la venta.
+- La vitrina toma la caja más llena; si las ventas ya la abrieron, confirma antes las medidas del resto
+  (regla `split_estimate_requires_verification`).
+- Se prueba en una copia de la base (`erp_impor_ensayo`) con un contenedor desechable; luego se corre en la
+  base de desarrollo.
+
+Pasos:
+- [x] Paso IR1: empresa, logo, sucursales, departamentos, empleados, usuarios y roles, bodegas y ubicaciones.
+- [x] Paso IR2: catálogo (categorías, marcas, productos con foto), proveedores, emisor DTE, clientes, listas de
+  precios y topes de descuento.
+- [x] Paso IR3: compras de punta a punta (solicitudes, cotizaciones, órdenes, recepción y ubicación) y
+  existencias en las tiendas.
+- [x] Paso IR4: un mes de ventas con DTE simulado, cobros y crédito, metas; caja de Santa Rosa con cajero,
+  supervisor, vitrina y ventas del día.
+- [x] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
+- [x] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR #105. Paso
+  `extras` (cotizaciones de venta, promociones, devoluciones, tipos de gasto, aviso de privacidad) para que
+  ninguna pantalla de Impor quede vacía sin motivo. Quedan vacías a propósito: ajustes de inventario,
+  contingencias y depósitos (el turno de hoy sigue abierto para la demo).
+- Instrucción del usuario (09/12, madrugada): «llenemos más la semilla de Impor» y subir documentos de ejemplo
+  para que vehículos y conductores queden aptos.
+- [x] Paso IR7: documentos de ejemplo de la flota (paso `fleet_documents`): tarjeta, póliza y revisión técnica
+  de cada vehículo y licencia de cada conductor, por el almacenamiento y el antivirus. Quedan aptos.
+- [x] Paso IR8: importación desde Panamá (`imports`): Pacific Auto Parts (Zona Libre de Colón) a la central,
+  retaceo cerrado con datos de la póliza, flete y seguro (un solo campo), DAI 10 % y agente aduanal.
+  La factura y la fecha del retaceo son las de la recepción (la API las bloquea si difieren).
+- [x] Paso IR9: traslados central → sucursales (`logistics`) con el camión VEH-IR-02: dos recibidos, uno en
+  tránsito hoy y uno en preparación; la nota de remisión (DTE 04) sale al despachar. Se trasladan tarimas
+  completas: la API no despacha una parte de una tarima etiquetada.
+- [ ] Paso IR10 (omitido): turnos de caja cerrados de días anteriores. La única caja tiene el turno de hoy
+  abierto y cada caja necesita su propio punto de venta (P002 ya es de la caja); no vale la pena para mañana.
+- [x] Paso IR11: inspecciones de los tres vehículos (una falla menor resuelta), una multa cerrada y un ajuste
+  de salida por daño en San Miguel con su acta.
+- Instrucciones del usuario (08/12, noche): «ponles imágenes acordes y reales del producto»; preguntó si el
+  bloque «Equipo» del dashboard era maqueta.
+- [x] Paso IR12: expedientes completos (`profiles`: DUI ficticio con dígito verificador y departamento de los
+  dos del POS) → onboarding 100 %. El dashboard decía «8 empleados activos» porque contaba las caras
+  dibujadas: ahora el resumen trae `active_employees`.
+- [x] Paso IR13: foto propia de Wikimedia Commons por repuesto (`PRODUCT_PHOTOS`, de la marca cuando existe);
+  el paso `photos` cambia la portada por la API en bases ya sembradas.
+
 ## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
 
 Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge con los checks propios en verde.
@@ -2337,3 +2402,19 @@ Tras cambiar el servicio DTE:
   - Git: `git -c http.sslBackend=schannel` para `fetch` y `push`.
   - Si el login de desarrollo da 500 o una pantalla nueva no aparece, reiniciar `frontend`. Después de
     cambiar `dte-worker`, reiniciarlo.
+
+### Impor Repuestos: estado (08/12/2026, noche)
+
+- Semilla completa en la base de desarrollo local (todas las marcas `seed.impor_repuestos.*`): 318 pedidos
+  facturados con DTE simulado, 20 compras recibidas, caja de Santa Rosa con turno abierto y 5 ventas de hoy,
+  flota con combustible y mantenimiento, cotizaciones, promociones y devoluciones. PR #105.
+- Credenciales de los roles de Santa Rosa: documento `CREDENCIALES_DEMO_IMPOR.md` en la carpeta de notas
+  compartidas de la sesión (fuera de git). Las claves salen de un JSON fuera del repositorio.
+- Localhost el 08/12: las listas de ventas abrían la página de detalle («No se encontró el identificador»).
+  Era el servidor de Vite con las rutas viejas; se arregló reiniciando `frontend`. Si vuelve a pasar:
+  `docker restart proyecto_erp-frontend-1` y esperar ~40 s a «Rutas de arranque listas».
+- PR #106: la matriz de permisos bloqueaba el menú cuando el rol no cargaba (rol de otra empresa).
+- La copia local corre el frontend de la copia principal: para ver el logo de Impor y el arreglo de #106
+  hay que llevar la copia principal a develop después de fusionar #105 y #106.
+- El dashboard de Impor muestra todos los eventos de la bitácora hoy (la siembra corrió hoy).
+- Disco C: lleno (~18 GB de `swap.vhdx` viejos de WSL en `%LOCALAPPDATA%\Temp`): pedir permiso antes de borrar.

@@ -37,6 +37,8 @@ class DashboardSummaryOut(BaseModel):
     events_today: int
     branches: int
     onboarding_progress: int
+    #: Empleados activos del contexto; ``team`` trae solo los más recientes.
+    active_employees: int = 0
     department_distribution: list[DepartmentDistributionOut]
     activity_series: list[ActivitySeriesPointOut]
     team: list[DashboardPersonOut]

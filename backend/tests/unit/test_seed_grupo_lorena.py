@@ -36,6 +36,7 @@ def test_follow_ups_run_fleet_automatically_and_operations_only_on_request() -> 
         "seed.grupo_lorena.operations",
         "seed.grupo_lorena.sales_month",
         "seed.grupo_lorena.demo_pos",
+        "seed.impor_repuestos",
     ]
     enabled = {step.key: step.enabled for step in seed_data.FOLLOW_UPS}
     assert enabled["seed.grupo_lorena.fleet"]() is True

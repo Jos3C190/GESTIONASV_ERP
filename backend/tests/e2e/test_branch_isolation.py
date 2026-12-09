@@ -105,6 +105,7 @@ async def test_restricted_user_cannot_cross_branch_boundary(e2e_client) -> None:
     assert len(allowed.json()["activity_series"]) == 90
     assert 0 <= allowed.json()["onboarding_progress"] <= 100
     assert isinstance(allowed.json()["team"], list)
+    assert allowed.json()["active_employees"] >= len(allowed.json()["team"])
     assert isinstance(allowed.json()["recent_users"], list)
 
     forbidden_headers = {**restricted_headers, "X-Branch-ID": forbidden_branch_id}
