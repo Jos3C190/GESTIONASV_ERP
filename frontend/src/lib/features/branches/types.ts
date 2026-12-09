@@ -8,21 +8,6 @@ export interface ScheduleDay {
   open: string | null;
   close: string | null;
 }
-export interface WarehouseDetail {
-  name: string;
-  code: string;
-  location: string;
-  certifiedMaxWeightKg: number | null;
-  operationalMaxWeightKg: number | null;
-  certifiedUsableVolumeM3: number | null;
-  operationalUsableVolumeM3: number | null;
-  capacityProfile: string;
-  capacityEnforcementMode: 'disabled' | 'observe' | 'enforce';
-  capacityStatus: string;
-  storageEligible: boolean;
-  status: 'active' | 'maintenance' | 'inactive';
-  products: number;
-}
 export interface Branch {
   id: string;
   isHeadquarters: boolean;
@@ -46,10 +31,6 @@ export interface Branch {
   status: 'active' | 'inactive' | 'maintenance';
   employees: number;
   warehouses: number;
-  salesThisMonth: number;
-  salesLastMonth: number;
-  salesYTD: number;
-  trend: number[];
   openedAt: string;
   area: number;
   areaBuilt: number;
@@ -57,9 +38,8 @@ export interface Branch {
   floors: number;
   parking: number;
   capacity: number;
-  propertyType: 'propio' | 'alquilado' | 'arrendado' | 'cedido';
+  propertyType: 'propio' | 'alquilado' | 'arrendado' | 'cedido' | null;
   areaAvailable: number;
-  storageCapacity: number;
   buildingAge: number;
   offices: number;
   meetingRooms: number;
@@ -67,25 +47,24 @@ export interface Branch {
   accesses: number;
   emergencyExits: number;
   accessibility: string[];
-  warehousesDetail: WarehouseDetail[];
-  constructionType: 'concreto' | 'metalico' | 'mixto' | 'prefabricado';
+  constructionType: 'concreto' | 'metalico' | 'mixto' | 'prefabricado' | null;
   constructionYear: number;
-  condition: 'excelente' | 'bueno' | 'regular' | 'malo';
+  condition: 'excelente' | 'bueno' | 'regular' | 'malo' | null;
   appraisedValue: number;
   monthlyMaintenance: number;
   lastRenovation: string;
   electricalCapacityKVA: number;
   internetProvider: string;
-  internetType: 'fibra' | 'adsl' | 'satelital' | '4g';
-  waterSource: 'red_publica' | 'pozo' | 'cisterna' | 'mixta';
-  acSystem: 'central' | 'individual' | 'mini_split' | 'mixto' | 'sin_ac';
-  lighting: 'led' | 'fluorescente' | 'mixta';
+  internetType: 'fibra' | 'adsl' | 'satelital' | '4g' | null;
+  waterSource: 'red_publica' | 'pozo' | 'cisterna' | 'mixta' | null;
+  acSystem: 'central' | 'individual' | 'mini_split' | 'mixto' | 'sin_ac' | null;
+  lighting: 'led' | 'fluorescente' | 'mixta' | null;
   cctvCameras: number;
-  accessControl: 'biometrico' | 'tarjetas' | 'teclado' | 'sin_control';
+  accessControl: 'biometrico' | 'tarjetas' | 'teclado' | 'sin_control' | null;
   fireSystem: string[];
   hasAlarm: boolean;
-  exteriorMaterial: 'cristal' | 'alucobond' | 'concreto' | 'mixta';
-  floorMaterial: 'porcelanato' | 'ceramico' | 'epoxico' | 'concreto_pulido' | 'cemento';
+  exteriorMaterial: 'cristal' | 'alucobond' | 'concreto' | 'mixta' | null;
+  floorMaterial: 'porcelanato' | 'ceramico' | 'epoxico' | 'concreto_pulido' | 'cemento' | null;
   roofCapacityKgM2: number;
   hasBackupGenerator: boolean;
   hasUPS: boolean;
@@ -99,10 +78,6 @@ export interface Branch {
   zone: string;
   services: string[];
   facilities: string[];
-  avgTicket: number;
-  monthlyVisitors: number;
-  customerRating: number;
-  inventoryTurnover: number;
   lastInspection: string;
   website: string;
   description: string;

@@ -134,3 +134,19 @@ async def test_restricted_user_cannot_cross_branch_boundary(e2e_client) -> None:
         },
     )
     assert forbidden_global_scope.status_code == 403
+
+
+async def test_branch_payload_does_not_carry_sales_figures(e2e_client) -> None:
+    """Sales per branch come from /sales/analytics (with its permission), never from /branches."""
+    admin_headers = await _login_superadmin(e2e_client)
+    company_id = admin_headers["X-Company-ID"]
+    listed = await e2e_client.get(
+        f"/api/v1/branches?company_id={company_id}", headers=admin_headers
+    )
+    assert listed.status_code == 200
+    branch = listed.json()[0]
+    detail = await e2e_client.get(f"/api/v1/branches/{branch['id']}", headers=admin_headers)
+    assert detail.status_code == 200
+    for payload in (branch, detail.json()):
+        for field in ("sales_this_month", "sales_last_month", "sales_ytd", "trend"):
+            assert field not in payload

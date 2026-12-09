@@ -1,5 +1,6 @@
 <script lang="ts">
   import { beforeNavigate, goto } from '$app/navigation';
+  import { BRANCH_ENUM_FIELDS, BRANCH_ENUM_OPTIONS } from '#lib/features/branches/labels.ts';
   import { onMount, tick } from 'svelte';
   import { api, HttpError, type EmployeeOut } from '#lib/api/client.ts';
   import { getBranch } from '#lib/services/branches.ts';
@@ -53,27 +54,27 @@
     bathrooms: '',
     accesses: '',
     emergency_exits: '',
-    property_type: 'alquilado',
-    construction_type: 'concreto',
+    property_type: '',
+    construction_type: '',
     construction_year: '',
-    building_condition: 'bueno',
+    building_condition: '',
     services: [] as string[],
     facilities: [] as string[],
     accessibility: [] as string[],
     internet_provider: '',
-    internet_type: 'fibra',
-    water_source: 'red_publica',
-    ac_system: 'mini_split',
-    lighting: 'led',
+    internet_type: '',
+    water_source: '',
+    ac_system: '',
+    lighting: '',
     electrical_capacity_kva: '',
     cctv_cameras: '',
-    access_control: 'sin_control',
+    access_control: '',
     has_alarm: false,
     fire_system: [] as string[],
     has_backup_generator: false,
     has_ups: false,
-    exterior_material: 'mixta',
-    floor_material: 'porcelanato',
+    exterior_material: '',
+    floor_material: '',
     roof_capacity_kg_m2: '',
     cadastral_code: '',
     permit_expiry: '',
@@ -122,7 +123,7 @@
   );
   const options = (items: { id: string; name: string }[]) =>
     items.map((item) => ({ value: item.id, label: item.name }));
-  const enumOptions = (items: [string, string][]) =>
+  const enumOptions = (items: readonly (readonly [string, string])[]) =>
     items.map(([value, label]) => ({ value, label }));
   function num(value: string) {
     return value === '' ? null : Number(value);
@@ -188,27 +189,27 @@
       bathrooms: String(branch.bathrooms || ''),
       accesses: String(branch.accesses || ''),
       emergency_exits: String(branch.emergencyExits || ''),
-      property_type: branch.propertyType,
-      construction_type: branch.constructionType,
+      property_type: branch.propertyType ?? '',
+      construction_type: branch.constructionType ?? '',
       construction_year: String(branch.constructionYear || ''),
-      building_condition: branch.condition,
+      building_condition: branch.condition ?? '',
       services: [...branch.services],
       facilities: [...branch.facilities],
       accessibility: [...branch.accessibility],
       internet_provider: branch.internetProvider,
-      internet_type: branch.internetType,
-      water_source: branch.waterSource,
-      ac_system: branch.acSystem,
-      lighting: branch.lighting,
+      internet_type: branch.internetType ?? '',
+      water_source: branch.waterSource ?? '',
+      ac_system: branch.acSystem ?? '',
+      lighting: branch.lighting ?? '',
       electrical_capacity_kva: String(branch.electricalCapacityKVA || ''),
       cctv_cameras: String(branch.cctvCameras || ''),
-      access_control: branch.accessControl,
+      access_control: branch.accessControl ?? '',
       has_alarm: branch.hasAlarm,
       fire_system: [...branch.fireSystem],
       has_backup_generator: branch.hasBackupGenerator,
       has_ups: branch.hasUPS,
-      exterior_material: branch.exteriorMaterial,
-      floor_material: branch.floorMaterial,
+      exterior_material: branch.exteriorMaterial ?? '',
+      floor_material: branch.floorMaterial ?? '',
       roof_capacity_kg_m2: String(branch.roofCapacityKgM2 || ''),
       cadastral_code: branch.cadastralCode,
       permit_expiry: dateValue(branch.permitExpiry),
@@ -288,6 +289,7 @@
   function payload() {
     return {
       ...f,
+      ...Object.fromEntries(BRANCH_ENUM_FIELDS.map((field) => [field, f[field] || null])),
       is_headquarters: f.is_headquarters,
       company_id: company.id,
       code: f.code.trim() || null,
@@ -885,12 +887,7 @@
               id="construction"
               label="Tipo de construcción"
               bind:value={f.construction_type}
-              options={enumOptions([
-                ['concreto', 'Concreto'],
-                ['metalico', 'Metálico'],
-                ['mixto', 'Mixto'],
-                ['prefabricado', 'Prefabricado']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.construction_type)}
             /><FormField
               id="construction-year"
               label="Año de construcción"
@@ -902,12 +899,7 @@
               id="condition"
               label="Estado del inmueble"
               bind:value={f.building_condition}
-              options={enumOptions([
-                ['excelente', 'Excelente'],
-                ['bueno', 'Bueno'],
-                ['regular', 'Regular'],
-                ['malo', 'Malo']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.building_condition)}
             />
           </div></Card
         >
@@ -946,42 +938,22 @@
               id="internet-type"
               label="Tipo de internet"
               bind:value={f.internet_type}
-              options={enumOptions([
-                ['fibra', 'Fibra'],
-                ['adsl', 'ADSL'],
-                ['satelital', 'Satelital'],
-                ['4g', '4G/5G']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.internet_type)}
             /><SmartSelect
               id="water"
               label="Fuente de agua"
               bind:value={f.water_source}
-              options={enumOptions([
-                ['red_publica', 'Red pública'],
-                ['pozo', 'Pozo'],
-                ['cisterna', 'Cisterna'],
-                ['mixta', 'Mixta']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.water_source)}
             /><SmartSelect
               id="ac"
               label="Climatización"
               bind:value={f.ac_system}
-              options={enumOptions([
-                ['central', 'Central'],
-                ['individual', 'Individual'],
-                ['mini_split', 'Mini split'],
-                ['mixto', 'Mixto'],
-                ['sin_ac', 'Sin A/C']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.ac_system)}
             /><SmartSelect
               id="lighting"
               label="Iluminación"
               bind:value={f.lighting}
-              options={enumOptions([
-                ['led', 'LED'],
-                ['fluorescente', 'Fluorescente'],
-                ['mixta', 'Mixta']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.lighting)}
             /><FormField
               id="cleaning"
               label="Proveedor de limpieza"
@@ -1002,12 +974,7 @@
               id="access-control"
               label="Control de acceso"
               bind:value={f.access_control}
-              options={enumOptions([
-                ['biometrico', 'Biométrico'],
-                ['tarjetas', 'Tarjetas'],
-                ['teclado', 'Teclado'],
-                ['sin_control', 'Sin control']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.access_control)}
             />
             <div class="sm:col-span-2">
               <ChipInput
@@ -1050,12 +1017,7 @@
               id="property-type"
               label="Tipo de propiedad"
               bind:value={f.property_type}
-              options={enumOptions([
-                ['propio', 'Propio'],
-                ['alquilado', 'Alquilado'],
-                ['arrendado', 'Arrendado'],
-                ['cedido', 'Cedido']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.property_type)}
             /><FormField
               id="cadastral"
               label="Código catastral"
@@ -1093,23 +1055,12 @@
               id="exterior"
               label="Material exterior"
               bind:value={f.exterior_material}
-              options={enumOptions([
-                ['cristal', 'Cristal'],
-                ['alucobond', 'Alucobond'],
-                ['concreto', 'Concreto'],
-                ['mixta', 'Mixta']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.exterior_material)}
             /><SmartSelect
               id="floor-material"
               label="Material de piso"
               bind:value={f.floor_material}
-              options={enumOptions([
-                ['porcelanato', 'Porcelanato'],
-                ['ceramico', 'Cerámico'],
-                ['epoxico', 'Epóxico'],
-                ['concreto_pulido', 'Concreto pulido'],
-                ['cemento', 'Cemento']
-              ])}
+              options={enumOptions(BRANCH_ENUM_OPTIONS.floor_material)}
             />
           </div></Card
         >

@@ -6,21 +6,50 @@
 
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
+  import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
+  import { loadBranchSales, type BranchSalesDetail } from '#lib/features/branches/sales.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
 
   interface Props {
     branch: Branch | null;
+    /** `sales_analytics:read`: sin él no se piden ni se muestran ventas. */
+    canSeeSales?: boolean;
   }
 
-  let { branch }: Props = $props();
+  let { branch, canSeeSales = false }: Props = $props();
 
-  // Gráfica SVG de tendencia de ventas (Smooth Line Sparkline)
+  let sales = $state<BranchSalesDetail | null>(null);
+  let salesLoading = $state(false);
+  let salesError = $state(false);
+  let generation = 0;
+
+  $effect(() => {
+    const id = branch?.id;
+    const wanted = canSeeSales && branch !== null && !branch.isHeadquarters;
+    const current = ++generation;
+    sales = null;
+    salesError = false;
+    salesLoading = wanted;
+    if (!wanted || !id) return;
+    loadBranchSales(id)
+      .then((data) => {
+        if (current === generation) sales = data;
+      })
+      .catch(() => {
+        if (current === generation) salesError = true;
+      })
+      .finally(() => {
+        if (current === generation) salesLoading = false;
+      });
+  });
+
+  // Gráfica SVG de la venta diaria del mes (sparkline)
   const SW = 280;
   const SH = 42;
 
   let sparkPath = $derived.by(() => {
-    if (!branch?.trend || branch.trend.length === 0) return '';
-    const trend = branch.trend;
+    const trend = sales?.daily ?? [];
+    if (trend.length < 2 || trend.every((value) => value === 0)) return '';
     const max = Math.max(...trend, 1);
     const min = Math.min(...trend);
     const range = max - min || 1;
@@ -93,7 +122,7 @@ import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
     <!-- Sección 2: Métricas & Tendencia de Ventas -->
     <div class="p-3.5 md:p-4 flex flex-col justify-between gap-2.5">
       <!-- 3 Stat-Boxes en Fila -->
-      <div class="grid grid-cols-3 gap-1.5">
+      <div class="grid {canSeeSales ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
         <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
           <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Empleados</p>
           <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title={branch.isHeadquarters ? 'No aplica a una matriz administrativa' : undefined}>
@@ -104,38 +133,48 @@ import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
           <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Almacenes</p>
           <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5">{branch.warehouses}</p>
         </div>
-        <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Ventas</p>
-          <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title={branch.isHeadquarters ? 'No aplica a una matriz administrativa' : undefined}>
-            {branch.isHeadquarters ? 'No aplica' : branch.salesThisMonth > 0 ? `$${(branch.salesThisMonth / 1000).toFixed(1)}k` : '—'}
-          </p>
-        </div>
-      </div>
-
-      <!-- Sparkline de Tendencia de Ventas -->
-      <div>
-        <div class="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-foreground-subtle mb-0.5">
-          <span>{branch.isHeadquarters ? 'Actividad comercial' : 'Tendencia de ventas'}</span>
-          {#if !branch.isHeadquarters && branch.salesThisMonth > 0}
-            <span class="font-mono text-primary font-semibold">${branch.salesThisMonth.toLocaleString()}</span>
-          {/if}
-        </div>
-        {#if branch.isHeadquarters}
-          <div class="flex h-8 w-full items-center justify-center rounded-md bg-surface-muted/20 px-2 text-center text-xs text-foreground-subtle">
-            No aplica a la matriz administrativa
-          </div>
-        {:else if branch.salesThisMonth > 0 && sparkPath}
-          <div class="w-full overflow-hidden rounded-md bg-surface-muted/20 p-1">
-            <svg width="100%" height={SH} viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" aria-hidden="true">
-              <path d={sparkPath} fill="none" stroke={strokeColor} stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </div>
-        {:else}
-          <div class="flex h-8 w-full items-center justify-center rounded-md bg-surface-muted/20 text-xs text-foreground-subtle">
-            Sin registro de ventas
+        {#if canSeeSales}
+          <div class="rounded-lg border border-border bg-surface-muted/40 p-1.5 text-center">
+            <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Docs. mes</p>
+            <p class="font-mono text-sm font-bold tabular-nums text-foreground mt-0.5" title={branch.isHeadquarters ? 'No aplica a una matriz administrativa' : 'Facturas y créditos fiscales emitidos este mes'}>
+              {#if branch.isHeadquarters}No aplica{:else if salesLoading}<span class="mx-auto mt-1 block h-3 w-8 rounded skeleton" aria-hidden="true"></span>{:else}{sales?.documents ?? '—'}{/if}
+            </p>
           </div>
         {/if}
       </div>
+
+      <!-- Venta del mes y su serie diaria (solo con permiso) -->
+      {#if canSeeSales}
+        <div>
+          <div class="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-foreground-subtle mb-0.5">
+            <span>{branch.isHeadquarters ? 'Actividad comercial' : 'Ventas del mes'}</span>
+            {#if !branch.isHeadquarters && sales}
+              <span class="font-mono text-primary font-semibold" title="Venta neta sin IVA">{formatMoney(sales.month)}</span>
+            {/if}
+          </div>
+          {#if branch.isHeadquarters}
+            <div class="flex h-8 w-full items-center justify-center rounded-md bg-surface-muted/20 px-2 text-center text-xs text-foreground-subtle">
+              No aplica a la matriz administrativa
+            </div>
+          {:else if salesLoading}
+            <div class="h-8 w-full rounded-md skeleton" aria-hidden="true"></div>
+          {:else if salesError}
+            <div class="flex h-8 w-full items-center justify-center rounded-md border border-danger/30 bg-danger/10 px-2 text-center text-xs text-danger" role="alert">
+              No se pudieron cargar las ventas
+            </div>
+          {:else if sparkPath}
+            <div class="w-full overflow-hidden rounded-md bg-surface-muted/20 p-1">
+              <svg width="100%" height={SH} viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" role="img" aria-label="Venta diaria del mes">
+                <path d={sparkPath} fill="none" stroke={strokeColor} stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+          {:else}
+            <div class="flex h-8 w-full items-center justify-center rounded-md bg-surface-muted/20 text-xs text-foreground-subtle">
+              Sin ventas este mes
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <!-- Sección 3: Información de Contacto & Ubicación -->

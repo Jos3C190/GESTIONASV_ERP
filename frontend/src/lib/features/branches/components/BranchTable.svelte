@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
    * BranchTable — tabla de sucursales estilo Geist con selección de filas,
-   * acento visual, micro-sparklines de ventas y menú Kebab (3 puntos) reutilizable.
+   * acento visual y menú Kebab (3 puntos) reutilizable. La columna «Ventas mes» solo existe
+   * cuando la página entrega `sales` (usuarios con `sales_analytics:read`).
    */
 
   import Avatar from '#lib/components/ui/Avatar.svelte';
@@ -9,6 +10,8 @@
   import KebabMenu, { type KebabItem } from '#lib/components/ui/KebabMenu.svelte';
   import { goto } from '$app/navigation';
   import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
+  import type { BranchMonthSales } from '#lib/features/branches/sales.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
 
   interface Props {
     branches: Branch[];
@@ -17,9 +20,23 @@
     onEdit?: (branch: Branch) => void;
     onToggleStatus?: (branch: Branch) => void;
     onDelete?: (branch: Branch) => void;
+    /** Ventas del mes por sucursal; `undefined` oculta la columna (sin permiso). */
+    sales?: Map<string, BranchMonthSales> | null;
+    salesLoading?: boolean;
   }
 
-  let { branches, selectedId, onSelect, onEdit, onToggleStatus, onDelete }: Props = $props();
+  let {
+    branches,
+    selectedId,
+    onSelect,
+    onEdit,
+    onToggleStatus,
+    onDelete,
+    sales,
+    salesLoading = false
+  }: Props = $props();
+
+  let showSales = $derived(sales !== undefined);
 
   function handleDetail(branchId: string) {
     goto(`/branches/${branchId}`);
@@ -71,23 +88,6 @@
         : [])
     ];
   }
-
-  // Helper para renderizar el micro-sparkline de ventas
-  function getSparklineBars(trend: number[], status: string) {
-    if (!trend || trend.length === 0) return [];
-    const max = Math.max(...trend, 1);
-    const color =
-      status === 'active'
-        ? 'rgb(var(--success))'
-        : status === 'maintenance'
-          ? 'rgb(var(--warning))'
-          : 'rgb(var(--foreground-subtle))';
-
-    return trend.map((val) => ({
-      height: Math.max(Math.round((val / max) * 14), 2),
-      color
-    }));
-  }
 </script>
 
 <div class="branch-table-shell relative flex h-full flex-1 flex-col overflow-hidden">
@@ -123,7 +123,7 @@
           <col class="col-status" />
           <col class="col-employees" />
           <col class="col-warehouses" />
-          <col class="col-sales" />
+          {#if showSales}<col class="col-sales" />{/if}
           <col class="col-actions" />
         </colgroup>
         <thead class="sticky top-0 z-10 bg-surface-elevated shadow-xs">
@@ -152,17 +152,18 @@
               class="col-warehouses px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wider text-foreground-subtle"
               >Almacenes</th
             >
-            <th
-              class="col-sales px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wider text-foreground-subtle"
-              >Ventas mes</th
-            >
+            {#if showSales}
+              <th
+                class="col-sales px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wider text-foreground-subtle"
+                title="Venta neta sin IVA de facturas y créditos fiscales del mes">Ventas mes</th
+              >
+            {/if}
             <th class="w-11 px-2 py-2.5"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           {#each branches as branch (branch.id)}
             {@const isSelected = selectedId === branch.id}
-            {@const bars = getSparklineBars(branch.trend, branch.status)}
 
             <tr
               class="group relative h-[62px] cursor-pointer border-b border-l-[3px] border-border/50 transition-colors duration-150 {isSelected
@@ -264,29 +265,22 @@
                 {branch.warehouses}
               </td>
 
-              <!-- Ventas mes + Micro Sparkline -->
-              <td class="col-sales px-3 py-2.5 text-right">
-                {#if branch.isHeadquarters}
-                  <span class="text-[11px] text-foreground-subtle" title="No aplica a una matriz administrativa">No aplica</span>
-                {:else if branch.salesThisMonth > 0}
-                  <div class="inline-flex items-center justify-end gap-2">
+              <!-- Ventas del mes (solo con permiso de análisis comercial) -->
+              {#if showSales}
+                <td class="col-sales px-3 py-2.5 text-right">
+                  {#if branch.isHeadquarters}
+                    <span class="text-[11px] text-foreground-subtle" title="No aplica a una matriz administrativa">No aplica</span>
+                  {:else if salesLoading}
+                    <span class="ml-auto block h-3 w-16 rounded skeleton" aria-hidden="true"></span>
+                  {:else if sales}
                     <span class="font-mono text-[12px] font-bold tabular-nums text-foreground">
-                      ${branch.salesThisMonth.toLocaleString()}
+                      {formatMoney(sales.get(branch.id)?.netSales ?? 0)}
                     </span>
-                    <!-- Sparkline en mini barras -->
-                    <div class="flex items-end gap-0.5 h-4 flex-none" aria-hidden="true">
-                      {#each bars as bar}
-                        <div
-                          class="w-0.5 rounded-xs transition-all duration-300"
-                          style="height: {bar.height}px; background-color: {bar.color};"
-                        ></div>
-                      {/each}
-                    </div>
-                  </div>
-                {:else}
-                  <span class="font-mono text-[12px] text-foreground-subtle">—</span>
-                {/if}
-              </td>
+                  {:else}
+                    <span class="font-mono text-[12px] text-foreground-subtle" title="No se pudieron cargar las ventas">—</span>
+                  {/if}
+                </td>
+              {/if}
 
               <!-- Acciones (Menú Kebab 3 puntos reutilizable) -->
               <td class="px-2 py-2.5 text-center">
@@ -370,6 +364,11 @@
                     <span title={`${branch.employees} empleados`}>{branch.employees} empl.</span>
                   {/if}
                   <span title={`${branch.warehouses} almacenes`}>{branch.warehouses} alm.</span>
+                  {#if showSales && sales && !branch.isHeadquarters}
+                    <span class="font-mono font-semibold text-foreground" title="Ventas del mes sin IVA"
+                      >{formatMoney(sales.get(branch.id)?.netSales ?? 0)}</span
+                    >
+                  {/if}
                 </div>
               </div>
             </button>
@@ -390,7 +389,7 @@
   }
 
   .col-branch {
-    width: 29%;
+    width: 25%;
   }
 
   .col-city {
@@ -414,7 +413,7 @@
   }
 
   .col-sales {
-    width: 6%;
+    width: 10%;
   }
 
   .col-actions {

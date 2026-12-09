@@ -564,10 +564,6 @@ async def _branches_out(session: AsyncSession, branches: list[Branch]) -> list[d
                 else "—",
                 "employees": employee_counts.get(branch.id, 0),
                 "warehouses": warehouse_counts.get(branch.id, 0),
-                "sales_this_month": 0,
-                "sales_last_month": 0,
-                "sales_ytd": 0,
-                "trend": [],
             }
         )
         output.append(data)

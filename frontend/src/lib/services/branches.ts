@@ -27,10 +27,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     status: b.operational_status,
     employees: b.employees,
     warehouses: b.warehouses,
-    salesThisMonth: b.sales_this_month,
-    salesLastMonth: 0,
-    salesYTD: 0,
-    trend: b.trend || [],
     openedAt: b.opened_at,
     schedule:
       b.schedule
@@ -46,9 +42,8 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     floors: b.floors ?? 0,
     parking: b.parking ?? 0,
     capacity: b.people_capacity ?? 0,
-    propertyType: (b.property_type ?? 'alquilado') as Branch['propertyType'],
+    propertyType: (b.property_type ?? null) as Branch['propertyType'],
     areaAvailable: Math.max((b.area ?? 0) - (b.area_built ?? 0), b.area_unbuilt ?? 0),
-    storageCapacity: 0,
     buildingAge: b.construction_year
       ? Math.max(new Date().getFullYear() - b.construction_year, 0)
       : 0,
@@ -58,25 +53,24 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     accesses: b.accesses ?? 0,
     emergencyExits: b.emergency_exits ?? 0,
     accessibility: b.accessibility ?? [],
-    warehousesDetail: [],
-    constructionType: (b.construction_type ?? 'concreto') as Branch['constructionType'],
+    constructionType: (b.construction_type ?? null) as Branch['constructionType'],
     constructionYear: b.construction_year ?? 0,
-    condition: (b.building_condition ?? 'bueno') as Branch['condition'],
+    condition: (b.building_condition ?? null) as Branch['condition'],
     appraisedValue: b.appraised_value ?? 0,
     monthlyMaintenance: b.monthly_maintenance ?? 0,
     lastRenovation: b.last_renovation ?? '',
     electricalCapacityKVA: b.electrical_capacity_kva ?? 0,
     internetProvider: b.internet_provider ?? '',
-    internetType: (b.internet_type ?? 'fibra') as Branch['internetType'],
-    waterSource: (b.water_source ?? 'red_publica') as Branch['waterSource'],
-    acSystem: (b.ac_system ?? 'mini_split') as Branch['acSystem'],
-    lighting: (b.lighting ?? 'led') as Branch['lighting'],
+    internetType: (b.internet_type ?? null) as Branch['internetType'],
+    waterSource: (b.water_source ?? null) as Branch['waterSource'],
+    acSystem: (b.ac_system ?? null) as Branch['acSystem'],
+    lighting: (b.lighting ?? null) as Branch['lighting'],
     cctvCameras: b.cctv_cameras ?? 0,
-    accessControl: (b.access_control ?? 'sin_control') as Branch['accessControl'],
+    accessControl: (b.access_control ?? null) as Branch['accessControl'],
     fireSystem: b.fire_system ?? [],
     hasAlarm: b.has_alarm ?? false,
-    exteriorMaterial: (b.exterior_material ?? 'mixta') as Branch['exteriorMaterial'],
-    floorMaterial: (b.floor_material ?? 'porcelanato') as Branch['floorMaterial'],
+    exteriorMaterial: (b.exterior_material ?? null) as Branch['exteriorMaterial'],
+    floorMaterial: (b.floor_material ?? null) as Branch['floorMaterial'],
     roofCapacityKgM2: b.roof_capacity_kg_m2 ?? 0,
     hasBackupGenerator: b.has_backup_generator ?? false,
     hasUPS: b.has_ups ?? false,
@@ -85,10 +79,6 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
     permitExpiry: b.permit_expiry ?? '',
     leaseExpiry: b.lease_expiry ?? null,
     landlord: b.landlord ?? null,
-    avgTicket: 0,
-    monthlyVisitors: 0,
-    customerRating: 0,
-    inventoryTurnover: 0,
     lastInspection: b.last_inspection ?? '',
     website: b.website ?? '',
     description: b.description ?? '',
@@ -98,8 +88,8 @@ export function mapBranchOutToBranch(b: BranchOut): Branch {
 
 /**
  * Fetches all branches from the API.
- * All values come from the backend; transactional metrics remain empty until
- * their owning modules are implemented.
+ * Monthly sales are not part of this payload: they come from the sales analysis
+ * (`features/branches/sales.ts`) and only for users with `sales_analytics:read`.
  */
 export async function getBranches(signal?: AbortSignal): Promise<Branch[]> {
   const list = await api.branches.list(signal);

@@ -5,14 +5,19 @@
   import { goto } from '$app/navigation';
   import { getBranch } from '#lib/services/branches.ts';
   import { STATUS_MAP, type Branch } from '#lib/features/branches/types.ts';
+  import { branchEnumLabel } from '#lib/features/branches/labels.ts';
   import ImageGallery from '#lib/features/branches/components/ImageGallery.svelte';
   import BranchMiniMap from '#lib/features/branches/components/BranchMiniMap.svelte';
   import BranchProductDemandPanel from '#lib/features/branches/components/BranchProductDemandPanel.svelte';
+  import BranchWarehousesCapacity from '#lib/features/branches/components/BranchWarehousesCapacity.svelte';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
+  import { permissions } from '#lib/stores/permissions.svelte.ts';
+  import { loadBranchSales, type BranchSalesDetail } from '#lib/features/branches/sales.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
 
   let branch = $state<Branch | null>(null);
   let loading = $state(true);
@@ -37,14 +42,39 @@
     if (branchId) loadData();
   });
 
-  let salesGrowth = $derived(
-    branch && branch.salesLastMonth > 0
-      ? ((branch.salesThisMonth - branch.salesLastMonth) / branch.salesLastMonth) * 100
-      : 0
+  // Ventas: solo con `sales_analytics:read` y nunca en la matriz administrativa.
+  let canSeeSales = $derived(permissions.hasPermission('sales_analytics:read'));
+  let sales = $state<BranchSalesDetail | null>(null);
+  let salesLoading = $state(false);
+  let salesError = $state(false);
+  let salesGeneration = 0;
+
+  $effect(() => {
+    const id = branch?.id;
+    const wanted = canSeeSales && branch !== null && !branch.isHeadquarters;
+    const current = ++salesGeneration;
+    sales = null;
+    salesError = false;
+    salesLoading = wanted;
+    if (!wanted || !id) return;
+    loadBranchSales(id)
+      .then((data) => {
+        if (current === salesGeneration) sales = data;
+      })
+      .catch(() => {
+        if (current === salesGeneration) salesError = true;
+      })
+      .finally(() => {
+        if (current === salesGeneration) salesLoading = false;
+      });
+  });
+
+  // La zona ya puede venir como «Zona oriental»: no repetir la palabra.
+  let zoneLabel = $derived(
+    !branch?.zone ? '' : /^zona\s/i.test(branch.zone) ? branch.zone : `Zona ${branch.zone}`
   );
 
-  let fullStars = $derived(branch ? Math.floor(branch.customerRating) : 0);
-  let hasHalfStar = $derived(branch ? branch.customerRating % 1 >= 0.5 : false);
+  let showSales = $derived(canSeeSales && branch !== null && !branch.isHeadquarters);
 
   // === Tab state (con hash sync) ===
   const TABS = [
@@ -215,85 +245,42 @@
                     d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
                   /></svg
                 >
-                Zona {branch.zone}
+                {zoneLabel}
               </span>
             </div>
-            {#if branch.customerRating > 0}
-              <div class="mt-2 flex items-center gap-2">
-                <div class="flex items-center gap-0.5">
-                  {#each Array(fullStars) as _}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="#F59E0B"
-                      aria-hidden="true"
-                      ><polygon
-                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-                      /></svg
-                    >
-                  {/each}
-                  {#if hasHalfStar}
-                    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
-                      ><defs
-                        ><linearGradient id="half-star"
-                          ><stop offset="50%" stop-color="#F59E0B" /><stop
-                            offset="50%"
-                            stop-color="transparent"
-                          /></linearGradient
-                        ></defs
-                      ><polygon
-                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-                        fill="url(#half-star)"
-                        stroke="#F59E0B"
-                        stroke-width="1"
-                      /></svg
-                    >
-                  {/if}
-                  {#each Array(5 - fullStars - (hasHalfStar ? 1 : 0)) as _}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="rgb(var(--border-strong))"
-                      stroke-width="1.5"
-                      aria-hidden="true"
-                      ><polygon
-                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-                      /></svg
-                    >
-                  {/each}
-                </div>
-                <span class="font-mono text-xs font-bold text-foreground"
-                  >{branch.customerRating.toFixed(1)}</span
-                >
-                <span class="text-xs text-foreground-subtle"
-                  >· {branch.monthlyVisitors.toLocaleString()} visitas/mes</span
-                >
-              </div>
-            {/if}
           </div>
-          <div class="hidden sm:flex flex-col gap-2 flex-none">
-            <div class="text-right">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Ventas del mes
-              </p>
-              <p class="font-mono text-lg font-bold tabular-nums text-foreground">
-                ${branch.salesThisMonth.toLocaleString()}
-              </p>
-              {#if salesGrowth !== 0}
-                <p
-                  class="text-[10px] font-semibold {salesGrowth > 0
-                    ? 'text-success'
-                    : 'text-danger'}"
-                >
-                  {salesGrowth > 0 ? '↑' : '↓'}
-                  {Math.abs(salesGrowth).toFixed(1)}% vs mes anterior
+          {#if showSales}
+            <div class="flex flex-col gap-2 flex-none">
+              <div class="text-left sm:text-right">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-foreground-subtle">
+                  Ventas del mes
                 </p>
-              {/if}
+                {#if salesLoading}
+                  <div class="mt-1 sm:ml-auto h-6 w-28 rounded skeleton" aria-hidden="true"></div>
+                {:else if salesError}
+                  <p class="mt-1 text-xs text-danger" role="alert">No se pudieron cargar</p>
+                {:else if sales}
+                  <p
+                    class="font-mono text-lg font-bold tabular-nums text-foreground"
+                    title="Venta neta sin IVA de facturas y créditos fiscales"
+                  >
+                    {formatMoney(sales.month)}
+                  </p>
+                  {#if sales.growth !== null}
+                    <p
+                      class="text-[10px] font-semibold {sales.growth >= 0
+                        ? 'text-success'
+                        : 'text-danger'}"
+                      title="Contra el mismo tramo del mes anterior"
+                    >
+                      {sales.growth >= 0 ? '↑' : '↓'}
+                      {Math.abs(sales.growth).toFixed(1)}% vs mes anterior
+                    </p>
+                  {/if}
+                {/if}
+              </div>
             </div>
-          </div>
+          {/if}
         </div>
       </Card>
 
@@ -400,22 +387,38 @@
                 {branch.warehouses}
               </p>
             </div>
-            <div class="rounded-md border border-border bg-surface-muted/40 px-2.5 py-2">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Ticket
-              </p>
-              <p class="font-mono text-base font-bold tabular-nums text-foreground">
-                ${branch.avgTicket.toFixed(2)}
-              </p>
-            </div>
-            <div class="rounded-md border border-border bg-surface-muted/40 px-2.5 py-2">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                YTD
-              </p>
-              <p class="font-mono text-base font-bold tabular-nums text-foreground">
-                ${(branch.salesYTD / 1000).toFixed(0)}k
-              </p>
-            </div>
+            {#if showSales}
+              <div class="rounded-md border border-border bg-surface-muted/40 px-2.5 py-2">
+                <p
+                  class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle"
+                  title="Venta del mes entre documentos emitidos"
+                >
+                  Ticket prom.
+                </p>
+                {#if salesLoading}
+                  <div class="mt-1 h-4 w-16 rounded skeleton" aria-hidden="true"></div>
+                {:else}
+                  <p class="font-mono text-base font-bold tabular-nums text-foreground">
+                    {sales?.averageTicket != null ? formatMoney(sales.averageTicket) : '—'}
+                  </p>
+                {/if}
+              </div>
+              <div class="rounded-md border border-border bg-surface-muted/40 px-2.5 py-2">
+                <p
+                  class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle"
+                  title="Venta neta sin IVA desde el 1 de enero"
+                >
+                  Año a la fecha
+                </p>
+                {#if salesLoading}
+                  <div class="mt-1 h-4 w-16 rounded skeleton" aria-hidden="true"></div>
+                {:else}
+                  <p class="truncate font-mono text-base font-bold tabular-nums text-foreground">
+                    {sales ? formatMoney(sales.yearToDate) : '—'}
+                  </p>
+                {/if}
+              </div>
+            {/if}
           </div>
         </Card>
 
@@ -495,7 +498,7 @@
               <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
                 Tipo
               </p>
-              <p class="text-xs font-bold capitalize text-foreground">{branch.propertyType}</p>
+              <p class="text-xs font-bold text-foreground">{branchEnumLabel('property_type', branch.propertyType)}</p>
             </div>
             <div class="rounded-md border border-warning/20 bg-warning/5 px-2.5 py-2">
               <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
@@ -569,8 +572,8 @@
                 <dl class="space-y-2.5 text-[12.5px]">
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de construcción</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.constructionType)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('construction_type', branch.constructionType)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -601,14 +604,14 @@
                     class="flex items-center justify-between gap-2 pt-2 border-t border-border/40"
                   >
                     <dt class="text-foreground-muted">Material de fachada</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.exteriorMaterial)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('exterior_material', branch.exteriorMaterial)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Material de piso</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.floorMaterial)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('floor_material', branch.floorMaterial)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -653,28 +656,28 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de conexión</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.internetType)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('internet_type', branch.internetType)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Abastecimiento de agua</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.waterSource.replace('_', ' '))}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('water_source', branch.waterSource)}
                     </dd>
                   </div>
                   <div
                     class="flex items-center justify-between gap-2 pt-2 border-t border-border/40"
                   >
                     <dt class="text-foreground-muted">Climatización</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.acSystem.replace('_', ' '))}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('ac_system', branch.acSystem)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Tipo de iluminación</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.lighting)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('lighting', branch.lighting)}
                     </dd>
                   </div>
                 </dl>
@@ -706,8 +709,8 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <dt class="text-foreground-muted">Control de acceso</dt>
-                    <dd class="text-foreground text-right capitalize font-medium">
-                      {fmt(branch.accessControl)}
+                    <dd class="text-foreground text-right font-medium">
+                      {branchEnumLabel('access_control', branch.accessControl)}
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -960,7 +963,8 @@
             {/if}
           </Card>
 
-          <!-- Capacidad de almacenamiento -->
+          <!-- Capacidad de almacenamiento (almacenes reales de la sucursal) -->
+          {#if permissions.hasPermission('warehouses.view')}
           <Card class="p-6">
             <h3 class="mb-4 text-sm font-semibold text-foreground flex items-center gap-2">
               <svg
@@ -980,80 +984,9 @@
               Capacidad de almacenamiento
             </h3>
 
-            {#if branch.warehousesDetail.length > 0}
-              <p class="mb-4 text-xs text-foreground-muted">
-                Los límites se presentan por almacén. La ocupación permanece desconocida hasta
-                medir el peso y volumen de las existencias y reservas.
-              </p>
-
-              <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-xs">
-                  <thead class="bg-surface-muted/50 border-b border-border">
-                    <tr>
-                      <th class="px-3 py-2 text-left font-semibold text-foreground">Almacén</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Peso operativo</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Peso certificado</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Volumen operativo</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Volumen certificado</th>
-                      <th class="px-3 py-2 text-center font-semibold text-foreground">Ocupación</th>
-                      <th class="px-3 py-2 text-center font-semibold text-foreground">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-border">
-                    {#each branch.warehousesDetail as w (w.code)}
-                      <tr class="hover:bg-surface-muted/30">
-                        <td class="px-3 py-2">
-                          <p class="font-medium text-foreground">{w.name}</p>
-                          <p class="font-mono text-[10px] text-foreground-subtle">
-                            {w.code} · {w.location}
-                          </p>
-                        </td>
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.operationalMaxWeightKg == null ? '—' : `${w.operationalMaxWeightKg.toLocaleString('es-SV')} kg`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.certifiedMaxWeightKg == null ? '—' : `${w.certifiedMaxWeightKg.toLocaleString('es-SV')} kg`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.operationalUsableVolumeM3 == null ? '—' : `${w.operationalUsableVolumeM3.toLocaleString('es-SV')} m³`}</td
-                        >
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground"
-                          >{w.certifiedUsableVolumeM3 == null ? '—' : `${w.certifiedUsableVolumeM3.toLocaleString('es-SV')} m³`}</td
-                        >
-                        <td class="px-3 py-2 text-center text-foreground-muted">
-                          Desconocida
-                        </td>
-                        <td class="px-3 py-2 text-center">
-                          {#if w.status === 'active'}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-success"></span> Activo</span
-                            >
-                          {:else if w.status === 'inactive'}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-muted"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-foreground-subtle"></span> Inactivo</span
-                            >
-                          {:else}
-                            <span
-                              class="inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning"
-                              ><span class="h-1.5 w-1.5 rounded-full bg-warning"></span> Mant.</span
-                            >
-                          {/if}
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            {:else}
-              <div
-                class="flex h-20 items-center justify-center rounded-lg bg-surface-muted/20 text-xs text-foreground-subtle"
-              >
-                Sin almacenes asignados a esta sucursal
-              </div>
-            {/if}
+            <BranchWarehousesCapacity branchId={branch.id} />
           </Card>
+          {/if}
         </div>
 
         <!-- TAB: Ubicación y contacto -->
@@ -1295,7 +1228,7 @@
               Descripción
             </h3>
             <p class="text-sm leading-relaxed text-foreground-muted">{branch.description}</p>
-            <div class="mt-6 pt-5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div class="mt-6 pt-5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <p
                   class="text-[10px] font-bold uppercase tracking-wider text-foreground-subtle flex items-center gap-1.5"
@@ -1317,32 +1250,6 @@
                   Última inspección
                 </p>
                 <p class="mt-1 text-sm text-foreground">{branch.lastInspection}</p>
-              </div>
-              <div>
-                <p
-                  class="text-[10px] font-bold uppercase tracking-wider text-foreground-subtle flex items-center gap-1.5"
-                >
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="text-foreground-subtle"
-                    ><path d="M21 12a9 9 0 1 1-6.219-8.56" /><polyline
-                      points="21 4 21 10 15 10"
-                    /></svg
-                  >
-                  Rotación inventario
-                </p>
-                <p class="mt-1 font-mono text-sm text-foreground">
-                  {branch.inventoryTurnover > 0
-                    ? `${branch.inventoryTurnover.toFixed(1)}x/año`
-                    : '—'}
-                </p>
               </div>
               <div>
                 <p
