@@ -16,7 +16,7 @@ from app.infrastructure.models.inventory_valuation import (
 )
 from app.infrastructure.models.rbac import Permission, Role, RolePermission, UserRole
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from tests.e2e.conftest import get_test_company_id, seed_user
 from tests.e2e.test_price_lists import _ensure_inventory_item
@@ -257,9 +257,63 @@ async def test_volume_scales_customer_discount_and_role_limits(e2e_client: Async
     assert line["margin_percent"] == "30.00"
     assert "can_sell_below_cost" not in admin_view.json()["policy"]
 
-    scale_id = listed[0]["id"]
-    ended = await e2e_client.delete(f"{BASE}/volume-discounts/{scale_id}", headers=headers)
+    # Una escala que empezó antes de hoy deja de aplicar en cuanto se termina.
+    old_id, new_id = listed[0]["id"], listed[1]["id"]
+    async with async_session_factory() as session:
+        await session.execute(
+            text("UPDATE sales_volume_discounts SET valid_from = valid_from - 5 WHERE id = :i"),
+            {"i": old_id},
+        )
+        await session.commit()
+    ended = await e2e_client.delete(f"{BASE}/volume-discounts/{old_id}", headers=headers)
     assert ended.status_code == 204, ended.text
+    # La que empezó hoy se anula: no queda en la lista.
+    cancelled = await e2e_client.delete(f"{BASE}/volume-discounts/{new_id}", headers=headers)
+    assert cancelled.status_code == 204, cancelled.text
+    after = (
+        await e2e_client.get(f"{BASE}/{price_list['id']}/volume-discounts", headers=headers)
+    ).json()
+    assert [(s["id"], s["status"]) for s in after] == [(old_id, "expired")]
+    again = await e2e_client.delete(f"{BASE}/volume-discounts/{old_id}", headers=headers)
+    assert again.json()["code"] == "sales_volume_expired"
+    gone = await e2e_client.post(
+        url, json={"lines": [{**_key(unit), "quantity": "60"}]}, headers=headers
+    )
+    assert gone.json()["lines"][0]["suggested_discount_source"] != "volume"
+
+
+async def test_cancelling_todays_scale_restores_the_one_it_replaced(
+    e2e_client: AsyncClient,
+) -> None:
+    user_id, headers = await _login(e2e_client, superuser=True)
+    unit = await _unit_with_cost(e2e_client, headers, user_id, "1.00")
+    price_list = await _new_list(e2e_client, headers)
+    first = await e2e_client.post(
+        f"{BASE}/{price_list['id']}/volume-discounts",
+        json={**_key(unit), "min_quantity": "10", "discount_percent": "2"},
+        headers=headers,
+    )
+    first_id = first.json()["id"]
+    async with async_session_factory() as session:
+        await session.execute(
+            text("UPDATE sales_volume_discounts SET valid_from = valid_from - 5 WHERE id = :i"),
+            {"i": first_id},
+        )
+        await session.commit()
+    second = await e2e_client.post(
+        f"{BASE}/{price_list['id']}/volume-discounts",
+        json={**_key(unit), "min_quantity": "10", "discount_percent": "4"},
+        headers=headers,
+    )
+    assert second.status_code == 201, second.text
+    cancelled = await e2e_client.delete(
+        f"{BASE}/volume-discounts/{second.json()['id']}", headers=headers
+    )
+    assert cancelled.status_code == 204, cancelled.text
+    after = (
+        await e2e_client.get(f"{BASE}/{price_list['id']}/volume-discounts", headers=headers)
+    ).json()
+    assert [(s["id"], s["status"], s["valid_to"]) for s in after] == [(first_id, "current", None)]
 
 
 async def test_validation_and_permissions(e2e_client: AsyncClient) -> None:

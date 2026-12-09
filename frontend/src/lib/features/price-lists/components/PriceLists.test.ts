@@ -263,6 +263,32 @@ describe('V2c: margen, escalas y topes', () => {
     );
   });
 
+  it('cancels a scale that starts today and ends an older one at once', async () => {
+    const scale = {
+      price_list_id: 'list-1',
+      product_id: 7,
+      variant_id: null,
+      unit_id: 1,
+      discount_percent: '1',
+      valid_to: null,
+      status: 'current' as const
+    };
+    priceListsApi.get.mockResolvedValue(counter);
+    priceListsApi.prices.mockResolvedValue([row]);
+    priceListsApi.volumeDiscounts.mockResolvedValue([
+      { ...scale, id: 'old', min_quantity: '5', valid_from: '2026-01-01' },
+      { ...scale, id: 'new', min_quantity: '10', valid_from: todayInElSalvador() }
+    ]);
+    priceListsApi.removeVolumeDiscount.mockResolvedValue(undefined);
+    render(PriceListDetail, { listId: 'list-1' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Volumen' }));
+    expect(await screen.findByRole('button', { name: 'Terminar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Terminar hoy' })).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(priceListsApi.removeVolumeDiscount).toHaveBeenCalledWith('new');
+  });
+
   it('saves the discount limits of a role', async () => {
     discountPoliciesApi.list.mockResolvedValue([
       {
