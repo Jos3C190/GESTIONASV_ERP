@@ -32,9 +32,18 @@ export const priceListsApi = {
   update(id: string, payload: PriceListInput) {
     return apiFetch<PriceList>(`${BASE}/${id}`, json('PUT', payload));
   },
-  prices(id: string, params: { search?: string; branch_id?: string | null; on?: string | null }) {
+  prices(
+    id: string,
+    params: {
+      search?: string;
+      branch_id?: string | null;
+      on?: string | null;
+      product_id?: number;
+    }
+  ) {
     const query = new URLSearchParams();
     if (params.search?.trim()) query.set('search', params.search.trim());
+    if (params.product_id != null) query.set('product_id', String(params.product_id));
     if (params.branch_id) query.set('branch_id', params.branch_id);
     if (params.on) query.set('on', params.on);
     const suffix = query.toString();

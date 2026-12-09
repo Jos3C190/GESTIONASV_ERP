@@ -10,6 +10,7 @@
   import PackagingManager from '#lib/features/inventory/components/PackagingManager.svelte';
   import ProductIdentifiersDisplay from '#lib/features/products/components/ProductIdentifiersDisplay.svelte';
   import ProductFiscalCard from '#lib/features/products/components/ProductFiscalCard.svelte';
+  import ProductActivity from '#lib/features/products/components/ProductActivity.svelte';
   import { supplierDisplayName } from '#lib/features/products/supplier-display.ts';
 
   let product = $state<Product | null>(null);
@@ -271,6 +272,10 @@
           </p></Card
         >
       </div>
+
+      {#key product.id_product}
+        <ProductActivity productId={product.id_product} />
+      {/key}
 
       <div class="grid gap-5 lg:grid-cols-2">
         <Card class="p-6">

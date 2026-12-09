@@ -377,3 +377,23 @@ async def test_price_lists_require_permissions(e2e_client: AsyncClient) -> None:
         "/api/v1/sales/prices/resolve", params={"product_id": 1, "unit_id": 1}, headers=headers
     )
     assert resolve.status_code == 403
+
+
+async def test_listed_prices_filter_by_product(e2e_client: AsyncClient) -> None:
+    """La ficha del producto consulta solo sus precios en cada lista."""
+    _, headers = await _login(e2e_client, superuser=True)
+    price_list = await _list(e2e_client, headers, f"P{uuid.uuid4().hex[:6].upper()}")
+    unit = await _unit(e2e_client, headers)
+    url = f"{BASE}/{price_list['id']}/prices"
+    created = await e2e_client.post(url, json=_price(unit, "2.40"), headers=headers)
+    assert created.status_code == 201, created.text
+
+    mine = await e2e_client.get(url, params={"product_id": unit["product_id"]}, headers=headers)
+    assert mine.status_code == 200, mine.text
+    rows = mine.json()
+    assert rows
+    assert {row["unit"]["product_id"] for row in rows} == {unit["product_id"]}
+
+    nothing = await e2e_client.get(url, params={"product_id": 999_999_999}, headers=headers)
+    assert nothing.status_code == 200, nothing.text
+    assert nothing.json() == []

@@ -2017,8 +2017,13 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   (`sales:read`) y «Últimos documentos fiscales» (`sales_invoices:read`), cada una con su carga, error y vacío;
   pedidos y documentos usan la sucursal operativa del usuario. Pruebas: e2e en `test_sales_order_list.py` y
   `CustomerActivity.test.ts`.
-- [ ] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
+- [x] Paso C2: producto: `GET /inventory/products/{id}/stock`; `product_id` en `/price-lists/{id}/prices`; tarjetas
   de existencias y precios.
+  Existencias por almacén y unidad base (total y disponible, vencimiento más próximo) solo de los almacenes que el
+  usuario ve (sucursales y almacenes asignados), en archivos nuevos (`inventory_product_stock.py`, etc.) para no
+  chocar con la PR del almacén. «Precios vigentes»: precio general de cada lista activa, próximo cambio y margen
+  solo si llega (`sales_costs:read`). Componente `ProductActivity.svelte` + vitest; e2e `test_product_stock.py`
+  y `test_listed_prices_filter_by_product`.
 - [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
 - [ ] Paso C4: navegador y PR.
 

@@ -114,10 +114,11 @@ class PriceListUseCases:
         branch_id: uuid.UUID | None,
         on: date | None,
         with_costs: bool = False,
+        product_id: int | None = None,
     ) -> list[ListedPrice]:
         price_list = await self.get_list(company_id, list_id)
         day = on or today_in_el_salvador()
-        units = await self._repo.sellable_units(company_id, search=search)
+        units = await self._repo.sellable_units(company_id, search=search, product_id=product_id)
         entries = await self._repo.entries(
             company_id, list_id, product_ids={u.product_id for u in units}
         )

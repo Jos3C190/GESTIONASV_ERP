@@ -46,6 +46,7 @@ from app.api.v1.routers import (
     inventory_labels,
     inventory_lots,
     inventory_preparation,
+    inventory_product_stock,
     inventory_putaway_groups,
     inventory_trace,
     inventory_transfers,
@@ -114,6 +115,7 @@ api_router.include_router(branch_product_demand.router, prefix="/api/v1")
 api_router.include_router(locations.router, prefix="/api/v1")
 api_router.include_router(inventory.router, prefix="/api/v1")
 api_router.include_router(inventory_workspace.router, prefix="/api/v1")
+api_router.include_router(inventory_product_stock.router, prefix="/api/v1")
 api_router.include_router(warehouse_receiving.router, prefix="/api/v1")
 api_router.include_router(inventory_adjustments.router, prefix="/api/v1")
 api_router.include_router(inventory_kardex.router, prefix="/api/v1")
