@@ -2159,6 +2159,9 @@ Instrucciones del usuario:
   horizontal»): la fila de categorías tenía la barra oculta y con ratón no se podía desplazar. Ahora muestra flechas
   a los lados cuando hay más categorías, la rueda la mueve a los lados y la categoría elegida se trae a la vista.
   Archivos: `frontend/src/lib/features/pos/SellPanel.svelte` y `sell.test.ts`.
+- [x] Paso DC2c (pedido del usuario: «cuando selecciono un producto en el POS me lleva hasta el top de la
+  página»): al agregar, el foco vuelve al buscador para el lector de códigos y eso subía la página. Ahora usa
+  `focus({ preventScroll: true })`. Archivos: `SellPanel.svelte` y `sell.test.ts`.
 - [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
 
 ## Estado actual

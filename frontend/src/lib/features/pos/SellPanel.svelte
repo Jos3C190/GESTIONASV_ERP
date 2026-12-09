@@ -224,7 +224,8 @@
       ];
     }
     search = '';
-    searchInput?.focus();
+    // El lector de códigos sigue escribiendo en el buscador, pero la página no vuelve arriba.
+    searchInput?.focus({ preventScroll: true });
   }
 
   async function onSearchKey(event: KeyboardEvent) {

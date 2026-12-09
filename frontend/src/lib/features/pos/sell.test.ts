@@ -356,3 +356,14 @@ it('con muchas categorías muestra flechas y la rueda desplaza la fila a los lad
   expect(strip.scrollLeft).toBe(120);
   expect(await screen.findByRole('button', { name: 'Ver categorías anteriores' })).toBeTruthy();
 });
+
+it('al agregar un producto vuelve al buscador sin subir la página', async () => {
+  posSalesApi.preview.mockResolvedValue(preview('0.15'));
+  render(SellPanel, { shift: SHIFT });
+  const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Agregar Pan francés' }));
+
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  focus.mockRestore();
+});
