@@ -2155,6 +2155,10 @@ Instrucciones del usuario:
   `frontend/src/lib/features/sales/combined-discount.ts` con su vitest; se muestra «Real: X %» junto al descuento de
   cada línea en el editor de pedidos y cotizaciones y en el detalle de cotización y de pedido, solo si hay descuento
   global. Verificación: vitest, svelte-check y prueba en el navegador.
+- [x] Paso DC2b (pedido del usuario: «en el POS, con varias categorías, la lista se corta y no tiene scroll
+  horizontal»): la fila de categorías tenía la barra oculta y con ratón no se podía desplazar. Ahora muestra flechas
+  a los lados cuando hay más categorías, la rueda la mueve a los lados y la categoría elegida se trae a la vista.
+  Archivos: `frontend/src/lib/features/pos/SellPanel.svelte` y `sell.test.ts`.
 - [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
 
 ## Estado actual

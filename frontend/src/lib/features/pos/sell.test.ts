@@ -328,3 +328,31 @@ it('escribir 0 en la cantidad quita la línea al terminar', async () => {
   await fireEvent.change(input);
   expect(screen.queryByLabelText('Cantidad de Pan francés')).toBeNull();
 });
+
+it('con muchas categorías muestra flechas y la rueda desplaza la fila a los lados', async () => {
+  posSalesApi.catalog.mockResolvedValue({
+    prices_include_vat: true,
+    items: ['Pan', 'Pasteles', 'Galletas', 'Bebidas'].map((category, index) => ({
+      ...BREAD,
+      inventory_item_id: `item-${index}`,
+      name: `Producto ${index}`,
+      category
+    }))
+  });
+  posSalesApi.preview.mockResolvedValue(preview('0.15'));
+  render(SellPanel, { shift: SHIFT });
+
+  const strip = await screen.findByRole('group', { name: 'Categorías' });
+  Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 300 });
+  Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 900 });
+  strip.scrollBy = vi.fn();
+  await fireEvent.scroll(strip);
+
+  expect(screen.queryByRole('button', { name: 'Ver categorías anteriores' })).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Ver más categorías' }));
+  expect(strip.scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'smooth' });
+
+  await fireEvent.wheel(strip, { deltaY: 120 });
+  expect(strip.scrollLeft).toBe(120);
+  expect(await screen.findByRole('button', { name: 'Ver categorías anteriores' })).toBeTruthy();
+});
