@@ -2060,8 +2060,16 @@ Decisiones:
   Delicias, final Ruta Militar, Puente Cadenas, 2641-4262); las otras tres son direcciones comerciales del
   centro de cada ciudad (no hay listado público).
 - Cada paso tiene su marca `seed.impor_repuestos.<paso>` en `app_meta`; solo corre con `SEED_DEMO_IMPOR=true`
-  y nunca en producción. Usuarios de caja con claves de `SEED_IMPOR_*` o aleatorias; las claves de la demo
-  local quedan fuera del repositorio.
+  y nunca en producción. Todos los usuarios nacen con clave aleatoria; el paso `access` (sin marca, en cada
+  corrida) pone las claves y el PIN del supervisor desde `SEED_IMPOR_CREDENTIALS_FILE`, un JSON fuera del
+  repositorio. Solo toca usuarios de la semilla de Impor.
+- Instrucción del usuario (08/12): dejar las credenciales de los roles de Santa Rosa (cajero, supervisor,
+  administrador, etc.) en un documento, nunca en el chat. Quedó en la carpeta de notas compartidas de la
+  sesión (`CREDENCIALES_DEMO_IMPOR.md`), fuera de git.
+- La casa matriz tiene dos puntos (P001 mostrador, P002 caja): las ventas de mostrador facturan con P001.
+- El servicio de DTE limita a 120 peticiones por minuto: la semilla de ventas espera y reintenta la venta.
+- La vitrina toma la caja más llena; si las ventas ya la abrieron, confirma antes las medidas del resto
+  (regla `split_estimate_requires_verification`).
 - Se prueba en una copia de la base (`erp_impor_ensayo`) con un contenedor desechable; luego se corre en la
   base de desarrollo.
 
@@ -2069,11 +2077,11 @@ Pasos:
 - [x] Paso IR1: empresa, logo, sucursales, departamentos, empleados, usuarios y roles, bodegas y ubicaciones.
 - [x] Paso IR2: catálogo (categorías, marcas, productos con foto), proveedores, emisor DTE, clientes, listas de
   precios y topes de descuento.
-- [ ] Paso IR3: compras de punta a punta (solicitudes, cotizaciones, órdenes, recepción y ubicación) y
+- [x] Paso IR3: compras de punta a punta (solicitudes, cotizaciones, órdenes, recepción y ubicación) y
   existencias en las tiendas.
-- [ ] Paso IR4: un mes de ventas con DTE simulado, cobros y crédito, metas; caja de Santa Rosa con cajero,
+- [x] Paso IR4: un mes de ventas con DTE simulado, cobros y crédito, metas; caja de Santa Rosa con cajero,
   supervisor, vitrina y ventas del día.
-- [ ] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
+- [x] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
 - [ ] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR.
 
 ## Estado actual
@@ -2344,23 +2352,13 @@ Tras cambiar el servicio DTE:
   - Si el login de desarrollo da 500 o una pantalla nueva no aparece, reiniciar `frontend`. Después de
     cambiar `dte-worker`, reiniciarlo.
 
-### Impor Repuestos: dónde quedó (08/12/2026, corte por límite de uso)
+### Impor Repuestos: estado (08/12/2026)
 
-- Rama `feature/impor-repuestos-demo` (worktree `.claude/worktrees/impor-repuestos`). IR1–IR2 en `5d25cfb`.
-- Commit «Paso IR3-IR5 (en curso)»: módulos `seed_impor_repuestos_operations.py` (compras), `_sales.py`, `_pos.py` y `_fleet.py`.
-  - Compras: probado en la copia `erp_impor_ensayo` (21 OC, 20 recepciones, 195 cajas ubicadas).
-  - Ventas: corría sin errores en la copia de ensayo al corte (iba en 10/11); falta ver el final.
-  - POS y flota: escritos, SIN probar. La flota se escribió a ciegas: revisar contra los esquemas de
-    `app/api/v1/routers/fleet.py` (campos de cargas de combustible, órdenes de mantenimiento y `fiscal_document`)
-    y contra `seed_grupo_lorena_fleet.py` antes de correrla.
-- Falta: paso de accesos (contraseñas de los usuarios de Santa Rosa desde un JSON fuera del repo y PIN del
-  supervisor con `PUT /pos/me/pin`); el usuario pidió las credenciales de cajero, supervisor, administrador,
-  etc. de Santa Rosa EN UN DOCUMENTO, nunca en el chat. Luego: enganchar en `seed_data.py` con
-  `SEED_DEMO_IMPOR`, entradas en `.env.example`, pruebas pytest de los datos, corrida completa en ensayo y en
-  la base de desarrollo, PR a develop.
+- IR1–IR5 hechos y probados en la copia `erp_impor_ensayo` (todos los pasos completos: 251 DTE simulados en
+  las 4 sucursales, 5 ventas de caja hoy, 26 cargas de combustible y 3 mantenimientos).
+- En curso IR6: corrida completa en la base de desarrollo, revisión en el navegador y PR a develop.
+- El logo se sirve desde `frontend/static/images/companies/`: la copia local (que corre el frontend de la
+  copia principal) no lo muestra hasta tener esta rama mezclada.
+- Pruebas: `backend/tests/unit/test_seed_impor_repuestos.py`. Correr la semilla a mano:
+  `python -m seed.seed_impor_repuestos [paso ...]` dentro del backend, con `SEED_DEMO_IMPOR=true`.
 - Disco C: lleno (~18 GB de `swap.vhdx` viejos de WSL en `%LOCALAPPDATA%\Temp`): pedir permiso antes de borrar.
-- Resultado de la corrida de ventas en ensayo: terminó, pero las ventas de Santa Rosa (casa matriz) fallan al
-  facturar con 422 `sales_invoice_point_of_sale_required`, porque la casa matriz tiene dos puntos (P001 y P002).
-  Arreglo pendiente: en `Sales.run` de `seed_impor_repuestos_sales.py`, mandar el punto de venta P001 al
-  facturar las ventas de la casa matriz. Las otras sucursales facturaron bien; el paso quedó «incompleto» y se
-  reintenta en la próxima corrida.
