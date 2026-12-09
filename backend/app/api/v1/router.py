@@ -85,6 +85,7 @@ from app.api.v1.routers import (
     sales_quotations,
     sales_receivables,
     sales_tax,
+    supplier_activity,
     supplier_master,
     suppliers,
     tracking,
@@ -156,6 +157,8 @@ api_router.include_router(fiscal.router, prefix="/api/v1")
 api_router.include_router(customers.router, prefix="/api/v1")
 api_router.include_router(product_fiscal.router, prefix="/api/v1")
 api_router.include_router(privacy.router, prefix="/api/v1")
+# Antes de los routers de compras: sus rutas `/{id}` no deben capturar `/suppliers/...`.
+api_router.include_router(supplier_activity.router, prefix="/api/v1")
 api_router.include_router(purchase_orders.router, prefix="/api/v1")
 api_router.include_router(purchases.order_router, prefix="/api/v1")
 api_router.include_router(purchases.router, prefix="/api/v1")

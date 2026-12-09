@@ -2024,7 +2024,12 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   chocar con la PR del almacén. «Precios vigentes»: precio general de cada lista activa, próximo cambio y margen
   solo si llega (`sales_costs:read`). Componente `ProductActivity.svelte` + vitest; e2e `test_product_stock.py`
   y `test_listed_prices_filter_by_product`.
-- [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
+- [x] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
+  Dos resúmenes, cada uno con su permiso: `GET /purchases/suppliers/{id}/summary` (`purchases:read`: compras
+  recibidas, verificadas o cerradas del año por moneda, total y última) y `GET /purchase-orders/suppliers/{id}/summary`
+  (`purchase_orders:read`: abiertas por moneda, total y última). Alcance: `branch_id` o las sucursales del usuario.
+  Router `supplier_activity` registrado antes de los de compras para que `/{id}` no capture la ruta. Componente
+  `SupplierActivity.svelte` con las 5 últimas de cada uno; montos en la moneda del documento.
 - [ ] Paso C4: navegador y PR.
 
 ## Estado actual
