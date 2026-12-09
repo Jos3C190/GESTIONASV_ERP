@@ -2135,6 +2135,28 @@ Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge co
   de `features/branches/warehouse-capacity.ts`. Sin permiso, la grilla de KPIs pasa a 4 columnas.
 - [x] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
 
+## Descuento real combinado y demanda de traslados de la matriz (pedido del usuario, 09/12/2026)
+
+Rama `feature/effective-discount-transfer-demand` (worktree `.claude/worktrees/effective-discount`), una PR a develop.
+
+Instrucciones del usuario:
+
+- «Mostrar al vendedor el descuento efectivo combinado de cada línea (por ejemplo, 14.5 % real), para que no lo
+  confunda con la suma. Hazlo.» Los descuentos de línea y global se aplican en cascada, no se suman.
+- «¿Por qué la propia matriz me está pidiendo un traslado de abastecimiento a la matriz?» En Traslados →
+  Abastecimiento aparecen solicitudes de compra de la sucursal dueña de la bodega central. El backend rechaza un
+  traslado dentro de la misma sucursal (`transfer_same_branch`), así que esa demanda nunca se puede atender: se
+  cubre con compra, no con traslado.
+
+- [x] Paso DC1: la demanda de traslados excluye las solicitudes de la sucursal que tiene la bodega central activa.
+  Archivo: `backend/app/infrastructure/repositories/inventory_transfer_repository.py` (`list_demand`). Prueba en
+  `backend/tests/` con una solicitud de la matriz y otra de una sucursal. Verificación: pytest de traslados.
+- [ ] Paso DC2: función `combinedDiscountPercent` (precio de lista, precio unitario, descuento de línea y global) en
+  `frontend/src/lib/features/sales/combined-discount.ts` con su vitest; se muestra «Real: X %» junto al descuento de
+  cada línea en el editor de pedidos y cotizaciones y en el detalle de cotización y de pedido, solo si hay descuento
+  global. Verificación: vitest, svelte-check y prueba en el navegador.
+- [ ] Paso DC3: lint, pruebas, PR a develop y merge con los checks propios en verde.
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.

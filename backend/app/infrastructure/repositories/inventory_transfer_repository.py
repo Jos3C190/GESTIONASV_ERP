@@ -3445,6 +3445,17 @@ class SqlAlchemyInventoryTransferRepository:
                 Branch.is_active.is_(True),
                 Branch.operational_status == "active",
                 Branch.deleted_at.is_(None),
+                # La sucursal que tiene la bodega central no se abastece por traslado (sería un
+                # traslado dentro de la misma sucursal): sus solicitudes se cubren con compras.
+                ~select(Warehouse.id)
+                .where(
+                    Warehouse.company_id == PurchaseRequestModel.company_id,
+                    Warehouse.branch_id == PurchaseRequestModel.branch_id,
+                    Warehouse.is_central.is_(True),
+                    Warehouse.is_active.is_(True),
+                    Warehouse.deleted_at.is_(None),
+                )
+                .exists(),
             )
         )
         if branch_id is not None:
