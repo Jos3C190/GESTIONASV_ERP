@@ -22,16 +22,6 @@ export interface WarehouseImage {
   caption: string;
   public_id?: string;
 }
-export interface WarehouseProduct {
-  sku: string;
-  name: string;
-  category: string;
-  quantity: number;
-  unit: string;
-  minStock: number;
-  maxStock: number;
-  expiryDate: string | null;
-}
 export interface WarehouseMovement {
   id: string;
   date: string;
@@ -65,7 +55,6 @@ export interface Warehouse {
   length: number;
   width: number;
   shelvesTotal: number;
-  shelvesOccupied: number | null;
   certifiedMaxWeightKg: number | null;
   operationalMaxWeightKg: number | null;
   certifiedUsableVolumeM3: number | null;
@@ -77,33 +66,18 @@ export interface Warehouse {
   usableLengthM: number | null;
   usableWidthM: number | null;
   usableHeightM: number | null;
-  products: number | null;
   manager: string;
   managerEmployeeId?: string | null;
   managerInitials: string;
-  operators: number;
   shifts: ('mañana' | 'tarde' | 'noche')[];
-  totalSKUs: number;
-  topCategories: string[];
-  lowStockItems: number;
-  expiringItems: number;
-  inventoryValue: number;
-  inventoryTurnover: number;
-  lastMovement: string;
-  inboundThisMonth: number;
-  outboundThisMonth: number;
-  dailyMovementsAvg: number;
-  trend?: number[];
-  recentMovements: WarehouseMovement[];
-  topProducts: WarehouseProduct[];
   cameras: number;
-  accessControl: AccessControlType;
+  accessControl: AccessControlType | null;
   hasAlarm: boolean;
   fireSystem: string[];
   lastSecurityAudit: string;
   temperatureRange: string;
   humidityRange: string;
-  cooling: CoolingType;
+  cooling: CoolingType | null;
   hasVentilation: boolean;
   lastMaintenance: string;
   nextMaintenance: string;

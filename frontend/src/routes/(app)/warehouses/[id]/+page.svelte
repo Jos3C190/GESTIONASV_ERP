@@ -19,6 +19,14 @@
   import HandlingUnitsPanel from '#lib/features/inventory/components/HandlingUnitsPanel.svelte';
   import MovementDetailsModal from '#lib/features/inventory/components/MovementDetailsModal.svelte';
   import WarehouseCapacityGroupsSummary from '#lib/features/warehouses/components/WarehouseCapacityGroupsSummary.svelte';
+  import WarehouseInventoryOverview from '#lib/features/warehouses/components/WarehouseInventoryOverview.svelte';
+  import {
+    getWarehouseInventorySummary,
+    valuationNote,
+    type WarehouseInventorySummary
+  } from '#lib/features/warehouses/inventory-summary.ts';
+  import { formatMoney } from '#lib/features/sales/quotation-labels.ts';
+  import { formatWarehouseDate, warehouseEnumLabel } from '#lib/features/warehouses/labels.ts';
   import { permissions } from '#lib/stores/permissions.svelte.ts';
   import { company } from '#lib/stores/company.svelte.ts';
   import { branch } from '#lib/stores/branch.svelte.ts';
@@ -48,6 +56,11 @@
   let selectedMovement = $state<InventoryMovementHistory | null>(null);
   let movementsLoading = $state(false);
   let movementsError = $state<string | null>(null);
+  let summary = $state<WarehouseInventorySummary | null>(null);
+  let summaryLoading = $state(false);
+  let summaryError = $state<string | null>(null);
+  let summaryGeneration = 0;
+  let recentMovements = $derived(movementHistory.map(mapHistoryMovement));
 
   // A branch warehouse can start a transfer only when the company enabled a branch route.
   let branchRoutesEnabled = $state(false);
@@ -92,17 +105,15 @@
     capacityError = null;
     movementHistory = [];
     movementsError = null;
+    summary = null;
+    summaryError = null;
     try {
-      const loadedWarehouse = await getWarehouse(warehouseId);
-      warehouse = loadedWarehouse;
+      warehouse = await getWarehouse(warehouseId);
       if (canReadInventory) {
+        void loadSummary(warehouseId);
         movementsLoading = true;
         try {
           movementHistory = await inventoryApi.listWarehouseMovements(warehouseId, 10);
-          warehouse = {
-            ...loadedWarehouse,
-            recentMovements: movementHistory.map(mapHistoryMovement)
-          };
         } catch (err) {
           movementsError =
             err instanceof HttpError
@@ -130,6 +141,24 @@
     }
   }
 
+  async function loadSummary(id: string) {
+    const current = ++summaryGeneration;
+    summaryLoading = true;
+    summaryError = null;
+    try {
+      const data = await getWarehouseInventorySummary(id);
+      if (current === summaryGeneration) summary = data;
+    } catch (err) {
+      if (current === summaryGeneration) {
+        summary = null;
+        summaryError =
+          err instanceof Error ? err.message : 'No se pudo cargar el inventario del almacén.';
+      }
+    } finally {
+      if (current === summaryGeneration) summaryLoading = false;
+    }
+  }
+
   $effect(() => {
     void permissions.hasPermission('inventory:capacity');
     void permissions.hasPermission('inventory:read');
@@ -137,9 +166,10 @@
   });
 
   // === Métricas calculadas ===
-  let shelvesOccupiedPct = $derived(
-    warehouse && warehouse.shelvesTotal > 0 && warehouse.shelvesOccupied != null
-      ? Math.round((warehouse.shelvesOccupied / warehouse.shelvesTotal) * 100)
+  let canReadInventory = $derived(permissions.hasPermission('inventory:read'));
+  let locationsOccupiedPct = $derived(
+    summary && summary.activeLocations > 0
+      ? Math.round((summary.occupiedLocations / summary.activeLocations) * 100)
       : null
   );
 
@@ -163,10 +193,6 @@
   function fmt(value: string | number | null | undefined, suffix = ''): string {
     if (value === null || value === undefined || value === '' || value === 0) return '—';
     return typeof value === 'number' ? value.toLocaleString() + suffix : value;
-  }
-  function fmtMoney(value: number): string {
-    if (!value) return '—';
-    return `$${value.toLocaleString()}`;
   }
 
   function capacityVariant(status: CapacityStatus): 'success' | 'warning' | 'danger' | 'neutral' {
@@ -222,16 +248,6 @@
 
   function closeMovementDetails() {
     selectedMovement = null;
-  }
-
-  function stockStatus(
-    qty: number,
-    min: number,
-    max: number
-  ): { label: string; color: string; bg: string } {
-    if (qty <= min) return { label: 'Bajo', color: 'text-danger', bg: 'bg-danger/10' };
-    if (qty >= max * 0.9) return { label: 'Alto', color: 'text-warning', bg: 'bg-warning/10' };
-    return { label: 'Normal', color: 'text-success', bg: 'bg-success/10' };
   }
 </script>
 
@@ -598,25 +614,30 @@
               stroke-linecap="round"
               stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m7 14 4-4 4 4 6-6" /></svg
             >
-            Movimiento reciente
+            Movimientos del mes
           </p>
-          {#if movementsLoading}
-            <p class="text-xs text-foreground-subtle">Cargando historial...</p>
-          {:else if movementHistory.length > 0}
+          {#if !canReadInventory}
+            <p class="text-xs text-foreground-subtle">Historial restringido por permisos.</p>
+          {:else if summaryLoading}
+            <div class="h-6 w-28 rounded skeleton"></div>
+            <div class="mt-2 h-3 w-36 rounded skeleton"></div>
+          {:else if summary}
             <p class="font-mono text-xl font-bold tabular-nums text-foreground">
-              {movementHistory.length} <span class="text-xs font-normal">recientes</span>
+              <span class="text-success">↓{summary.incomingMonth}</span>
+              <span class="ml-1 text-danger">↑{summary.outgoingMonth}</span>
             </p>
             <p class="mt-1 text-[10.5px] text-foreground-subtle">
+              Entradas y salidas · {summary.dailyMovementsAvg.toLocaleString('es-SV', {
+                maximumFractionDigits: 1
+              })} por día (30 días)
+            </p>
+            <p class="mt-0.5 text-[10.5px] text-foreground-subtle">
               Último: <span class="font-medium text-foreground"
                 >{movementHistory[0] ? formatMovementDate(movementHistory[0].posted_at) : '—'}</span
               >
             </p>
-          {:else if movementsError}
-            <p class="text-xs text-danger">No se pudo leer el historial.</p>
-          {:else if !permissions.hasPermission('inventory:read')}
-            <p class="text-xs text-foreground-subtle">Historial restringido por permisos.</p>
           {:else}
-            <p class="text-xs text-foreground-subtle">Sin movimientos registrados.</p>
+            <p class="text-xs text-danger">{summaryError ?? 'No se pudo leer el historial.'}</p>
           {/if}
         </Card>
 
@@ -640,15 +661,32 @@
             >
             Valor inventario
           </p>
-          <p class="font-mono text-2xl font-bold tabular-nums text-foreground leading-none">
-            {fmtMoney(warehouse.inventoryValue)}
-          </p>
-          <p class="mt-1 text-[10.5px] text-foreground-subtle">
-            {fmt(warehouse.totalSKUs)} SKUs · rotación
-            {warehouse.inventoryTurnover > 0
-              ? `${warehouse.inventoryTurnover.toFixed(1)}x/año`
-              : 'no calculada'}
-          </p>
+          {#if !canReadInventory}
+            <p class="text-xs text-foreground-subtle">Inventario restringido por permisos.</p>
+          {:else if summaryLoading}
+            <div class="h-7 w-32 rounded skeleton"></div>
+            <div class="mt-2 h-3 w-40 rounded skeleton"></div>
+          {:else if summary}
+            {#if summary.valuationStatus === 'visible'}
+              <p class="font-mono text-2xl font-bold tabular-nums text-foreground leading-none">
+                {formatMoney(summary.inventoryValue)}
+              </p>
+            {:else}
+              <p class="text-sm font-medium text-foreground-muted">
+                {valuationNote(summary.valuationStatus)}
+              </p>
+            {/if}
+            <p class="mt-1 text-[10.5px] text-foreground-subtle">
+              {summary.skuCount.toLocaleString('es-SV')} SKU{summary.skuCount === 1 ? '' : 's'}
+              {#if summary.valuationStatus === 'visible'}
+                · rotación {summary.turnover12m != null
+                  ? `${summary.turnover12m.toLocaleString('es-SV', { maximumFractionDigits: 2 })} veces/año`
+                  : 'sin datos'}
+              {/if}
+            </p>
+          {:else}
+            <p class="text-xs text-danger">{summaryError ?? 'No se pudo leer el inventario.'}</p>
+          {/if}
         </Card>
       </div>
     </div>
@@ -673,8 +711,8 @@
             canViewLocations={permissions.hasPermission('locations.view')}
           />
 
-          <!-- Ocupación de estantes -->
-          {#if warehouse.shelvesTotal > 0 && warehouse.shelvesOccupied != null}
+          <!-- Ubicaciones con existencia -->
+          {#if summary && summary.activeLocations > 0}
             <Card class="p-6">
               <h3 class="mb-4 text-sm font-semibold text-foreground flex items-center gap-2">
                 <svg
@@ -699,28 +737,24 @@
                     y2="12"
                   /><line x1="3" y1="18" x2="3.01" y2="18" /></svg
                 >
-                Ocupación de estantes
+                Ubicaciones con existencia
               </h3>
               <div
                 class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-foreground-subtle mb-2"
               >
-                <span>{warehouse.shelvesOccupied} ocupados de {warehouse.shelvesTotal} totales</span
+                <span
+                  >{summary.occupiedLocations} de {summary.activeLocations} ubicaciones activas</span
                 >
-                <span class="font-mono text-foreground">{shelvesOccupiedPct ?? '—'}%</span>
+                <span class="font-mono text-foreground">{locationsOccupiedPct ?? 0} %</span>
               </div>
               <div class="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                 <div
-                  class="h-full rounded-full transition-all duration-500"
-                  style="width: {shelvesOccupiedPct ?? 0}%; background: {(shelvesOccupiedPct ??
-                    0) >= 90
-                    ? 'rgb(var(--danger))'
-                    : (shelvesOccupiedPct ?? 0) >= 70
-                      ? 'rgb(var(--warning))'
-                      : 'rgb(var(--success))'};"
+                  class="h-full rounded-full bg-primary transition-all duration-500"
+                  style="width: {locationsOccupiedPct ?? 0}%;"
                 ></div>
               </div>
               <p class="mt-2 text-[11px] text-foreground-muted">
-                {warehouse.shelvesTotal - warehouse.shelvesOccupied} estantes disponibles para asignación
+                {summary.activeLocations - summary.occupiedLocations} ubicaciones activas sin existencia
               </p>
             </Card>
           {/if}
@@ -751,23 +785,24 @@
                 Alertas operativas
               </h3>
               <ul class="space-y-2.5 text-[12.5px]">
-                {#if warehouse.lowStockItems > 0}
+                {#if summary && summary.expired > 0}
                   <li class="flex items-start gap-2.5">
                     <span
-                      class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-warning/15 text-warning text-[10px] font-bold"
+                      class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-danger/15 text-danger text-[10px] font-bold"
                       >!</span
                     >
                     <div>
                       <p class="font-medium text-foreground">
-                        {warehouse.lowStockItems} producto(s) bajo stock mínimo
+                        {summary.expired}
+                        {summary.expired === 1 ? 'producto vencido' : 'productos vencidos'} con existencia
                       </p>
                       <p class="text-[11px] text-foreground-muted">
-                        Revisar reposición en panel de inventario
+                        Retíralos de la venta y registra el ajuste.
                       </p>
                     </div>
                   </li>
                 {/if}
-                {#if warehouse.expiringItems > 0}
+                {#if summary && summary.expiringSoon > 0}
                   <li class="flex items-start gap-2.5">
                     <span
                       class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-warning/15 text-warning text-[10px] font-bold"
@@ -775,9 +810,13 @@
                     >
                     <div>
                       <p class="font-medium text-foreground">
-                        {warehouse.expiringItems} producto(s) próximos a vencer
+                        {summary.expiringSoon}
+                        {summary.expiringSoon === 1 ? 'producto vence' : 'productos vencen'} en
+                        {summary.expiryWindowDays} días o menos
                       </p>
-                      <p class="text-[11px] text-foreground-muted">Revisar fechas de caducidad</p>
+                      <p class="text-[11px] text-foreground-muted">
+                        Revisa sus fechas en la pestaña Inventario.
+                      </p>
                     </div>
                   </li>
                 {/if}
@@ -809,23 +848,7 @@
                     </p>
                   </div>
                 </li>
-                {#if shelvesOccupiedPct != null && warehouse.shelvesTotal > 0 && shelvesOccupiedPct < 30 && warehouse.status === 'active'}
-                  <li class="flex items-start gap-2.5">
-                    <span
-                      class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary/15 text-primary text-[10px] font-bold"
-                      >i</span
-                    >
-                    <div>
-                      <p class="font-medium text-foreground">
-                        Baja utilización de estantes ({shelvesOccupiedPct}%)
-                      </p>
-                      <p class="text-[11px] text-foreground-muted">
-                        Oportunidad de consolidación con otro almacén
-                      </p>
-                    </div>
-                  </li>
-                {/if}
-                {#if warehouse.lowStockItems === 0 && warehouse.expiringItems === 0 && !(shelvesOccupiedPct != null && warehouse.shelvesTotal > 0 && shelvesOccupiedPct < 30 && warehouse.status === 'active')}
+                {#if summary && summary.expired === 0 && summary.expiringSoon === 0}
                   <li class="flex items-center gap-2.5 text-foreground-muted">
                     <svg
                       width="14"
@@ -889,15 +912,17 @@
                 </li>
                 <li class="flex items-center justify-between">
                   <span class="text-foreground-muted">Control de acceso</span>
-                  <span class="text-foreground capitalize"
-                    >{warehouse.accessControl.replace('_', ' ')}</span
+                  <span class="text-foreground"
+                    >{warehouseEnumLabel('access_control', warehouse.accessControl)}</span
                   >
                 </li>
                 <li class="flex items-center justify-between">
-                  <span class="text-foreground-muted">Personal</span>
-                  <span class="font-mono text-foreground"
-                    >{warehouse.operators} operarios ({warehouse.shifts.length} turnos)</span
-                  >
+                  <span class="text-foreground-muted">Usuarios con movimientos (30 días)</span>
+                  <span class="font-mono text-foreground">{summary?.activeUsers30d ?? '—'}</span>
+                </li>
+                <li class="flex items-center justify-between">
+                  <span class="text-foreground-muted">Turnos operativos</span>
+                  <span class="font-mono text-foreground">{warehouse.shifts.length}</span>
                 </li>
                 <li class="flex items-center justify-between">
                   <span class="text-foreground-muted">Certificaciones</span>
@@ -916,43 +941,14 @@
           aria-labelledby="tab-inventario"
           class="space-y-5"
         >
-          <!-- Resumen inventario: KPIs -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="rounded-lg border border-border bg-surface-muted/40 p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Total SKUs
-              </p>
-              <p class="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-                {fmt(warehouse.totalSKUs)}
-              </p>
-            </div>
-            <div class="rounded-lg border border-border bg-warning/10 p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Bajo stock
-              </p>
-              <p class="font-mono text-xl font-bold tabular-nums text-warning mt-1">
-                {fmt(warehouse.lowStockItems)}
-              </p>
-            </div>
-            <div class="rounded-lg border border-border bg-primary/10 p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Por vencer
-              </p>
-              <p class="font-mono text-xl font-bold tabular-nums text-primary mt-1">
-                {fmt(warehouse.expiringItems)}
-              </p>
-            </div>
-            <div class="rounded-lg border border-border bg-success/10 p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-                Rotación
-              </p>
-              <p class="font-mono text-xl font-bold tabular-nums text-success mt-1">
-                {warehouse.inventoryTurnover > 0
-                  ? `${warehouse.inventoryTurnover.toFixed(1)}x/año`
-                  : '—'}
-              </p>
-            </div>
-          </div>
+          {#if canReadInventory}
+            <WarehouseInventoryOverview
+              {summary}
+              loading={summaryLoading}
+              error={summaryError}
+              onRetry={() => void loadSummary(warehouse!.id)}
+            />
+          {/if}
 
           {#if permissions.hasPermission('inventory:read')}
             <HandlingUnitsPanel
@@ -970,7 +966,9 @@
                 warehouse.status === 'active' &&
                 warehouse.storageEligible &&
                 permissions.hasPermission('inventory:move')}
-              transferLabel={warehouse.isCentral ? 'Trasladar a sucursal' : 'Trasladar a otra bodega'}
+              transferLabel={warehouse.isCentral
+                ? 'Trasladar a sucursal'
+                : 'Trasladar a otra bodega'}
               transferHint={warehouse.isCentral
                 ? 'Desde la bodega madre puedes trasladar unidades completas a una bodega de sucursal.'
                 : 'Puedes trasladar unidades completas a otra bodega según las rutas que tu empresa habilitó.'}
@@ -984,104 +982,8 @@
             </Card>
           {/if}
 
-          <!-- Top categorías -->
-          {#if warehouse.topCategories.length > 0}
-            <Card class="p-6">
-              <h3 class="mb-3 text-sm font-semibold text-foreground flex items-center gap-2">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="text-foreground-subtle"
-                  ><path
-                    d="M20 7l-8-4-8 4m16 0v10l-8 4m8-14L12 11M4 7v10l8 4m0-14L4 7m8 4v10"
-                  /></svg
-                >
-                Top categorías
-              </h3>
-              <div class="flex flex-wrap gap-1.5">
-                {#each warehouse.topCategories as cat, i (cat)}
-                  <span
-                    class="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-muted/40 px-2.5 py-1 text-[12px] font-medium text-foreground"
-                  >
-                    <span
-                      class="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
-                      >{i + 1}</span
-                    >
-                    {cat}
-                  </span>
-                {/each}
-              </div>
-            </Card>
-          {/if}
-
-          <!-- Top productos -->
-          {#if warehouse.topProducts.length > 0}
-            <Card class="p-6">
-              <h3 class="mb-4 text-sm font-semibold text-foreground flex items-center gap-2">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="text-foreground-subtle"
-                  ><polyline points="3 6 5 6 21 6" /><path
-                    d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-                  /></svg
-                >
-                Top productos
-              </h3>
-              <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-xs">
-                  <thead class="bg-surface-muted/50 border-b border-border">
-                    <tr>
-                      <th class="px-3 py-2 text-left font-semibold text-foreground">SKU</th>
-                      <th class="px-3 py-2 text-left font-semibold text-foreground">Producto</th>
-                      <th class="px-3 py-2 text-left font-semibold text-foreground">Categoría</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Cantidad</th>
-                      <th class="px-3 py-2 text-center font-semibold text-foreground">Estado</th>
-                      <th class="px-3 py-2 text-right font-semibold text-foreground">Vence</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-border">
-                    {#each warehouse.topProducts as p (p.sku)}
-                      {@const status = stockStatus(p.quantity, p.minStock, p.maxStock)}
-                      <tr class="hover:bg-surface-muted/30">
-                        <td class="px-3 py-2 font-mono text-foreground">{p.sku}</td>
-                        <td class="px-3 py-2 text-foreground">{p.name}</td>
-                        <td class="px-3 py-2 text-foreground-muted">{p.category}</td>
-                        <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground">
-                          {p.quantity.toLocaleString()}
-                          <span class="text-foreground-muted">{p.unit}</span>
-                        </td>
-                        <td class="px-3 py-2 text-center">
-                          <span
-                            class="inline-flex items-center rounded-md {status.bg} px-1.5 py-0.5 text-[10.5px] font-semibold {status.color}"
-                            >{status.label}</span
-                          >
-                        </td>
-                        <td class="px-3 py-2 text-right font-mono text-foreground-muted"
-                          >{p.expiryDate ?? '—'}</td
-                        >
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          {/if}
-
           <!-- Movimientos recientes -->
-          {#if warehouse.recentMovements.length > 0}
+          {#if recentMovements.length > 0}
             <Card class="p-6">
               <h3 class="mb-4 text-sm font-semibold text-foreground flex items-center gap-2">
                 <svg
@@ -1099,7 +1001,7 @@
                 Movimientos recientes
               </h3>
               <ul class="space-y-2">
-                {#each warehouse.recentMovements as m (m.id)}
+                {#each recentMovements as m (m.id)}
                   {@const mt = movementTypeLabel(m.type)}
                   <li
                     class="flex items-center gap-3 rounded-lg border border-border bg-surface-muted/20 p-3 hover:bg-surface-muted/40 transition-colors"
@@ -1189,7 +1091,10 @@
             {:else}
               <ul class="space-y-2">
                 {#each movementHistory as movement (movement.id)}
-                  {@const movementStyle = movementTypeLabel(movement.movement_type, movement.source_reference)}
+                  {@const movementStyle = movementTypeLabel(
+                    movement.movement_type,
+                    movement.source_reference
+                  )}
                   <li
                     class="flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/20 p-3 sm:flex-row sm:items-center"
                   >
@@ -1298,9 +1203,11 @@
               <div>
                 <div class="flex items-baseline gap-2 mb-3">
                   <span class="font-mono text-3xl font-bold tabular-nums text-foreground"
-                    >{warehouse.operators}</span
+                    >{summary?.activeUsers30d ?? '—'}</span
                   >
-                  <span class="text-sm text-foreground-muted">operarios asignados</span>
+                  <span class="text-sm text-foreground-muted"
+                    >usuarios con movimientos (30 días)</span
+                  >
                 </div>
                 <p class="text-xs text-foreground-muted">
                   Cobertura de {warehouse.shifts.length}
@@ -1422,8 +1329,8 @@
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <dt class="text-foreground-muted">Sistema de climatización</dt>
-                  <dd class="text-foreground text-right capitalize">
-                    {fmt(warehouse.cooling.replace('_', ' '))}
+                  <dd class="text-foreground text-right">
+                    {warehouseEnumLabel('cooling', warehouse.cooling)}
                   </dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
@@ -1472,12 +1379,14 @@
               <dl class="space-y-3 text-sm">
                 <div class="flex items-center justify-between gap-2">
                   <dt class="text-foreground-muted">Último mantenimiento</dt>
-                  <dd class="text-foreground text-right">{fmt(warehouse.lastMaintenance)}</dd>
+                  <dd class="text-foreground text-right">
+                    {formatWarehouseDate(warehouse.lastMaintenance)}
+                  </dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <dt class="text-foreground-muted">Próximo mantenimiento</dt>
                   <dd class="font-mono text-foreground text-right">
-                    {fmt(warehouse.nextMaintenance)}
+                    {formatWarehouseDate(warehouse.nextMaintenance)}
                   </dd>
                 </div>
                 {#if warehouse.maintenanceNotes}
@@ -1546,8 +1455,8 @@
                     >
                   </div>
                   <div>
-                    <p class="text-sm font-semibold text-foreground capitalize">
-                      {warehouse.accessControl.replace('_', ' ')}
+                    <p class="text-sm font-semibold text-foreground">
+                      {warehouseEnumLabel('access_control', warehouse.accessControl)}
                     </p>
                     <p class="text-[10.5px] text-foreground-muted">Sistema principal de acceso</p>
                   </div>
@@ -1619,7 +1528,7 @@
                       {warehouse.hasAlarm ? 'Sistema activo' : 'Sin sistema de alarma'}
                     </p>
                     <p class="text-[10.5px] text-foreground-muted">
-                      Última auditoría: {fmt(warehouse.lastSecurityAudit)}
+                      Última auditoría: {formatWarehouseDate(warehouse.lastSecurityAudit)}
                     </p>
                   </div>
                 </div>
@@ -1695,7 +1604,9 @@
                       {warehouse.sanitaryPermit}
                     </p>
                     <p class="mt-1 text-[11px] text-foreground-muted">
-                      Vence: <span class="font-mono">{fmt(warehouse.sanitaryPermitExpiry)}</span>
+                      Vence: <span class="font-mono"
+                        >{formatWarehouseDate(warehouse.sanitaryPermitExpiry)}</span
+                      >
                     </p>
                   </div>
                 {:else}
@@ -1711,7 +1622,7 @@
                 </p>
                 <div class="rounded-lg border border-border bg-surface-muted/30 p-3">
                   <p class="text-sm font-semibold text-foreground">
-                    {fmt(warehouse.lastInspection)}
+                    {formatWarehouseDate(warehouse.lastInspection)}
                   </p>
                   <p class="mt-1 text-[11px] text-foreground-muted">
                     Inspección física y documental
@@ -1779,11 +1690,15 @@
               </div>
               <div class="flex items-center justify-between gap-2">
                 <dt class="text-foreground-muted">Creado</dt>
-                <dd class="text-foreground text-right">{fmt(warehouse.createdAt)}</dd>
+                <dd class="text-foreground text-right">
+                  {formatWarehouseDate(warehouse.createdAt)}
+                </dd>
               </div>
               <div class="flex items-center justify-between gap-2">
                 <dt class="text-foreground-muted">Última actualización</dt>
-                <dd class="text-foreground text-right">{fmt(warehouse.updatedAt)}</dd>
+                <dd class="text-foreground text-right">
+                  {formatWarehouseDate(warehouse.updatedAt)}
+                </dd>
               </div>
             </dl>
           </Card>

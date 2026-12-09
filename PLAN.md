@@ -2002,13 +2002,24 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   Revisado en 5173 (superadmin): lista con KPI y columna, panel con serie diaria, detalle de Roosevelt con ventas y «Bodega de tienda San Miguel» en capacidad; claro, oscuro y teléfono. Ajustes: sin `capitalize` en etiquetas, «Zona» no se repite, venta del mes visible en el teléfono. Sin permiso: cubierto por `BranchTable.test.ts` (no se probó con otro usuario: el usuario inicia sesión).
 
 ### Bloque W — `feature/warehouse-inventory-summary`
-- [ ] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
+- [x] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
   categorías y productos principales, movimientos del mes, usuarios 30 días, valor y rotación 12 meses solo con
   `inventory:valuation`) + e2e.
-- [ ] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front.
-- [ ] Paso W3: `inventoryApi.getInventorySummary` + vitest.
-- [ ] Paso W4: detalle `/warehouses/[id]` reconectado (componentes nuevos en `features/warehouses/components/`).
-- [ ] Paso W5: navegador y PR.
+- [x] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front (también sin `shelvesOccupied`,
+  `products` ni `operators`, que nunca tuvieron fuente).
+- [x] Paso W3: servicio en `features/warehouses/inventory-summary.ts` (no en `inventoryApi`) + vitest.
+- [x] Paso W4: detalle `/warehouses/[id]` reconectado: tarjetas de valor y movimientos del mes, alertas de
+  vencidos/por vencer, «Ubicaciones con existencia», usuarios con movimientos (30 días) y pestaña Inventario en
+  `WarehouseInventoryOverview.svelte`; control de acceso y climatización con etiquetas y sin valores por defecto
+  inventados (`features/warehouses/labels.ts`), fechas en DD/MM/YYYY. Commits: WIP `2a4aa5a` (guardado por la
+  pausa de la demo) + el de este paso.
+- [x] Paso W5: navegador y PR.
+  Revisado en 5173 (superadmin): Bodega Central ($15,969.55, 15 SKUs, rotación 0.2), Bodega de tienda San Miguel
+  ($522.85, 11 SKUs) y Jiquilisco (vacío); claro, oscuro y teléfono. Ajustes: rotación con dos decimales (San
+  Miguel daba 0.03 y se veía «0»), indicadores en cero sin color de alerta, título «Productos con mayor valor»
+  cuando se ordena por valor, y la tabla de productos cabe en el teléfono (SKU y vencimiento bajo el nombre;
+  `min-w-0` anula el `min-width: 44rem` global de las tablas desplazables). Sin `inventory:valuation`: cubierto
+  por `WarehouseInventoryOverview.test.ts` y el e2e (no se probó con otro usuario).
 
 ### Bloque C — `feature/entity-detail-activity`
 - [ ] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
@@ -2020,7 +2031,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Rama en curso: `feature/branches-sales-capacity`.
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Bloque W en PR a develop desde `feature/warehouse-inventory-summary`; sigue el bloque C (`feature/entity-detail-activity`).
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:
