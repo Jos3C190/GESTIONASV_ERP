@@ -2029,6 +2029,29 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 - [ ] Paso C3: proveedor: resumen de compras y órdenes; tarjetas recientes.
 - [ ] Paso C4: navegador y PR.
 
+## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
+
+Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge con los checks propios en verde.
+
+- [ ] Paso L1: «Configuración» sin página en desarrollo (C1). Quitar la entrada del menú `Sistema` en
+  `frontend/src/lib/navigation.ts`, el ítem deshabilitado «Configuración» del menú de usuario
+  (`lib/components/ui/UserMenu.svelte`), la ruta `routes/(app)/placeholder` y su manejo en `Sidebar.svelte` y
+  `stores/route-titles.ts`. Pruebas: `navigation.test.ts` (ninguna entrada lleva a `/placeholder`) y
+  `tests/unit/UserMenu.test.ts`.
+- [ ] Paso L2: KPIs del dashboard sin variación ni tendencia inventadas (C2). `KpiCard` con `change` y
+  `sparkline` opcionales (sin ellos no dibuja insignia ni línea). Usuarios, empleados y almacenes solo muestran
+  el valor. «Eventos hoy» usa la serie real de la bitácora: tendencia de 14 días y variación contra el promedio
+  de los 7 días anteriores (oculta si ese promedio es 0). Quitar el comentario «MOCK_DATA». Backend: el día de
+  «Eventos hoy» y de la serie se corta en America/El_Salvador (hoy usa UTC). Pruebas: vitest de `KpiCard` y del
+  cálculo; e2e del corte de día.
+- [ ] Paso L3: ocupación real de almacenes (B6). Backend `GET /inventory/capacity/network-summary?branch_id=`
+  (`inventory:capacity`, mismo alcance que `/warehouses`): reúne `capacity_summary` de los almacenes elegibles
+  y devuelve cuántos tienen medición completa, ocupación proyectada de la red (suma de proyectado ÷ suma de
+  límite operativo, peso y volumen, el mayor) y el almacén más lleno. Front: KPI «Ocupación real» con ese dato y,
+  en cada tarjeta, la ocupación de su `capacity-summary`; sin el permiso no se muestran ni se consultan. E2e y
+  vitest.
+- [ ] Paso L4: navegador (dashboard, menú, lista de almacenes; claro/oscuro/teléfono) y PR.
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Bloque W en PR a develop desde `feature/warehouse-inventory-summary`; sigue el bloque C (`feature/entity-detail-activity`).
