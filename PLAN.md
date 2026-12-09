@@ -2359,3 +2359,8 @@ Tras cambiar el servicio DTE:
   `SEED_DEMO_IMPOR`, entradas en `.env.example`, pruebas pytest de los datos, corrida completa en ensayo y en
   la base de desarrollo, PR a develop.
 - Disco C: lleno (~18 GB de `swap.vhdx` viejos de WSL en `%LOCALAPPDATA%\Temp`): pedir permiso antes de borrar.
+- Resultado de la corrida de ventas en ensayo: terminó, pero las ventas de Santa Rosa (casa matriz) fallan al
+  facturar con 422 `sales_invoice_point_of_sale_required`, porque la casa matriz tiene dos puntos (P001 y P002).
+  Arreglo pendiente: en `Sales.run` de `seed_impor_repuestos_sales.py`, mandar el punto de venta P001 al
+  facturar las ventas de la casa matriz. Las otras sucursales facturaron bien; el paso quedó «incompleto» y se
+  reintenta en la próxima corrida.
