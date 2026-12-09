@@ -2005,9 +2005,14 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 - [x] Paso W1: `GET /inventory/warehouses/{id}/inventory-summary` (SKUs, ubicaciones, por vencer/vencidos,
   categorías y productos principales, movimientos del mes, usuarios 30 días, valor y rotación 12 meses solo con
   `inventory:valuation`) + e2e.
-- [ ] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front.
-- [ ] Paso W3: `inventoryApi.getInventorySummary` + vitest.
-- [ ] Paso W4: detalle `/warehouses/[id]` reconectado (componentes nuevos en `features/warehouses/components/`).
+- [x] Paso W2: `_warehouses_out` sin ceros fijos; tipo y mapeador del front (también sin `shelvesOccupied`,
+  `products` ni `operators`, que nunca tuvieron fuente).
+- [x] Paso W3: servicio en `features/warehouses/inventory-summary.ts` (no en `inventoryApi`) + vitest.
+- [x] Paso W4: detalle `/warehouses/[id]` reconectado: tarjetas de valor y movimientos del mes, alertas de
+  vencidos/por vencer, «Ubicaciones con existencia», usuarios con movimientos (30 días) y pestaña Inventario en
+  `WarehouseInventoryOverview.svelte`; control de acceso y climatización con etiquetas y sin valores por defecto
+  inventados (`features/warehouses/labels.ts`), fechas en DD/MM/YYYY. Commits: WIP `2a4aa5a` (guardado por la
+  pausa de la demo) + el de este paso.
 - [ ] Paso W5: navegador y PR.
 
 ### Bloque C — `feature/entity-detail-activity`
@@ -2020,7 +2025,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Rama en curso: `feature/branches-sales-capacity`.
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Rama en curso: `feature/warehouse-inventory-summary` (W5: navegador y PR).
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:

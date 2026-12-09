@@ -71,13 +71,13 @@ export interface Warehouse {
   managerInitials: string;
   shifts: ('mañana' | 'tarde' | 'noche')[];
   cameras: number;
-  accessControl: AccessControlType;
+  accessControl: AccessControlType | null;
   hasAlarm: boolean;
   fireSystem: string[];
   lastSecurityAudit: string;
   temperatureRange: string;
   humidityRange: string;
-  cooling: CoolingType;
+  cooling: CoolingType | null;
   hasVentilation: boolean;
   lastMaintenance: string;
   nextMaintenance: string;

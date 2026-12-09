@@ -79,9 +79,7 @@
         </p>
       </div>
       <div class="rounded-lg border border-border bg-danger/10 p-3 text-center">
-        <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
-          Vencidos
-        </p>
+        <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Vencidos</p>
         <p class="mt-1 font-mono text-xl font-bold tabular-nums text-danger">
           {summary.expired.toLocaleString('es-SV')}
         </p>
@@ -120,12 +118,12 @@
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
-              ><path
-                d="M20 7l-8-4-8 4m16 0v10l-8 4m8-14L12 11M4 7v10l8 4m0-14L4 7m8 4v10"
-              /></svg
+              ><path d="M20 7l-8-4-8 4m16 0v10l-8 4m8-14L12 11M4 7v10l8 4m0-14L4 7m8 4v10" /></svg
             >
           </span>
-          <p class="mt-3 text-sm font-semibold text-foreground">Este almacén no tiene existencias</p>
+          <p class="mt-3 text-sm font-semibold text-foreground">
+            Este almacén no tiene existencias
+          </p>
           <p class="mt-1 max-w-sm text-xs text-foreground-muted">
             Las existencias aparecen al recibir compras, registrar la apertura o recibir traslados.
           </p>
