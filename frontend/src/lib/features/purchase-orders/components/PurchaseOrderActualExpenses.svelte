@@ -140,6 +140,12 @@
     <p class="mt-1 text-sm text-foreground-muted">
       Consulta o registra gastos adicionales realmente incurridos en esta orden.
     </p>
+    <p class="mt-1 text-sm leading-6 text-foreground-muted">
+      Estos gastos suelen aparecer mientras la compra está en camino, antes de que llegue la
+      mercadería y exista el retaceo. Esta bitácora permite anotarlos el día que se pagan, con su
+      comprobante, para no perderlos ni depender de la memoria cuando se haga el retaceo semanas
+      después.
+    </p>
     <div id="actual-expenses-content" hidden={!expanded}>
       <p class="mt-1 text-sm leading-6 text-foreground-muted">
         Si no hubo gastos adicionales, puedes continuar con la recepción y el retaceo sin llenar

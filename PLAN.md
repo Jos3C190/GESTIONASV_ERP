@@ -2196,6 +2196,14 @@ había reemplazado recupera su vigencia, como al anular un precio. El botón dic
 
 - [x] Paso VE1: `remove_volume_discount`, botón del diálogo y pruebas (e2e de escalas y vitest de listas).
 
+## Por qué existe la bitácora de gastos de la orden (09/12/2026)
+
+Pedido del usuario: mostrar en la UI por qué los gastos reales se anotan en la orden. Se agregó, visible sin abrir
+la sección, que esos gastos aparecen mientras la compra está en camino, antes del retaceo, y que la bitácora los
+guarda con su comprobante el día que se pagan.
+
+- [x] Paso GO1: texto en `PurchaseOrderActualExpenses.svelte` y su prueba vitest.
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: bloques S (#101), W (#102) y C (#103) fusionados. Bloque L (pedido del usuario: «Ahora haz el bloque L») en `feature/cleanup-dashboard-network`, con develop mezclado y revisado en el navegador (dashboard, menús, lista de almacenes en escritorio y teléfono); falta su PR y fusionarla con los checks propios en verde. Con L se cierra la auditoría.
