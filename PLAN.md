@@ -2082,7 +2082,10 @@ Pasos:
 - [x] Paso IR4: un mes de ventas con DTE simulado, cobros y crédito, metas; caja de Santa Rosa con cajero,
   supervisor, vitrina y ventas del día.
 - [x] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
-- [ ] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR.
+- [x] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR #105. Paso
+  `extras` (cotizaciones de venta, promociones, devoluciones, tipos de gasto, aviso de privacidad) para que
+  ninguna pantalla de Impor quede vacía sin motivo. Quedan vacías a propósito: ajustes de inventario,
+  contingencias y depósitos (el turno de hoy sigue abierto para la demo).
 
 ## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
 
@@ -2379,13 +2382,18 @@ Tras cambiar el servicio DTE:
   - Si el login de desarrollo da 500 o una pantalla nueva no aparece, reiniciar `frontend`. Después de
     cambiar `dte-worker`, reiniciarlo.
 
-### Impor Repuestos: estado (08/12/2026)
+### Impor Repuestos: estado (08/12/2026, noche)
 
-- IR1–IR5 hechos y probados en la copia `erp_impor_ensayo` (todos los pasos completos: 251 DTE simulados en
-  las 4 sucursales, 5 ventas de caja hoy, 26 cargas de combustible y 3 mantenimientos).
-- En curso IR6: corrida completa en la base de desarrollo, revisión en el navegador y PR a develop.
-- El logo se sirve desde `frontend/static/images/companies/`: la copia local (que corre el frontend de la
-  copia principal) no lo muestra hasta tener esta rama mezclada.
-- Pruebas: `backend/tests/unit/test_seed_impor_repuestos.py`. Correr la semilla a mano:
-  `python -m seed.seed_impor_repuestos [paso ...]` dentro del backend, con `SEED_DEMO_IMPOR=true`.
+- Semilla completa en la base de desarrollo local (todas las marcas `seed.impor_repuestos.*`): 318 pedidos
+  facturados con DTE simulado, 20 compras recibidas, caja de Santa Rosa con turno abierto y 5 ventas de hoy,
+  flota con combustible y mantenimiento, cotizaciones, promociones y devoluciones. PR #105.
+- Credenciales de los roles de Santa Rosa: documento `CREDENCIALES_DEMO_IMPOR.md` en la carpeta de notas
+  compartidas de la sesión (fuera de git). Las claves salen de un JSON fuera del repositorio.
+- Localhost el 08/12: las listas de ventas abrían la página de detalle («No se encontró el identificador»).
+  Era el servidor de Vite con las rutas viejas; se arregló reiniciando `frontend`. Si vuelve a pasar:
+  `docker restart proyecto_erp-frontend-1` y esperar ~40 s a «Rutas de arranque listas».
+- PR #106: la matriz de permisos bloqueaba el menú cuando el rol no cargaba (rol de otra empresa).
+- La copia local corre el frontend de la copia principal: para ver el logo de Impor y el arreglo de #106
+  hay que llevar la copia principal a develop después de fusionar #105 y #106.
+- El dashboard de Impor muestra todos los eventos de la bitácora hoy (la siembra corrió hoy).
 - Disco C: lleno (~18 GB de `swap.vhdx` viejos de WSL en `%LOCALAPPDATA%\Temp`): pedir permiso antes de borrar.
