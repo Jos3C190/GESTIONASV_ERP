@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 from sqlalchemy import func, or_, select
@@ -30,6 +31,23 @@ from app.infrastructure.models.organization import (
     Warehouse,
 )
 from app.infrastructure.models.user import User
+
+LOCAL_TZ_NAME = "America/El_Salvador"
+LOCAL_TZ = ZoneInfo(LOCAL_TZ_NAME)
+SERIES_DAYS = 90
+
+
+def local_day_window(
+    now: datetime | None = None,
+) -> tuple[date, datetime, datetime, date, datetime]:
+    """Today in El Salvador and the bounds of today and of the activity series."""
+    today = (now or datetime.now(UTC)).astimezone(LOCAL_TZ).date()
+    today_start = datetime.combine(today, time.min, tzinfo=LOCAL_TZ)
+    tomorrow_start = datetime.combine(today + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    series_start = today - timedelta(days=SERIES_DAYS - 1)
+    series_start_ts = datetime.combine(series_start, time.min, tzinfo=LOCAL_TZ)
+    return today, today_start, tomorrow_start, series_start, series_start_ts
+
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -190,9 +208,7 @@ async def get_dashboard_summary(
             )
         )
 
-    today = datetime.now(UTC).date()
-    today_start = datetime.combine(today, time.min, tzinfo=UTC)
-    tomorrow_start = today_start + timedelta(days=1)
+    _today, today_start, tomorrow_start, series_start, series_start_ts = local_day_window()
     audit_stmt = select(func.count(AuditLog.id)).where(
         AuditLog.company_id == company_id,
         AuditLog.created_at >= today_start,
@@ -201,16 +217,15 @@ async def get_dashboard_summary(
     if branch_id is not None:
         audit_stmt = audit_stmt.where(AuditLog.branch_id == branch_id)
 
-    series_start = today - timedelta(days=89)
-    series_start_ts = datetime.combine(series_start, time.min, tzinfo=UTC)
+    local_day = func.date(func.timezone(LOCAL_TZ_NAME, AuditLog.created_at))
     activity_stmt = (
-        select(func.date(AuditLog.created_at), func.count(AuditLog.id))
+        select(local_day, func.count(AuditLog.id))
         .where(
             AuditLog.company_id == company_id,
             AuditLog.created_at >= series_start_ts,
             AuditLog.created_at < tomorrow_start,
         )
-        .group_by(func.date(AuditLog.created_at))
+        .group_by(local_day)
     )
     if branch_id is not None:
         activity_stmt = activity_stmt.where(AuditLog.branch_id == branch_id)
@@ -279,7 +294,7 @@ async def get_dashboard_summary(
                 date=series_start + timedelta(days=offset),
                 value=activity_by_date.get(series_start + timedelta(days=offset), 0),
             )
-            for offset in range(90)
+            for offset in range(SERIES_DAYS)
         ],
         team=team,
         recent_users=recent_users,

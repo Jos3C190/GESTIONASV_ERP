@@ -14,9 +14,8 @@
   import Callout from '#lib/components/ui/Callout.svelte';
   import { company } from '#lib/stores/company.svelte.ts';
   import { queryClient } from '#lib/services/query-client.ts';
+  import { eventsTrend } from '#lib/features/dashboard/kpis.ts';
 
-  // MOCK_DATA = true — KPIs, serie temporal, distribución y tabla son simulados.
-  // ActivityFeed es el único componente que consume datos reales (bitácora).
   let loading = $state(true);
   let summary = $state<DashboardSummary | null>(null);
   let summaryError = $state<string | null>(null);
@@ -42,33 +41,34 @@
     }))
   );
 
+  let events = $derived(eventsTrend(summary?.activity_series ?? []));
+
   let kpis = $derived([
     {
       label: 'Usuarios activos',
       value: summary?.active_users ?? 0,
-      change: 0,
-      sparkline: [summary?.active_users ?? 0, summary?.active_users ?? 0],
+      hint: 'Con acceso a este contexto',
       icon: 'M17 20h5v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 3-3.87m6-2a4 4 0 1 0-8 0 4 4 0 0 0 8 0z'
     },
     {
       label: 'Empleados',
       value: summary?.employees ?? 0,
-      change: 0,
-      sparkline: [summary?.employees ?? 0, summary?.employees ?? 0],
+      hint: 'Registrados en este contexto',
       icon: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z'
     },
     {
       label: 'Almacenes activos',
       value: summary?.warehouses ?? 0,
-      change: 0,
-      sparkline: [summary?.warehouses ?? 0, summary?.warehouses ?? 0],
+      hint: 'En operación',
       icon: 'M3 21h18M5 21V8l7-5 7 5v13M8 12h8M8 16h8'
     },
     {
       label: 'Eventos hoy',
       value: summary?.events_today ?? 0,
-      change: 0,
-      sparkline: [summary?.events_today ?? 0, summary?.events_today ?? 0],
+      change: events.change,
+      changeLabel: 'vs. promedio de 7 días',
+      sparkline: events.sparkline,
+      hint: 'Registrados en la bitácora',
       icon: 'M13 2L3 14h7l-1 8 10-12h-7l1-8z'
     }
   ]);

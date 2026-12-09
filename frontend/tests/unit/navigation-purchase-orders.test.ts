@@ -12,6 +12,5 @@ describe('purchase orders navigation', () => {
       implemented: true,
       requiredPermission: 'purchase_orders:read'
     });
-    expect(item?.module).toBeUndefined();
   });
 });

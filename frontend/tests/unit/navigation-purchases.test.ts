@@ -12,7 +12,5 @@ describe('purchases navigation', () => {
       implemented: true,
       requiredPermission: 'purchases:read'
     });
-
-    expect(item?.module).toBeUndefined();
   });
 });

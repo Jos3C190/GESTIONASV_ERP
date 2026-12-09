@@ -2038,12 +2038,13 @@ Rama `feature/cleanup-dashboard-network` desde develop (con W). Una PR; merge co
   (`lib/components/ui/UserMenu.svelte`), la ruta `routes/(app)/placeholder` y su manejo en `Sidebar.svelte` y
   `stores/route-titles.ts`. Pruebas: `navigation.test.ts` (ninguna entrada lleva a `/placeholder`) y
   `tests/unit/UserMenu.test.ts`.
-- [ ] Paso L2: KPIs del dashboard sin variación ni tendencia inventadas (C2). `KpiCard` con `change` y
+- [x] Paso L2: KPIs del dashboard sin variación ni tendencia inventadas (C2). `KpiCard` con `change` y
   `sparkline` opcionales (sin ellos no dibuja insignia ni línea). Usuarios, empleados y almacenes solo muestran
   el valor. «Eventos hoy» usa la serie real de la bitácora: tendencia de 14 días y variación contra el promedio
   de los 7 días anteriores (oculta si ese promedio es 0). Quitar el comentario «MOCK_DATA». Backend: el día de
-  «Eventos hoy» y de la serie se corta en America/El_Salvador (hoy usa UTC). Pruebas: vitest de `KpiCard` y del
-  cálculo; e2e del corte de día.
+  «Eventos hoy» y de la serie se corta en America/El_Salvador (antes en UTC). Pruebas: vitest de `KpiCard` y
+  `kpis.ts`; unitaria `tests/unit/test_dashboard_local_day.py` (`local_day_window`). Al quitar `module` de
+  `NavItem` en L1 se borraron sus aserciones en `tests/unit/navigation-*.test.ts`.
 - [ ] Paso L3: ocupación real de almacenes (B6). Backend `GET /inventory/capacity/network-summary?branch_id=`
   (`inventory:capacity`, mismo alcance que `/warehouses`): reúne `capacity_summary` de los almacenes elegibles
   y devuelve cuántos tienen medición completa, ocupación proyectada de la red (suma de proyectado ÷ suma de
