@@ -2013,7 +2013,13 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   `WarehouseInventoryOverview.svelte`; control de acceso y climatización con etiquetas y sin valores por defecto
   inventados (`features/warehouses/labels.ts`), fechas en DD/MM/YYYY. Commits: WIP `2a4aa5a` (guardado por la
   pausa de la demo) + el de este paso.
-- [ ] Paso W5: navegador y PR.
+- [x] Paso W5: navegador y PR.
+  Revisado en 5173 (superadmin): Bodega Central ($15,969.55, 15 SKUs, rotación 0.2), Bodega de tienda San Miguel
+  ($522.85, 11 SKUs) y Jiquilisco (vacío); claro, oscuro y teléfono. Ajustes: rotación con dos decimales (San
+  Miguel daba 0.03 y se veía «0»), indicadores en cero sin color de alerta, título «Productos con mayor valor»
+  cuando se ordena por valor, y la tabla de productos cabe en el teléfono (SKU y vencimiento bajo el nombre;
+  `min-w-0` anula el `min-width: 44rem` global de las tablas desplazables). Sin `inventory:valuation`: cubierto
+  por `WarehouseInventoryOverview.test.ts` y el e2e (no se probó con otro usuario).
 
 ### Bloque C — `feature/entity-detail-activity`
 - [ ] Paso C1: cliente: filtro `customer_id` en `/sales/fiscal-documents`; `CustomerActivity.svelte` (saldo,
@@ -2025,7 +2031,7 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
 
 ## Estado actual
 
-- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Rama en curso: `feature/warehouse-inventory-summary` (W5: navegador y PR).
+- **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloque S fusionado (#101). Bloque W en PR a develop desde `feature/warehouse-inventory-summary`; sigue el bloque C (`feature/entity-detail-activity`).
 
 - **Bitácora, visibilidad y selects con búsqueda (08/12/2026)**: rama `feature/audit-docs-combobox` (worktree
   `.claude/worktrees/audit-docs-combobox`), ver su sección. Pruebas desde el worktree en contenedores desechables:

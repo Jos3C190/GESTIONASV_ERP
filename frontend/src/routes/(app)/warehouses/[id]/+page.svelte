@@ -680,7 +680,7 @@
               {summary.skuCount.toLocaleString('es-SV')} SKU{summary.skuCount === 1 ? '' : 's'}
               {#if summary.valuationStatus === 'visible'}
                 · rotación {summary.turnover12m != null
-                  ? `${summary.turnover12m.toLocaleString('es-SV', { maximumFractionDigits: 1 })} veces/año`
+                  ? `${summary.turnover12m.toLocaleString('es-SV', { maximumFractionDigits: 2 })} veces/año`
                   : 'sin datos'}
               {/if}
             </p>

@@ -70,17 +70,33 @@
           {summary.skuCount.toLocaleString('es-SV')}
         </p>
       </div>
-      <div class="rounded-lg border border-border bg-warning/10 p-3 text-center">
+      <div
+        class="rounded-lg border border-border p-3 text-center {summary.expiringSoon > 0
+          ? 'bg-warning/10'
+          : 'bg-surface-muted/40'}"
+      >
         <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">
           Por vencer ({summary.expiryWindowDays} días)
         </p>
-        <p class="mt-1 font-mono text-xl font-bold tabular-nums text-warning">
+        <p
+          class="mt-1 font-mono text-xl font-bold tabular-nums {summary.expiringSoon > 0
+            ? 'text-warning'
+            : 'text-foreground'}"
+        >
           {summary.expiringSoon.toLocaleString('es-SV')}
         </p>
       </div>
-      <div class="rounded-lg border border-border bg-danger/10 p-3 text-center">
+      <div
+        class="rounded-lg border border-border p-3 text-center {summary.expired > 0
+          ? 'bg-danger/10'
+          : 'bg-surface-muted/40'}"
+      >
         <p class="text-[9px] font-bold uppercase tracking-wider text-foreground-subtle">Vencidos</p>
-        <p class="mt-1 font-mono text-xl font-bold tabular-nums text-danger">
+        <p
+          class="mt-1 font-mono text-xl font-bold tabular-nums {summary.expired > 0
+            ? 'text-danger'
+            : 'text-foreground'}"
+        >
           {summary.expired.toLocaleString('es-SV')}
         </p>
       </div>
@@ -91,7 +107,7 @@
         {#if showValue}
           <p class="mt-1 font-mono text-xl font-bold tabular-nums text-success">
             {summary.turnover12m != null
-              ? `${summary.turnover12m.toLocaleString('es-SV', { maximumFractionDigits: 1 })} veces`
+              ? `${summary.turnover12m.toLocaleString('es-SV', { maximumFractionDigits: 2 })} veces`
               : '—'}
           </p>
         {:else}
@@ -158,18 +174,24 @@
       {/if}
 
       <Card class="p-6">
-        <h3 class="mb-4 text-sm font-semibold text-foreground">Productos con más existencia</h3>
+        <h3 class="mb-4 text-sm font-semibold text-foreground">
+          {showValue ? 'Productos con mayor valor' : 'Productos con más existencia'}
+        </h3>
         <div class="overflow-x-auto rounded-lg border border-border">
-          <table class="w-full text-xs">
+          <table class="w-full min-w-0 text-xs">
             <thead class="border-b border-border bg-surface-muted/50">
               <tr>
                 <th class="px-3 py-2 text-left font-semibold text-foreground">Producto</th>
-                <th class="px-3 py-2 text-left font-semibold text-foreground">SKU</th>
+                <th class="hidden px-3 py-2 text-left font-semibold text-foreground sm:table-cell"
+                  >SKU</th
+                >
                 <th class="px-3 py-2 text-right font-semibold text-foreground">Existencia</th>
                 {#if showValue}
                   <th class="px-3 py-2 text-right font-semibold text-foreground">Valor</th>
                 {/if}
-                <th class="px-3 py-2 text-right font-semibold text-foreground">Vence</th>
+                <th class="hidden px-3 py-2 text-right font-semibold text-foreground sm:table-cell">
+                  Vence
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -183,9 +205,22 @@
                     {:else}
                       {product.productName}
                     {/if}
+                    <span class="mt-0.5 block text-[11px] text-foreground-muted sm:hidden">
+                      <span class="font-mono">{product.sku ?? '—'}</span>
+                      {#if product.nearestExpiry}
+                        · vence
+                        <span class={expiryTone(product.nearestExpiry)}
+                          >{formatDay(product.nearestExpiry)}</span
+                        >
+                      {/if}
+                    </span>
                   </td>
-                  <td class="px-3 py-2 font-mono text-foreground-muted">{product.sku ?? '—'}</td>
-                  <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                  <td class="hidden px-3 py-2 font-mono text-foreground-muted sm:table-cell">
+                    {product.sku ?? '—'}
+                  </td>
+                  <td
+                    class="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground"
+                  >
                     {QUANTITY.format(product.quantity)}
                     <span class="text-foreground-muted">{product.unit}</span>
                   </td>
@@ -194,7 +229,11 @@
                       {formatMoney(product.value)}
                     </td>
                   {/if}
-                  <td class="px-3 py-2 text-right font-mono {expiryTone(product.nearestExpiry)}">
+                  <td
+                    class="hidden px-3 py-2 text-right font-mono sm:table-cell {expiryTone(
+                      product.nearestExpiry
+                    )}"
+                  >
                     {formatDay(product.nearestExpiry)}
                   </td>
                 </tr>

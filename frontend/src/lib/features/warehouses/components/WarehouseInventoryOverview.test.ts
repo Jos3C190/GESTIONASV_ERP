@@ -49,7 +49,7 @@ describe('WarehouseInventoryOverview', () => {
       '/products/7'
     );
     expect(screen.getByText('$544.00')).toBeTruthy();
-    expect(screen.getByText('18/12/2026')).toBeTruthy();
+    expect(screen.getAllByText('18/12/2026').length).toBeGreaterThan(0);
     expect(screen.getByText('1.5 veces')).toBeTruthy();
   });
 
