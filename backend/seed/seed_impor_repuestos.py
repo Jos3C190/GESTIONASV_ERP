@@ -707,6 +707,8 @@ async def seed_organization() -> bool:
 
 async def _catalog(runtime: Any) -> dict[str, int]:
     """Categorías, marcas y repuestos por la API (con su bitácora). Devuelve SKU → id."""
+    from seed.seed_impor_repuestos_photos import cover
+
     existing = {
         row.sku: row.id_product
         for row in await runtime.rows(
@@ -768,19 +770,7 @@ async def _catalog(runtime: Any) -> dict[str, int]:
     for part in PARTS:
         if part.sku in existing:
             continue
-        images = (
-            [
-                {
-                    "source_type": "external",
-                    "url": part.image_url,
-                    "alt_text": f"{part.name} (foto de referencia, Wikimedia Commons)"[:160],
-                    "position": 0,
-                    "is_cover": True,
-                }
-            ]
-            if part.image_url
-            else None
-        )
+        images = [cover(part.name, part.image_url)] if part.image_url else None
         created = await runtime.call(
             "POST",
             "/catalog/products",
@@ -1222,6 +1212,30 @@ async def _fleet_documents() -> bool:
     return await seed_documents()
 
 
+async def _imports() -> bool:
+    from seed.seed_impor_repuestos_imports import seed as imports
+
+    return await imports()
+
+
+async def _photos() -> bool:
+    from seed.seed_impor_repuestos_photos import seed as photos
+
+    return await photos()
+
+
+async def _profiles() -> bool:
+    from seed.seed_impor_repuestos_profiles import seed as profiles
+
+    return await profiles()
+
+
+async def _logistics() -> bool:
+    from seed.seed_impor_repuestos_logistics import seed as logistics
+
+    return await logistics()
+
+
 async def _extras() -> bool:
     from seed.seed_impor_repuestos_extras import seed as seed_extras
 
@@ -1243,6 +1257,10 @@ STEPS: tuple[tuple[str, str, Callable[[], Awaitable[bool]]], ...] = (
     ("fleet", "2026-12-08-v1", _fleet),
     ("fleet_documents", "2026-12-09-v1", _fleet_documents),
     ("extras", "2026-12-08-v1", _extras),
+    ("imports", "2026-12-09-v1", _imports),
+    ("logistics", "2026-12-09-v1", _logistics),
+    ("profiles", "2026-12-09-v1", _profiles),
+    ("photos", "2026-12-09-v1", _photos),
 )
 
 

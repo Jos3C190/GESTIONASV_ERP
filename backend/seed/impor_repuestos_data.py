@@ -455,6 +455,55 @@ PHOTOS: dict[str, str] = {
 }
 
 
+#: Foto de cada repuesto en Wikimedia Commons (licencia libre), de la marca cuando la hay.
+PRODUCT_PHOTOS: dict[str, str] = {
+    "ACC-PLU-001": "Used Michelin 8019 windshield wiper blade tip.jpg",
+    "ACC-PLU-002": "Old car parked in garage with dusty windshield and wiper blade during the daytime.jpg",
+    "ELE-BAT-001": "Batería de marca LTH 01.jpg",
+    "ELE-BAT-002": "Bosch battery in Mercedes-250S.jpg",
+    "ELE-BOM-001": "Philips Xtreme Power headlight bulb.JPG",
+    "ELE-BOM-002": "H7 IMG 1246.JPG",
+    "FIL-ACE-001": "Bosch Oil Filter.JPG",
+    "FIL-ACE-002": "Framoilfilterassortment.JPG",
+    "FIL-ACE-003": "Engine oil filter cutaway.JPG",
+    "FIL-AIR-001": "2014 Filtr powietrza DEMCiflex.jpg",
+    "FIL-AIR-002": "Air filter for Toyota 1KR-FE.jpg",
+    "FIL-CAB-001": "Autobacs Pro Air conditioner filter H-0001.jpg",
+    "FIL-COM-001": "Fuel filter.jpg",
+    "FRE-DIS-001": "Brembo Disc brake.jpg",
+    "FRE-LIQ-001": "Líquido para frenos Bardahl DOT 3, 350cc.jpg",
+    "FRE-PAS-001": "Performance Disk Brake Pads.jpg",
+    "FRE-PAS-002": "Brake pad.jpg",
+    "FRE-PAS-003": "Brake pad making.jpg",
+    "FRE-ZAP-001": "Brake shoes.jpg",
+    "LLA-AUT-001": "2017-09-28 (609) Bridgestone Ecopia EP150 185-60 R 15 84 H tire at Bahnhof Tullnerfeld.jpg",
+    "LLA-AUT-002": "Toyota Wheel with Goodyear Assurance Tire.jpg",
+    "LLA-PIC-001": "Toyota Wheel with Michelin LTX Trail Tire.jpg",
+    "LUB-MOT-001": "Castrol gtx motoroil.jpg",
+    "LUB-MOT-002": "Motor oil.JPG",
+    "LUB-MOT-003": "Valvoline max motoroil.jpg",
+    "LUB-MOT-004": "Motor oil bottles variousbrands.jpg",
+    "LUB-REF-001": "Prestone antifreeze products on shelf at Walmart.jpg",
+    "LUB-TRA-001": "Automatic transmission fluid - ATF - Automatikgetriebeöl IMG 6732.jpg",
+    "MOT-BAN-001": "Keilrippenriemen Servopumpe Spannrollen VW T4 IMG 20160922 135213.jpg",
+    "MOT-BOM-001": "Kuehlmittelpumpe Suzuki G10A.jpg",
+    "MOT-BUJ-001": "NGK-plugs.jpg",
+    "MOT-BUJ-002": "Spark plug.jpg",
+    "MOT-DIS-001": "Timing belt.jpg",
+    "MOT-EMB-001": "Clutch Kit (553673775).jpg",
+    "SUS-AMO-001": "Shock absorber.png",
+    "SUS-AMO-002": "Damper 1.jpg",
+    "SUS-BUJ-001": "Silentblock 500 1.jpg",
+    "SUS-ROT-001": "New upper and lower ball joints, tie rod ends, boots, shocks and brake pads. (3517829024).jpg",
+    "SUS-TER-001": "Tie rod end.jpeg",
+}
+
+
+def commons_url(file_name: str) -> str:
+    name = quote(file_name.replace(" ", "_"))
+    return f"https://commons.wikimedia.org/wiki/Special:FilePath/{name}?width=600"
+
+
 def photo_url(key: str) -> str:
     name = quote(PHOTOS[key].replace(" ", "_"))
     return f"https://commons.wikimedia.org/wiki/Special:FilePath/{name}?width=600"
@@ -542,6 +591,8 @@ class PartSeed:
 
     @property
     def image_url(self) -> str | None:
+        if self.sku in PRODUCT_PHOTOS:
+            return commons_url(PRODUCT_PHOTOS[self.sku])
         return photo_url(self.photo) if self.photo else None
 
 

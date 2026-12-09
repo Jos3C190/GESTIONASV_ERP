@@ -286,6 +286,7 @@ async def get_dashboard_summary(
         events_today=int(counts.events_today or 0),
         branches=1 if branch_id else len(context.branches),
         onboarding_progress=onboarding_progress,
+        active_employees=int(profile_total or 0),
         department_distribution=[
             DepartmentDistributionOut(label=name, value=int(count)) for name, count in distribution
         ],

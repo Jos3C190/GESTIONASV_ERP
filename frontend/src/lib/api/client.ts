@@ -1116,6 +1116,8 @@ export interface DashboardSummary {
   events_today: number;
   branches: number;
   onboarding_progress: number;
+  /** Empleados activos del contexto; `team` trae solo los más recientes. */
+  active_employees: number;
   department_distribution: { label: string; value: number }[];
   activity_series: { date: string; value: number }[];
   team: { id: string; name: string; initials: string; department: string }[];

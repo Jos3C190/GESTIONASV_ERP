@@ -222,3 +222,70 @@ def test_extras_reference_existing_parts_customers_and_branches() -> None:
         assert sku in PARTS_BY_SKU
         assert Decimal(0) < percent < Decimal(30)
     assert all(branch in branches for _key, branch, _reason in RETURNS)
+
+
+def test_every_part_has_its_own_commons_photo() -> None:
+    from seed.impor_repuestos_data import PARTS, PRODUCT_PHOTOS
+
+    assert set(PRODUCT_PHOTOS) == {part.sku for part in PARTS}
+    for part in PARTS:
+        assert part.image_url is not None
+        assert part.image_url.startswith("https://commons.wikimedia.org/wiki/Special:FilePath/")
+        assert " " not in part.image_url
+
+
+def test_import_landed_costs_and_arrival() -> None:
+    from seed.impor_repuestos_data import PARTS_BY_SKU
+    from seed.seed_impor_repuestos_imports import IMPORT_LINES, arrival_day, landed_costs
+
+    costs = landed_costs()
+    fob = sum(
+        (PARTS_BY_SKU[sku].cost * PARTS_BY_SKU[sku].pack * boxes for sku, boxes in IMPORT_LINES),
+        Decimal(0),
+    )
+    assert costs.fob == fob
+    assert costs.dai == (fob * Decimal("0.10")).quantize(Decimal("0.01"))
+    assert costs.freight_and_insurance == costs.freight + costs.insurance
+    today = date(2026, 12, 8)
+    arrival = arrival_day(today)
+    assert arrival.month == today.month
+    assert arrival < today
+    assert arrival.weekday() != 6
+    # A inicios de mes la importación llega ayer, nunca hoy ni después.
+    assert arrival_day(date(2026, 11, 2)) == date(2026, 11, 1)
+
+
+def test_transfers_take_each_pallet_once_and_reach_stores() -> None:
+    from seed.impor_repuestos_data import PARTS_BY_SKU
+    from seed.seed_impor_repuestos_logistics import DAMAGE_SKU, TRANSFERS
+
+    branches = {branch.code for branch in BRANCHES}
+    keys = [transfer.key for transfer in TRANSFERS]
+    assert len(set(keys)) == len(keys)
+    skus = [sku for transfer in TRANSFERS for sku in transfer.lines]
+    assert len(set(skus)) == len(skus)
+    assert all(sku in PARTS_BY_SKU for sku in (*skus, DAMAGE_SKU))
+    assert all(transfer.branch in branches for transfer in TRANSFERS)
+    assert {transfer.state for transfer in TRANSFERS} == {"received", "in_transit", "preparation"}
+
+
+def test_demo_duis_have_a_valid_check_digit() -> None:
+    import re
+
+    from seed.seed_impor_repuestos_profiles import dui
+
+    values = {dui(4_812_300 + number * 7_919) for number in range(1, 40)}
+    assert len(values) == 39
+    for value in values:
+        assert re.fullmatch(r"\d{8}-\d", value)
+        digits, check = value.split("-")
+        total = sum(int(d) * w for d, w in zip(digits, range(9, 1, -1), strict=True))
+        assert (total + int(check)) % 10 == 0
+
+
+def test_new_steps_run_after_what_they_need() -> None:
+    order = [name for name, _version, _step in seed_impor_repuestos.STEPS]
+    assert order.index("fleet") < order.index("fleet_documents")
+    assert order.index("purchases") < order.index("imports") < order.index("logistics")
+    assert order.index("extras") < order.index("imports")
+    assert order[-2:] == ["profiles", "photos"]

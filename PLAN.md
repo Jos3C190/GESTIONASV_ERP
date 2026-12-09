@@ -2090,10 +2090,23 @@ Pasos:
   para que vehículos y conductores queden aptos.
 - [x] Paso IR7: documentos de ejemplo de la flota (paso `fleet_documents`): tarjeta, póliza y revisión técnica
   de cada vehículo y licencia de cada conductor, por el almacenamiento y el antivirus. Quedan aptos.
-- [ ] Paso IR8: una importación con retaceo real (flete, seguro, DAI, agente aduanal).
-- [ ] Paso IR9: traslados de la bodega central a las sucursales con nota de remisión.
-- [ ] Paso IR10: turnos de caja cerrados en días anteriores con arqueo y depósito.
-- [ ] Paso IR11: inspecciones e incidentes de flota; un ajuste de inventario por daño.
+- [x] Paso IR8: importación desde Panamá (`imports`): Pacific Auto Parts (Zona Libre de Colón) a la central,
+  retaceo cerrado con datos de la póliza, flete y seguro (un solo campo), DAI 10 % y agente aduanal.
+  La factura y la fecha del retaceo son las de la recepción (la API las bloquea si difieren).
+- [x] Paso IR9: traslados central → sucursales (`logistics`) con el camión VEH-IR-02: dos recibidos, uno en
+  tránsito hoy y uno en preparación; la nota de remisión (DTE 04) sale al despachar. Se trasladan tarimas
+  completas: la API no despacha una parte de una tarima etiquetada.
+- [ ] Paso IR10 (omitido): turnos de caja cerrados de días anteriores. La única caja tiene el turno de hoy
+  abierto y cada caja necesita su propio punto de venta (P002 ya es de la caja); no vale la pena para mañana.
+- [x] Paso IR11: inspecciones de los tres vehículos (una falla menor resuelta), una multa cerrada y un ajuste
+  de salida por daño en San Miguel con su acta.
+- Instrucciones del usuario (08/12, noche): «ponles imágenes acordes y reales del producto»; preguntó si el
+  bloque «Equipo» del dashboard era maqueta.
+- [x] Paso IR12: expedientes completos (`profiles`: DUI ficticio con dígito verificador y departamento de los
+  dos del POS) → onboarding 100 %. El dashboard decía «8 empleados activos» porque contaba las caras
+  dibujadas: ahora el resumen trae `active_employees`.
+- [x] Paso IR13: foto propia de Wikimedia Commons por repuesto (`PRODUCT_PHOTOS`, de la marca cuando existe);
+  el paso `photos` cambia la portada por la API en bases ya sembradas.
 
 ## Bloque L: limpieza (pedido del usuario: «Ahora haz el bloque L», 08/12/2026)
 
