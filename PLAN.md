@@ -2043,6 +2043,39 @@ igual que Análisis comercial); `/branches` deja de enviar campos de ventas.
   `SupplierActivity.svelte` con las 5 últimas de cada uno; montos en la moneda del documento.
 - [x] Paso C4: navegador y PR.
 
+## Demo de Impor Repuestos (pedido del 08/12/2026, reunión el 09/12/2026)
+
+Pedido: semilla de demostración de una empresa nueva, «Impor Repuestos» (repuestos automotrices, Oriente de
+El Salvador), que llene todo GestionaSV con datos coherentes con su giro, para mostrar el sistema de punta a
+punta el 09/12/2026. La semilla de Grupo Lorena no se toca y debe seguir igual.
+
+Rama `feature/impor-repuestos-demo` (worktree `.claude/worktrees/impor-repuestos`), una PR a develop.
+
+Decisiones:
+- Semilla propia en `backend/seed/impor_repuestos_data.py` (datos) y `backend/seed/seed_impor_repuestos.py`
+  (pasos), que llama la API en proceso como el superadministrador (igual que la semilla de ventas V9b), con
+  `X-Company-ID` de Impor. Reutiliza utilidades de las semillas de Lorena sin modificarlas.
+- Santa Rosa de Lima es la casa matriz (con coordenadas, tienda, bodega central y caja); Usulután, San Miguel
+  y La Unión son sucursales. La dirección de Santa Rosa sale del listado público del negocio (barrio Las
+  Delicias, final Ruta Militar, Puente Cadenas, 2641-4262); las otras tres son direcciones comerciales del
+  centro de cada ciudad (no hay listado público).
+- Cada paso tiene su marca `seed.impor_repuestos.<paso>` en `app_meta`; solo corre con `SEED_DEMO_IMPOR=true`
+  y nunca en producción. Usuarios de caja con claves de `SEED_IMPOR_*` o aleatorias; las claves de la demo
+  local quedan fuera del repositorio.
+- Se prueba en una copia de la base (`erp_impor_ensayo`) con un contenedor desechable; luego se corre en la
+  base de desarrollo.
+
+Pasos:
+- [x] Paso IR1: empresa, logo, sucursales, departamentos, empleados, usuarios y roles, bodegas y ubicaciones.
+- [x] Paso IR2: catálogo (categorías, marcas, productos con foto), proveedores, emisor DTE, clientes, listas de
+  precios y topes de descuento.
+- [ ] Paso IR3: compras de punta a punta (solicitudes, cotizaciones, órdenes, recepción y ubicación) y
+  existencias en las tiendas.
+- [ ] Paso IR4: un mes de ventas con DTE simulado, cobros y crédito, metas; caja de Santa Rosa con cajero,
+  supervisor, vitrina y ventas del día.
+- [ ] Paso IR5: flota (vehículos, conductores, combustible, mantenimiento).
+- [ ] Paso IR6: pruebas pytest, corrida en la base de desarrollo y revisión en el navegador; PR.
+
 ## Estado actual
 
 - **Auditoría de pantallas a medias (08/12/2026)**: inventario aprobado; el usuario eligió S, W y C3–C5 (L después). Ver «Implementación de S, W y C3–C5». Bloques S (#101) y W (#102) fusionados. Bloque C (C1–C3) en `feature/entity-detail-activity`, con develop mezclado y revisado en el navegador (Cafetería El Trigal, Pan francés, Suministros para Cafetería Lorena; claro, oscuro y teléfono); falta abrir su PR y fusionarla con los checks propios en verde. La vista de un usuario sin permisos queda cubierta por vitest (las tarjetas no aparecen ni consultan) y e2e (403), porque no hay contraseña de un usuario limitado para el navegador. Después, el bloque L solo si el usuario lo decide.
