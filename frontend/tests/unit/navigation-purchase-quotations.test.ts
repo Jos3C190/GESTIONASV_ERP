@@ -12,6 +12,5 @@ describe('purchase quotations navigation', () => {
       implemented: true,
       requiredPermission: 'purchase_quotations:read'
     });
-    expect(item?.module).toBeUndefined();
   });
 });

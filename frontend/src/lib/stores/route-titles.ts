@@ -58,8 +58,7 @@ const TITLES: Record<string, string> = {
   '/fleet/settings': 'Reglas de flota',
   '/fleet/costs': 'Costos de flota',
   '/drivers': 'Conductores',
-  '/tracking': 'Seguimiento',
-  '/placeholder': 'Módulo'
+  '/tracking': 'Seguimiento'
 };
 
 export function routeTitle(pathname: string): string {
@@ -109,7 +108,6 @@ export function routeTitle(pathname: string): string {
   if (pathname.startsWith('/inventory/handling-units')) return 'Trazabilidad de inventario';
   if (pathname.startsWith('/inventory/adjustments'))
     return TITLES['/inventory/adjustments'] ?? 'Ajustes de inventario';
-  // Check prefix for /placeholder?module=X
   for (const key of Object.keys(TITLES)) {
     if (pathname.startsWith(key)) return TITLES[key] ?? '';
   }
